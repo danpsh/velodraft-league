@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = fetch new results; compare = check against the 2026 spreadsheet"
+        description: "daily = fetch new results; compare = check against the 2026 spreadsheet; probe = try the addresses listed below"
         default: "daily"
         required: true
       max_requests:
@@ -33,6 +33,10 @@ on:
       premium:
         description: "ScraperAPI premium proxies (10 credits a page): off, fallback (only when an ordinary request fails) or always"
         default: "off"
+        required: false
+      probe_paths:
+        description: "For mode probe: ProCyclingStats addresses to try, comma separated (e.g. race/paris-nice/2026/stage-1)"
+        default: ""
         required: false
       only:
         description: "Optional: only these races (PCS names, comma separated, e.g. paris-nice)"
@@ -66,7 +70,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: github.event.inputs.mode == 'compare'
+        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe')
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -74,9 +78,10 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: github.event.inputs.mode == 'compare'
+        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe')
         env:
-          MODE: compare
+          MODE: ${{ github.event.inputs.mode }}
+          PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
           YEAR: "2026"
           RACES_FILE: scraper/annual-2026-races.json
           COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
@@ -88,14 +93,14 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Keep fetched pages (comparison only)
-        if: always() && (github.event.inputs.mode == 'compare')
+        if: always() && ((github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe'))
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
           key: pcs-2026-${{ github.run_id }}
 
       - name: Fetch new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe')
         env:
           MODE: daily
           YEAR: "2027"
@@ -106,7 +111,7 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Publish new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -136,7 +136,7 @@ def rider_name(href, text):
 
 # ---------- fetching ----------
 
-def fetch(path):
+def fetch(path, tries=3):
     """Fetch one PCS page. Uses the cache if there is one. Raises NotFound for
     a page PCS does not have, OutOfBudget when the run's cap is reached."""
     global requests_made, failures, credits
@@ -162,7 +162,7 @@ def fetch(path):
     else:
         plan = ["ordinary"] * 3
     last = None
-    for attempt, kind in enumerate(plan):
+    for attempt, kind in enumerate(plan[:tries]):
         price = CREDITS_PREMIUM if kind == "premium" else CREDITS_ORDINARY
         if SCRAPER_API_KEY and credits + price > MAX_CREDITS:
             raise OutOfBudget(f"credit cap of {MAX_CREDITS} reached ({credits} used)")
@@ -445,6 +445,26 @@ def daily():
     print(f"Requests used this run: {requests_made} of {MAX_REQUESTS}; credits {credits} of {MAX_CREDITS}; failed attempts {failures}")
 
 
+# ---------- probe mode ----------
+
+def probe():
+    """Tries a list of ProCyclingStats addresses once each and says what came
+    back. For finding the right address of a page; a failed try costs nothing."""
+    for path in [p.strip().strip("/") for p in os.environ.get("PROBE_PATHS", "").split(",") if p.strip()]:
+        try:
+            page = parse_page(fetch(path, tries=1))
+            print(f"PROBE {path}: OK title={page['title']!r} date={page['date']} ttt={page['is_ttt']} "
+                  f"tables={page['tables']} riders={len(page['names'])} first={page['names'][:3]}")
+        except NotFound:
+            print(f"PROBE {path}: 404 not found")
+        except FetchFailed as e:
+            print(f"PROBE {path}: FAILED {str(e)[-150:]}")
+        except OutOfBudget as e:
+            print(f"PROBE stopped: {e}")
+            break
+    print(f"requests used: {requests_made} of {MAX_REQUESTS}   credits: {credits} of {MAX_CREDITS}   failed attempts: {failures}")
+
+
 # ---------- compare mode ----------
 
 def compare():
@@ -547,7 +567,9 @@ if __name__ == "__main__":
         MAX_CREDITS = max(0, left)
         print(f"Credit cap for this run lowered to {MAX_CREDITS}.")
     try:
-        if MODE == "compare":
+        if MODE == "probe":
+            probe()
+        elif MODE == "compare":
             compare()
         else:
             daily()
