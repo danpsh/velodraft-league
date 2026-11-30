@@ -11,9 +11,8 @@ name: Annual results
 #
 # - Scheduled runs: three times a day, January to October. A run asks only for
 #   races that are on, and commits straight to main if there is a new result.
-# - Manual runs ("Run workflow"): the same, or a comparison against a past
-#   season to check the scraper.
-# - Pushes to the branch "scrape-test" run the 2026 comparison.
+# - Manual runs ("Run workflow"): the same, or a comparison against the 2026
+#   season to check the scraper (mode "compare"; "only" limits it to a sample).
 
 on:
   schedule:
@@ -37,8 +36,6 @@ on:
         description: "Optional: only these races (PCS names, comma separated, e.g. paris-nice)"
         default: ""
         required: false
-  push:
-    branches: [scrape-test]
 
 permissions:
   contents: write
@@ -67,7 +64,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: github.event_name == 'push' || github.event.inputs.mode == 'compare'
+        if: github.event.inputs.mode == 'compare'
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -75,21 +72,21 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: github.event_name == 'push' || github.event.inputs.mode == 'compare'
+        if: github.event.inputs.mode == 'compare'
         env:
           MODE: compare
           YEAR: "2026"
           RACES_FILE: scraper/annual-2026-races.json
           COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
           CACHE_DIR: .pcs-cache
-          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '260' }}
+          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
           ONLY: ${{ github.event.inputs.only }}
           PREMIUM: ${{ github.event.inputs.premium || 'off' }}
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: python scraper/annual_results.py
 
       - name: Keep fetched pages (comparison only)
-        if: always() && (github.event_name == 'push' || github.event.inputs.mode == 'compare')
+        if: always() && (github.event.inputs.mode == 'compare')
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
