@@ -1,0 +1,114 @@
+// Join page: what an invite link opens. Shows who invited you, then lets a
+// signed-in player take the league's open spot.
+import { watchUser } from './firebase.js';
+import { getInvite, getLeague, joinLeague } from './data.js';
+import { LIMITS, cleanName, selectedGames } from './league-model.js';
+import {
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
+  suggestedName, gameChips,
+} from './ui.js';
+
+const app = document.getElementById('app');
+const code = (new URLSearchParams(location.search).get('code') || '').trim();
+mountShell();
+
+const USED = 'This invite has already been used. A league only has two spots, so ask for a new league if you still want to play.';
+
+let invitePromise = null;
+function loadInvite() {
+  if (!invitePromise) invitePromise = getInvite(code);
+  return invitePromise;
+}
+
+function inviteCard(invite, ...body) {
+  return el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, 'You are invited'),
+    el('h1', { class: 'card__title' }, invite.leagueName),
+    el('p', { class: 'card__text' },
+      `${invite.ownerName} wants to play you head to head on VeloDraft, a fantasy cycling league.`),
+    el('p', { class: 'card__text' }, gameChips(selectedGames(invite.games))),
+    body);
+}
+
+function joinForm(invite, user, problems) {
+  const managerName = el('input', {
+    class: 'input', id: 'manager-name', type: 'text', maxlength: LIMITS.managerName,
+    required: true, autocomplete: 'nickname', value: suggestedName(user),
+  });
+  const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, 'Join league');
+  const node = el('form', { novalidate: true },
+    el('div', { class: 'field' },
+      el('label', { class: 'field__label', for: 'manager-name' }, 'Your name in this league'),
+      managerName,
+      el('p', { class: 'field__hint' }, `This is what ${invite.ownerName} sees.`)),
+    el('div', { class: 'form-actions' }, submit));
+
+  node.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = cleanName(managerName.value, LIMITS.managerName);
+    if (!name) { render(problems, notice('Enter the name you want to play under.')); return; }
+    render(problems);
+    submit.disabled = true;
+    submit.textContent = 'Joining…';
+    try {
+      await joinLeague(user, { leagueId: invite.leagueId, inviteCode: invite.code, managerName: name });
+      location.assign(`league.html?id=${encodeURIComponent(invite.leagueId)}&joined=1`);
+    } catch (error) {
+      const message = error && error.code === 'permission-denied' ? USED : friendlyError(error);
+      render(problems, notice(message || 'Could not join the league.'));
+      submit.disabled = false;
+      submit.textContent = 'Join league';
+    }
+  });
+  return node;
+}
+
+async function show(user) {
+  showUser(user);
+  if (!code) {
+    render(app, notice('This invite link is incomplete. Ask your opponent to send it again.'));
+    return;
+  }
+  render(app, loading('Opening your invite'));
+  const problems = el('div');
+  try {
+    const invite = await loadInvite();
+    if (!invite) {
+      render(app,
+        notice('This invite link is not valid. The league may have been deleted. Ask your opponent for a new link.'),
+        el('a', { class: 'btn', href: 'index.html' }, 'Home'));
+      return;
+    }
+    document.title = `Join ${invite.leagueName} · VeloDraft League`;
+
+    if (!user) {
+      render(app, problems, inviteCard(invite,
+        signInButton({
+          label: 'Sign in with Google to join',
+          onError: (message) => render(problems, notice(message)),
+        })));
+      return;
+    }
+
+    // Only the league's players can read it, so a successful read means
+    // this person is already in (the owner, or a joiner coming back).
+    const league = await getLeague(invite.leagueId);
+    if (league) {
+      const mine = league.ownerId === user.uid;
+      render(app, inviteCard(invite,
+        el('p', { class: 'card__text' }, mine
+          ? 'This is your own league. Send this link to your opponent.'
+          : 'You have already joined this league.'),
+        el('a', { class: 'btn btn--primary', href: `league.html?id=${encodeURIComponent(league.id)}` }, 'Open league')));
+      return;
+    }
+
+    render(app, problems, inviteCard(invite, joinForm(invite, user, problems)));
+  } catch (error) {
+    invitePromise = null;
+    render(app, notice(friendlyError(error) || 'Could not open the invite.',
+      { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => show(user) }, 'Retry') }));
+  }
+}
+
+watchUser(show);
