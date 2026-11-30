@@ -80,6 +80,7 @@ function gameRow(game, league, view, annualDraft) {
       note = 'Rosters are set. Scores update as race results come in.';
       action = el('span', { class: 'game-list__actions' },
         el('a', { class: 'btn btn--primary btn--small', href: dashboardHref }, 'Dashboard'),
+        el('a', { class: 'btn btn--small', href: `transfers.html?league=${encodeURIComponent(league.id)}` }, 'Transfers'),
         el('a', { class: 'btn btn--small', href: draftHref }, 'Draft recap'));
     }
   }

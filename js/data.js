@@ -4,6 +4,7 @@ import {
   onSnapshot, runTransaction, serverTimestamp, arrayUnion,
 } from './firebase.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
+import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
@@ -164,5 +165,42 @@ export async function approveUndo(leagueId, gameId, user) {
     if (draft.undo.by === user.uid) throw notAllowed('The other player has to approve your request.');
     if (draft.undo.at !== draft.picks.length) throw notAllowed('That undo request is out of date.');
     transaction.update(ref, buildUndoApprove(draft, { now: serverTimestamp() }));
+  });
+}
+
+// ----- Transfers -----
+
+function transfersRef(leagueId, gameId) {
+  return doc(db, 'leagues', leagueId, 'transfers', gameId);
+}
+
+// Every swap made in the league, or null if there have been none.
+export async function getTransfers(leagueId, gameId) {
+  const snapshot = await getDoc(transfersRef(leagueId, gameId));
+  return snapshot.exists() ? snapshot.data() : null;
+}
+
+export function watchTransfers(leagueId, gameId, onChange, onError) {
+  return onSnapshot(transfersRef(leagueId, gameId),
+    (snapshot) => onChange(snapshot.exists() ? snapshot.data() : null),
+    onError);
+}
+
+// Swaps `out` (one of the player's riders) for `incoming` ({ name }).
+// Throws an Error with a readable message if the swap is not allowed.
+export async function makeSwap(league, gameId, user, out, incoming) {
+  const ref = transfersRef(league.id, gameId);
+  await runTransaction(db, async (transaction) => {
+    const draftSnapshot = await transaction.get(draftRef(league.id, gameId));
+    const snapshot = await transaction.get(ref);
+    const draft = draftSnapshot.exists() ? draftSnapshot.data() : null;
+    const transfers = snapshot.exists() ? snapshot.data() : null;
+    const problem = swapProblem({ draft, transfers, league, uid: user.uid, out, incoming });
+    if (problem) throw notAllowed(problem);
+    const next = buildSwap({
+      draft, transfers, uid: user.uid, out, incoming, now: serverTimestamp(), windowId: openWindow().id,
+    });
+    if (transfers) transaction.update(ref, next);
+    else transaction.set(ref, next);
   });
 }

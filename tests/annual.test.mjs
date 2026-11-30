@@ -183,3 +183,123 @@ test('undo: asking pauses picks, approving removes exactly the last pick', () =>
   assert.equal(view.canPick, true);
   assert.equal(pickProblem(draft, league, 'tan', { name: 'Second Rider' }), null);
 });
+
+// ----- Transfers -----
+
+const {
+  TRANSFER_WINDOWS, SWAPS_PER_WINDOW, openWindow, nextWindow, swapsUsed, rosterState,
+  swapProblem, buildSwap, entriesWithTransfers, transferLog,
+} = await import('../js/transfer-model.js');
+
+const DAY = 86400000;
+const config2027 = await readSheets(buffer('tests/fixtures/annual-2027-config.xlsx'));
+const schedule2027 = rowsToObjects(config2027.Schedule);
+
+// A finished 60-pick draft: Dan holds "D1".."D30", Tanner "T1".."T30".
+function finishedDraft() {
+  const picks = [];
+  const count = { dan: 0, tan: 0 };
+  for (let n = 0; n < 60; n += 1) {
+    const uid = pickerFor(n, 'dan', ['dan', 'tan']);
+    count[uid] += 1;
+    const name = `${uid === 'dan' ? 'D' : 'T'}${count[uid]}`;
+    picks.push({ key: riderKey(name), name, uid });
+  }
+  return { status: 'done', firstUid: 'dan', total: 60, picks, keys: picks.map((p) => p.key) };
+}
+const giro = TRANSFER_WINDOWS[0];
+const inGiroWindow = giro.opens + DAY;
+
+test('each window opens four days before its Grand Tour and closes when it starts', () => {
+  assert.equal(SWAPS_PER_WINDOW, 3);
+  assert.deepEqual(TRANSFER_WINDOWS.map((w) => w.id), ['giro', 'tour', 'vuelta']);
+  const grandTours = schedule2027.filter((r) => /Grand Tour/.test(r.race_type));
+  assert.equal(grandTours.length, 3);
+  TRANSFER_WINDOWS.forEach((window, i) => {
+    const start = parseDate(grandTours[i].date.split('–')[0].trim(), 2027);
+    assert.equal(window.closes, start, `${window.id} closes when ${grandTours[i].race_name} starts`);
+    assert.equal(window.opens, start - 4 * DAY, `${window.id} opens four days earlier`);
+  });
+  assert.equal(openWindow(giro.opens - 1), null);
+  assert.equal(openWindow(giro.opens).id, 'giro');
+  assert.equal(openWindow(giro.closes - 1).id, 'giro');
+  assert.equal(openWindow(giro.closes), null);
+  assert.equal(nextWindow(Date.UTC(2027, 0, 1)).id, 'giro');
+  assert.equal(nextWindow(giro.opens).id, 'tour');
+  assert.equal(nextWindow(Date.UTC(2027, 11, 1)), null);
+});
+
+test('the rules file uses the same window dates', () => {
+  const rules = readFileSync('firestore.rules', 'utf8');
+  const dates = (name) => [...rules.slice(rules.indexOf(`function ${name}(`)).split('}')[0]
+    .matchAll(/timestamp\.date\((\d+), (\d+), (\d+)\)/g)].map((m) => Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  assert.deepEqual(dates('windowOpens'), TRANSFER_WINDOWS.map((w) => w.opens));
+  assert.deepEqual(dates('windowCloses'), TRANSFER_WINDOWS.map((w) => w.closes));
+});
+
+test('swaps: your own rider out, a free rider in, three per window', () => {
+  const league = { memberIds: ['dan', 'tan'], excluded: ['tadej pogacar'] };
+  const draft = finishedDraft();
+  let transfers = null;
+  const state = () => rosterState(draft, transfers);
+  const mine = (key) => state().holders.get(key);
+  const problem = (uid, outKey, name, now = inGiroWindow) => swapProblem({ draft, transfers, league, uid, out: mine(outKey), incoming: { name }, now });
+  const swap = (uid, outKey, name) => { transfers = buildSwap({ draft, transfers, uid, out: mine(outKey), incoming: { name }, now: 0, windowId: 'giro' }); };
+
+  assert.equal(problem('dan', 'd1', 'Free Rider', giro.opens - 1), 'No transfer window is open right now.');
+  assert.match(problem('dan', 't1', 'Free Rider'), /your own riders/);
+  assert.match(problem('dan', 'd1', 'T5'), /already on a roster/);
+  assert.match(problem('dan', 'd1', 'D2'), /already on a roster/);
+  assert.match(problem('dan', 'd1', 'Tadej Pogačar'), /left out of this league/);
+  assert.equal(problem('dan', 'd1', 'Free Rider'), null);
+
+  swap('dan', 'd1', 'Free Rider');
+  assert.equal(transfers.game, 'annual');
+  assert.deepEqual(transfers.moves[0], { uid: 'dan', window: 'giro', outKey: 'd1', outName: 'D1', outPick: 0, inKey: 'free rider', inName: 'Free Rider' });
+  assert.deepEqual(transfers.dropped, ['d1']);
+  assert.deepEqual(transfers.held, { 'free rider': 'dan' });
+  assert.equal(swapsUsed(transfers, 'dan', 'giro'), 1);
+  assert.equal(state().rosters.dan.length, 30);
+  assert.equal(state().holders.has('d1'), false);
+
+  // The dropped rider is free again: the opponent can take him.
+  assert.equal(problem('tan', 't1', 'D1'), null);
+  swap('tan', 't1', 'D1');
+  assert.deepEqual(transfers.held, { 'free rider': 'dan', d1: 'tan' });
+  // Swapping out a rider who came in by transfer.
+  swap('dan', 'free rider', 'Another Rider');
+  assert.deepEqual(transfers.held, { d1: 'tan', 'another rider': 'dan' });
+  assert.deepEqual(transfers.dropped, ['d1', 't1']);
+  assert.equal(transfers.moves[2].outPick, -1);
+  swap('dan', 'd2', 'Third In');
+  assert.equal(swapsUsed(transfers, 'dan', 'giro'), 3);
+  assert.match(problem('dan', 'd3', 'Fourth In'), /used all 3 swaps/);
+  assert.equal(problem('tan', 't2', 'Fourth In'), null);
+  assert.equal(state().rosters.dan.length, 30);
+  assert.equal(state().rosters.tan.length, 30);
+  assert.equal(transferLog(transfers)[0].number, 4);
+  assert.equal(transferLog(transfers)[0].race, "Giro d'Italia");
+});
+
+test('a swap takes effect when the race starts, and banked points are kept', () => {
+  const draft = { status: 'done', picks: [{ key: 'old rider', name: 'Old Rider', uid: 'dan' }, { key: 'rival', name: 'Rival', uid: 'tan' }], keys: ['old rider', 'rival'] };
+  const transfers = buildSwap({
+    draft, transfers: null, uid: 'dan', out: { key: 'old rider' }, incoming: { name: 'New Rider' }, now: 0, windowId: 'giro',
+  });
+  const entries = entriesWithTransfers(draft, transfers);
+  assert.deepEqual(entries, [
+    { name: 'Old Rider', owner: 'dan', drop: giro.closes - DAY },
+    { name: 'Rival', owner: 'tan' },
+    { name: 'New Rider', owner: 'dan', add: giro.closes, replaces: 'Old Rider' },
+  ]);
+  const sched = [{ race_name: 'Race', tier: 'Tier 1' }];
+  const res = [
+    { Date: '4/20/2027', 'Race Name': 'Race', Stage: 'A', '1st': 'Old Rider', '2nd': 'New Rider' }, // before the window
+    { Date: '5/6/2027', 'Race Name': 'Race', Stage: 'B', '1st': 'Old Rider', '2nd': 'New Rider' },  // day before the Giro
+    { Date: '5/7/2027', 'Race Name': 'Race', Stage: 'C', '1st': 'Old Rider', '2nd': 'New Rider' },  // Giro day one
+  ];
+  const data = computeAnnual({ owners: ['dan', 'tan'], entries, schedule: sched, results: res, defaultYear: 2027 });
+  assert.equal(data.totals.dan, 30 + 30 + 27);
+  assert.deepEqual(data.rosters.dan.map((r) => [r.slot, r.rider, r.pts, r.isSub, r.dropped]),
+    [[1, 'Old Rider', 60, false, true], [1, 'New Rider', 27, true, false]]);
+});

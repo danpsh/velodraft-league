@@ -1,10 +1,10 @@
 // Annual League dashboard for one league: score, rosters, recent results,
 // best undrafted riders and the race calendar.
 import { watchUser } from './firebase.js';
-import { getLeague, getDraft } from './data.js';
+import { getLeague, getDraft, getTransfers } from './data.js';
 import { loadAnnualFeed } from './feed.js';
 import { describeLeague, SEASON } from './league-model.js';
-import { entriesFromDraft } from './draft-model.js';
+import { entriesWithTransfers, transferLog } from './transfer-model.js';
 import { computeAnnual, TIER_GROUP_SIZE } from './annual-engine.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -15,6 +15,7 @@ const app = document.getElementById('app');
 const leagueId = new URLSearchParams(location.search).get('league');
 const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
 const draftHref = `draft.html?league=${encodeURIComponent(leagueId || '')}`;
+const transfersHref = `transfers.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
 function ordinal(n) {
@@ -23,12 +24,27 @@ function ordinal(n) {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 }
 
-function heading(league) {
+function heading(league, withTransfers = false) {
   return el('div', { class: 'page-head' },
     el('div', {},
       el('p', { class: 'eyebrow' }, `${league.season || SEASON} Annual League · ${league.name}`),
       el('h1', { class: 'title' }, 'Dashboard')),
-    el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league'));
+    el('div', { class: 'form-actions' },
+      withTransfers ? el('a', { class: 'btn btn--small', href: transfersHref }, 'Transfers') : null,
+      el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league')));
+}
+
+function transfersCard(transfers, playerOf) {
+  const log = transferLog(transfers);
+  if (!log.length) return null;
+  return el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, 'Transfers'),
+    el('ul', { class: 'result-list' }, log.map((move) => el('li', {},
+      el('span', { class: 'result-list__date' }, move.race.split(' ')[0]),
+      el('span', { class: 'result-list__main' },
+        el('span', { class: 'result-list__rider' }, dot(playerOf[move.uid] || { slot: 0 }), `${move.inName} in`),
+        el('span', { class: 'result-list__race' }, `${move.outName} out · before the ${move.race}`)),
+      el('span', { class: 'result-list__pts' }, '')))));
 }
 
 function dot(player) {
@@ -136,6 +152,14 @@ async function open(user) {
       return;
     }
 
+    // Swaps are optional extras: the dashboard still works if they cannot be read.
+    let transfers = null;
+    try {
+      transfers = await getTransfers(league.id, GAME);
+    } catch (error) {
+      console.error(error);
+    }
+
     let feed = { schedule: [], results: [], year: SEASON };
     let feedProblem = null;
     try {
@@ -148,7 +172,7 @@ async function open(user) {
 
     const data = computeAnnual({
       owners: players.map((p) => p.uid),
-      entries: entriesFromDraft(draft),
+      entries: entriesWithTransfers(draft, transfers),
       schedule: feed.schedule,
       results: feed.results,
       defaultYear: feed.year,
@@ -157,10 +181,11 @@ async function open(user) {
 
     render(app,
       feedProblem,
-      heading(league),
+      heading(league, true),
       scoreboard(data, players),
       el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
-      el('div', { class: 'dash-grid' }, resultsCard(data, playerOf), freeAgentsCard(data)),
+      el('div', { class: 'dash-grid' }, resultsCard(data, playerOf),
+        el('div', { class: 'stack' }, freeAgentsCard(data), transfersCard(transfers, playerOf))),
       calendarCard(data));
   } catch (error) {
     render(app, notice(friendlyError(error) || 'Could not load the dashboard.',

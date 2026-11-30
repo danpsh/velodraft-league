@@ -770,6 +770,29 @@ input:focus-visible,
 .pick-log__name { font-weight: 600; overflow-wrap: anywhere; }
 .pick-log__who { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 
+/* ---------- Transfers ---------- */
+
+.hero--compact { padding: 20px 24px; }
+.hero--compact .hero__note { margin-top: 8px; font-size: 12px; color: #d8cfb8; }
+
+.swap-list { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+
+.swap-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.swap-list li:first-child { border-top: 0; }
+.swap-list__name { font-weight: 600; overflow-wrap: anywhere; }
+.swap-list__chosen { background: var(--tint); box-shadow: -8px 0 0 var(--tint), 8px 0 0 var(--tint); }
+
+.swap-incoming { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--yellow); scroll-margin-top: 80px; }
+.swap-incoming .rider-list { max-height: 50vh; overflow-y: auto; padding-right: 6px; }
+
 /* ---------- Dashboard ---------- */
 
 .score__row {
