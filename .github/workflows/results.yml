@@ -5,19 +5,21 @@ name: Annual results
 #
 # ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI.
 # This needs a repository secret named SCRAPER_API_KEY
-# (Settings > Secrets and variables > Actions). The free tier allows about
-# 1,000 requests a month; a full season is roughly 200 to 400, and every run
-# is capped (MAX_REQUESTS) so a mistake cannot drain the allowance.
+# (Settings > Secrets and variables > Actions). ScraperAPI charges 10 credits
+# for each ProCyclingStats page, and the free plan gives 1,000 credits a month.
+# A season is about 200 pages (2,000 credits) spread over ten months; the
+# busiest month is about 300 credits. Every run is capped, and the scraper only
+# asks for a page once a result should be there.
 #
-# - Scheduled runs: three times a day, January to October. A run asks only for
+# - Scheduled runs: twice a day, January to October. A run asks only for
 #   races that are on, and commits straight to main if there is a new result.
 # - Manual runs ("Run workflow"): the same, or a comparison against the 2026
 #   season to check the scraper (mode "compare"; "only" limits it to a sample).
 
 on:
   schedule:
-    - cron: "23 17,20 * 1-10 *"   # 17:23 and 20:23 UTC: after most finishes in Europe
-    - cron: "41 5 * 1-10 *"       # 05:41 UTC: catches late finishes and races in the Americas
+    - cron: "23 18 * 1-10 *"   # 18:23 UTC: after the day's finishes in Europe
+    - cron: "41 5 * 1-10 *"    # 05:41 UTC: Australia, Canada, and anything posted late
   workflow_dispatch:
     inputs:
       mode:
@@ -25,7 +27,7 @@ on:
         default: "daily"
         required: true
       max_requests:
-        description: "Most requests this run may make"
+        description: "Most pages this run may fetch (10 credits each)"
         default: "12"
         required: true
       premium:

@@ -48,14 +48,24 @@ COMPARE_XLSX = os.environ.get("COMPARE_XLSX", "tests/fixtures/annual-2026-result
 CACHE_DIR = os.environ.get("CACHE_DIR", "").strip()
 MAX_REQUESTS = int(os.environ.get("MAX_REQUESTS", "12"))
 MAX_FAILURES = int(os.environ.get("MAX_FAILURES", "40"))  # failed attempts before a run gives up
-# ScraperAPI charges 1 credit for an ordinary request and 10 for one sent
-# through its premium (residential) proxies. PREMIUM: "off" = ordinary only;
-# "fallback" = ordinary first, premium if that fails; "always" = premium only.
+# What a page costs. ProCyclingStats is a "protected" site to ScraperAPI, so an
+# ordinary request costs 10 credits, not 1 (measured on 30 Nov 2026: 70 credits
+# for 7 pages). The real charge is read from ScraperAPI's answer when it gives
+# one; these are only the estimates used to stop before a cap is crossed.
+# PREMIUM: "off" = ordinary only; "fallback" = ordinary first, premium if that
+# fails; "always" = premium only.
 PREMIUM = os.environ.get("PREMIUM", "off").strip().lower() or "off"
-MAX_CREDITS = int(os.environ.get("MAX_CREDITS", str(MAX_REQUESTS * (1 if PREMIUM == "off" else 10))))
+CREDITS_ORDINARY = int(os.environ.get("CREDITS_ORDINARY", "10"))
+CREDITS_PREMIUM = int(os.environ.get("CREDITS_PREMIUM", "20"))
+MAX_CREDITS = int(os.environ.get("MAX_CREDITS", str(MAX_REQUESTS * CREDITS_ORDINARY)))
 ONLY = [s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()]  # race slugs, for testing
 SCRAPER_API_KEY = os.environ.get("SCRAPER_API_KEY", "").strip()
 TODAY = datetime.date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else datetime.datetime.now(datetime.timezone.utc).date()
+HOUR = int(os.environ["HOUR"]) if os.environ.get("HOUR") else datetime.datetime.now(datetime.timezone.utc).hour  # UTC
+# A race is not asked about on its own day until this hour (UTC): most finish in
+# the European afternoon. A race marked "finish": "early" (Australia) can be
+# asked about any time that day; one marked "late" (Canada) only the day after.
+AFTERNOON_HOUR = 14
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MONTHS = {m: i for i, m in enumerate(
     ["january", "february", "march", "april", "may", "june", "july",
@@ -153,7 +163,7 @@ def fetch(path):
         plan = ["ordinary"] * 3
     last = None
     for attempt, kind in enumerate(plan):
-        price = 10 if kind == "premium" else 1
+        price = CREDITS_PREMIUM if kind == "premium" else CREDITS_ORDINARY
         if SCRAPER_API_KEY and credits + price > MAX_CREDITS:
             raise OutOfBudget(f"credit cap of {MAX_CREDITS} reached ({credits} used)")
         if kind == "direct":
@@ -196,6 +206,23 @@ def fetch(path):
             break
         time.sleep(4 * (attempt + 1))
     raise FetchFailed(f"could not fetch {path}: {last}")
+
+
+def allowance():
+    """Prints how much of the month's ScraperAPI allowance is used, and returns
+    the credits left (None if ScraperAPI does not say). Asking is free."""
+    if not SCRAPER_API_KEY:
+        return None
+    try:
+        r = http.get("https://api.scraperapi.com/account?" + urllib.parse.urlencode({"api_key": SCRAPER_API_KEY}), timeout=30)
+        info = r.json()
+        used, limit = int(info["requestCount"]), int(info["requestLimit"])
+        print(f"ScraperAPI allowance: {used} of {limit} credits used, {limit - used} left"
+              + (f"; failed requests: {info['failedRequestCount']}" if "failedRequestCount" in info else ""))
+        return limit - used
+    except Exception as e:
+        print("ScraperAPI allowance: could not be read (" + type(e).__name__ + ")")
+        return None
 
 
 # ---------- parsing ----------
@@ -276,21 +303,109 @@ def load_json(path, default):
         return default
 
 
+def can_have_finished(race, day):
+    """Could a race or stage held on `day` have a result by now? Asking too
+    early costs credits for an empty page."""
+    if day < TODAY:
+        return True
+    if day > TODAY:
+        return False
+    finish = race.get("finish")
+    if finish == "late":
+        return False
+    return finish == "early" or HOUR >= AFTERNOON_HOUR
+
+
 def daily():
     races = load_json(RACES_FILE, {"races": []})["races"]
     data = load_json(RESULTS_FILE, {"year": YEAR, "rows": [], "skipped": [], "complete": []})
     data.setdefault("skipped", [])
     data.setdefault("complete", [])
     before = json.dumps(data, sort_keys=True)
-    done = {(r["race"], r["stage"]) for r in data["rows"]} | {(s["race"], s["stage"]) for s in data["skipped"]}
+    one_day = datetime.timedelta(days=1)
+
+    def have(race):
+        """What is already filed for a race: {stage label: date or None}."""
+        filed = {r["stage"]: r.get("date") for r in data["rows"] if r["race"] == race["race"]}
+        filed.update({k["stage"]: k.get("date") for k in data["skipped"] if k["race"] == race["race"]})
+        return filed
+
+    def day_of(race, page, fallback_date):
+        """The page's date if it falls within the race, otherwise our own estimate."""
+        return page["date"] if page["date"] and race["start"] <= page["date"] <= race["end"] else fallback_date
 
     def record(race, stage, page, fallback_date):
         data["rows"].append({
-            "date": page["date"] or fallback_date, "race": race["race"], "stage": stage_label(stage),
+            "date": day_of(race, page, fallback_date), "race": race["race"], "stage": stage_label(stage),
             "top10": page["names"][:TOP],
         })
-        done.add((race["race"], stage_label(stage)))
         print(f"  + {race['race']} {stage_label(stage)}: {', '.join(page['names'][:3])} ...")
+
+    def skip(race, label, why=None, date=None):
+        entry = {"race": race["race"], "stage": label}
+        if why:
+            entry["why"] = why
+        if date:
+            entry["date"] = date
+        data["skipped"].append(entry)
+
+    def finish(race, note):
+        data["complete"].append(race["race"])
+        print(f"  finished ({note})")
+
+    def stage_race(race, start, end):
+        while True:
+            filed = have(race)
+            numbers = [int(m.group(1)) for label in filed for m in [re.match(r"Stage (\d+)$", label)] if m]
+            first_contact = not numbers and "Prologue" not in filed and "no prologue" not in filed
+            dates = sorted(d for d in filed.values() if d)
+            last_day = datetime.date.fromisoformat(dates[-1]) if dates else None
+            if last_day and last_day >= end and TODAY >= end:
+                return finish(race, "last day filed")
+            nxt = max(numbers) + 1 if numbers else 1
+            # The next stage is the day after the last one filed (a rest day
+            # makes it later still), or the first day of the race.
+            expected = last_day + one_day if last_day else start
+            if not can_have_finished(race, expected):
+                return
+            status, page = get_stage(race, YEAR, nxt)
+            if status == "unreachable":
+                return  # try again next run
+            if status in ("ok", "ttt"):
+                if page["date"] and page["date"] > TODAY.isoformat():
+                    print(f"  stage {nxt} is dated {page['date']}, after today; ignoring")
+                    return
+                if first_contact:
+                    # Did the race open with a prologue the day before stage 1?
+                    if page["date"] is None or page["date"] > race["start"]:
+                        p_status, p_page = get_stage(race, YEAR, "prologue")
+                        if p_status == "unreachable":
+                            return
+                        if p_status == "ok":
+                            record(race, "prologue", p_page, race["start"])
+                        else:
+                            skip(race, "no prologue")
+                    else:
+                        skip(race, "no prologue")
+                if status == "ok":
+                    record(race, nxt, page, expected.isoformat())
+                else:
+                    skip(race, stage_label(nxt), "team time trial", day_of(race, page, expected.isoformat()))
+                    print(f"  stage {nxt} is a team time trial: not scored")
+                continue
+            # No result for this stage (yet).
+            if first_contact and status == "none":
+                # Stage 1 exists but is empty: the first day may be a prologue.
+                p_status, p_page = get_stage(race, YEAR, "prologue")
+                if p_status == "ok":
+                    record(race, "prologue", p_page, race["start"])
+                elif p_status == "missing":
+                    skip(race, "no prologue")
+                return
+            if TODAY > end and (status == "missing" or nxt > 1):
+                return finish(race, f"after stage {nxt - 1}")
+            print(f"  stage {nxt}: no result yet ({status})")
+            return
 
     try:
         for race in races:
@@ -304,51 +419,17 @@ def daily():
                 continue  # not on yet, or long over (left for a manual run)
             print(f"{race['race']} ({race['start']} to {race['end']})")
             if race["kind"] == "oneday":
+                if not can_have_finished(race, start):
+                    print("  not asked yet: too early in the day")
+                    continue
                 status, page = get_stage(race, YEAR, "result")
                 if status == "ok":
                     record(race, "result", page, race["start"])
-                    data["complete"].append(race["race"])
+                    finish(race, "one-day race")
                 else:
                     print(f"  no result yet ({status})")
                 continue
-            # Stage race: carry on from the last stage we have.
-            numbers = [int(m.group(1)) for r, s in done if r == race["race"] for m in [re.match(r"Stage (\d+)$", s)] if m]
-            nxt = max(numbers) + 1 if numbers else 1
-            if not numbers and (race["race"], "Prologue") not in done and (race["race"], "no prologue") not in done:
-                status, page = get_stage(race, YEAR, "prologue")
-                if status == "ok":
-                    record(race, "prologue", page, race["start"])
-                elif status == "missing":
-                    data["skipped"].append({"race": race["race"], "stage": "no prologue"})
-                    done.add((race["race"], "no prologue"))
-                elif status == "none":
-                    print("  prologue has no result yet")
-                    continue
-                elif status == "unreachable":
-                    continue  # try this race again next run
-            while True:
-                status, page = get_stage(race, YEAR, nxt)
-                if status == "ok":
-                    if page["date"] and page["date"] > TODAY.isoformat():
-                        print(f"  stage {nxt} is dated {page['date']}, after today; ignoring")
-                        break
-                    record(race, nxt, page, race["start"])
-                elif status == "ttt":
-                    if page["date"] and page["date"] > TODAY.isoformat():
-                        break
-                    data["skipped"].append({"race": race["race"], "stage": stage_label(nxt), "why": "team time trial"})
-                    done.add((race["race"], stage_label(nxt)))
-                    print(f"  stage {nxt} is a team time trial: not scored")
-                elif status == "unreachable":
-                    break  # try again next run
-                else:
-                    if TODAY > end and (status == "missing" or nxt > 1):
-                        data["complete"].append(race["race"])
-                        print(f"  finished after stage {nxt - 1}")
-                    else:
-                        print(f"  stage {nxt}: no result yet ({status})")
-                    break
-                nxt += 1
+            stage_race(race, start, end)
     except OutOfBudget as e:
         print(f"STOPPED: {e}. The next run carries on from here.")
 
@@ -453,14 +534,22 @@ def compare():
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)
-    print(f"mode={MODE} year={YEAR} today={TODAY} cap={MAX_REQUESTS} credits_cap={MAX_CREDITS} premium={PREMIUM} via={'ScraperAPI' if SCRAPER_API_KEY else 'direct'} cache={CACHE_DIR or 'off'}")
+    print(f"mode={MODE} year={YEAR} today={TODAY} hour={HOUR} cap={MAX_REQUESTS} credits_cap={MAX_CREDITS} premium={PREMIUM} via={'ScraperAPI' if SCRAPER_API_KEY else 'direct'} cache={CACHE_DIR or 'off'}")
     if os.environ.get("GITHUB_ACTIONS") and not SCRAPER_API_KEY:
         # ProCyclingStats blocks GitHub's servers, so without the key every
         # request would fail. Stop before making any.
         print("No SCRAPER_API_KEY secret is set for this repository, so nothing was fetched.")
         print("Add it under Settings > Secrets and variables > Actions, then run this again.")
         sys.exit(1)
-    if MODE == "compare":
-        compare()
-    else:
-        daily()
+    left = allowance()
+    if left is not None and left < MAX_CREDITS:
+        # Never plan to spend more than is left.
+        MAX_CREDITS = max(0, left)
+        print(f"Credit cap for this run lowered to {MAX_CREDITS}.")
+    try:
+        if MODE == "compare":
+            compare()
+        else:
+            daily()
+    finally:
+        allowance()
