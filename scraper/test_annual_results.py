@@ -113,6 +113,23 @@ def test_daily_run_with_canned_pages(tmp="/tmp/vd-scraper-test"):
     calls.clear()
     ar.daily()
     assert calls == ["race/week-race/2027/stage-3"], calls
+    # A page that cannot be fetched is left for the next run; nothing is lost
+    # and the run does not stop.
+    pages["race/week-race/2027/stage-3"] = page("Week Race 2027 Stage 3 results", RIDERS)
+    broken = {"race/week-race/2027/stage-3"}
+
+    def flaky_fetch(path):
+        if path in broken:
+            raise ar.FetchFailed(f"could not fetch {path}: HTTP 500")
+        return fake_fetch(path)
+
+    ar.fetch = flaky_fetch
+    ar.daily()
+    assert len(json.load(open(f"{tmp}/results.json"))["rows"]) == 3
+    broken.clear()
+    ar.daily()
+    rows = json.load(open(f"{tmp}/results.json"))["rows"]
+    assert ("Week Race", "Stage 3") in [(r["race"], r["stage"]) for r in rows], rows
 
 
 if __name__ == "__main__":

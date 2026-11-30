@@ -47,6 +47,7 @@ RESULTS_FILE = os.environ.get("RESULTS_FILE", f"data/annual-{YEAR}-results.json"
 COMPARE_XLSX = os.environ.get("COMPARE_XLSX", "tests/fixtures/annual-2026-results.xlsx")
 CACHE_DIR = os.environ.get("CACHE_DIR", "").strip()
 MAX_REQUESTS = int(os.environ.get("MAX_REQUESTS", "12"))
+MAX_FAILURES = int(os.environ.get("MAX_FAILURES", "40"))  # failed attempts before a run gives up
 ONLY = [s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()]  # race slugs, for testing
 SCRAPER_API_KEY = os.environ.get("SCRAPER_API_KEY", "").strip()
 TODAY = datetime.date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else datetime.datetime.now(datetime.timezone.utc).date()
@@ -55,12 +56,18 @@ MONTHS = {m: i for i, m in enumerate(
     ["january", "february", "march", "april", "may", "june", "july",
      "august", "september", "october", "november", "december"], start=1)}
 TOP = 10
+PROBES = [("paris-nice", "prologue"), ("paris-nice", 9), ("tour-de-suisse", 12)] if not ONLY else []
 
-requests_made = 0
+requests_made = 0   # answered requests: the ones ScraperAPI counts
+failures = 0        # attempts that got no usable answer (not counted by ScraperAPI)
 
 
 class OutOfBudget(Exception):
     pass
+
+
+class FetchFailed(IOError):
+    """One page could not be fetched after several tries. The run carries on."""
 
 
 class NotFound(Exception):
@@ -115,7 +122,7 @@ def rider_name(href, text):
 def fetch(path):
     """Fetch one PCS page. Uses the cache if there is one. Raises NotFound for
     a page PCS does not have, OutOfBudget when the run's cap is reached."""
-    global requests_made
+    global requests_made, failures
     cache_file = None
     if CACHE_DIR:
         os.makedirs(CACHE_DIR, exist_ok=True)
@@ -125,6 +132,8 @@ def fetch(path):
                 return f.read()
     if requests_made >= MAX_REQUESTS:
         raise OutOfBudget(f"request cap of {MAX_REQUESTS} reached")
+    if failures >= MAX_FAILURES:
+        raise OutOfBudget(f"{failures} failed attempts: giving up on this run")
     full = "https://www.procyclingstats.com/" + path
     if SCRAPER_API_KEY:
         target = "https://api.scraperapi.com/?" + urllib.parse.urlencode(
@@ -135,30 +144,33 @@ def fetch(path):
         headers = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.procyclingstats.com/"}
     last = None
     for attempt in range(3):
-        requests_made += 1
         try:
             kwargs = {"headers": headers, "timeout": 90}
             if http.__name__.startswith("curl_cffi"):
                 kwargs["impersonate"] = "chrome"
             r = http.get(target, **kwargs)
             if r.status_code == 200:
+                requests_made += 1
                 if cache_file:
                     with open(cache_file, "w", encoding="utf-8") as f:
                         f.write(r.text)
                 return r.text
             if r.status_code == 404:
+                requests_made += 1
                 raise NotFound(path)
-            last = f"HTTP {r.status_code}"
+            said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.text or ""))[:160].strip()
+            last = f"HTTP {r.status_code}" + (f" ({said})" if said else "")
             if r.status_code in (401, 403) and SCRAPER_API_KEY:
                 raise RuntimeError(f"ScraperAPI refused the request ({r.status_code}): out of credits or a bad key. Stopping.")
         except (NotFound, RuntimeError):
             raise
         except Exception as e:  # network hiccup: try again
             last = str(e).replace(SCRAPER_API_KEY, "***") if SCRAPER_API_KEY else str(e)
-        if requests_made >= MAX_REQUESTS:
+        failures += 1
+        if failures >= MAX_FAILURES:
             break
-        time.sleep(5 * (attempt + 1))
-    raise IOError(f"could not fetch {path}: {last}")
+        time.sleep(6 * (attempt + 1))
+    raise FetchFailed(f"could not fetch {path}: {last}")
 
 
 # ---------- parsing ----------
@@ -211,11 +223,15 @@ def stage_label(stage):
 
 def get_stage(race, year, stage):
     """Returns ('ok', page) with a top 10, ('ttt', page), ('none', page) when
-    the page exists but has no result yet, or ('missing', None)."""
+    the page exists but has no result yet, ('missing', None) when there is no
+    such page, or ('unreachable', None) when it could not be fetched."""
     try:
         page = parse_page(fetch(page_path(race, year, stage)))
     except NotFound:
         return "missing", None
+    except FetchFailed as e:
+        print(f"  ! {e}")
+        return "unreachable", None
     if page["is_ttt"]:
         return "ttt", page
     if len(page["names"]) >= TOP:
@@ -281,6 +297,8 @@ def daily():
                 elif status == "none":
                     print("  prologue has no result yet")
                     continue
+                elif status == "unreachable":
+                    continue  # try this race again next run
             while True:
                 status, page = get_stage(race, YEAR, nxt)
                 if status == "ok":
@@ -294,6 +312,8 @@ def daily():
                     data["skipped"].append({"race": race["race"], "stage": stage_label(nxt), "why": "team time trial"})
                     done.add((race["race"], stage_label(nxt)))
                     print(f"  stage {nxt} is a team time trial: not scored")
+                elif status == "unreachable":
+                    break  # try again next run
                 else:
                     if TODAY > end and (status == "missing" or nxt > 1):
                         data["complete"].append(race["race"])
@@ -314,7 +334,7 @@ def daily():
         print(f"Wrote {RESULTS_FILE}: {len(data['rows'])} rows.")
     else:
         print("Nothing new.")
-    print(f"Requests used this run: {requests_made} of {MAX_REQUESTS}")
+    print(f"Requests used this run: {requests_made} of {MAX_REQUESTS} (failed attempts: {failures})")
 
 
 # ---------- compare mode ----------
@@ -357,6 +377,7 @@ def compare():
             gaps = [n for n in range(1, (numbers[-1] if numbers else 0) + 1) if n not in numbers]
             for stage, label in wanted:
                 status, page = get_stage(race, YEAR, stage)
+                print(f"{race_name} {label}: {status} (requests {requests_made}, failed attempts {failures})")
                 exp_date, exp_names = stages[label]
                 if status != "ok":
                     missing += 1
@@ -378,13 +399,19 @@ def compare():
             for n in gaps:
                 status, page = get_stage(race, YEAR, n)
                 ttt_checks.append(f"{race_name} Stage {n} (not in the spreadsheet): scraper says '{status}'" + (f", title={page['title']!r}" if page else ""))
+        # What does ProCyclingStats answer for a page that does not exist? The
+        # daily run relies on telling "no such stage" from "no result yet".
+        for slug, stage in PROBES:
+            status, page = get_stage({"slug": slug}, YEAR, stage)
+            ttt_checks.append(f"probe {slug} {stage_label(stage)} (should not exist): scraper says '{status}'"
+                              + (f", title={page['title']!r} tables={page['tables']} riders={len(page['names'])}" if page else ""))
     except OutOfBudget as e:
         problems.append(f"STOPPED EARLY: {e}")
 
     print("\n===== COMPARISON WITH", COMPARE_XLSX, "=====")
     print(f"rows identical: {same}   rows different: {different}   rows not found: {missing}   of {sum(len(s) for s in expected.values())}")
-    print(f"requests used: {requests_made} of {MAX_REQUESTS}")
-    print("\n-- stages the spreadsheet leaves out --")
+    print(f"requests used: {requests_made} of {MAX_REQUESTS}   failed attempts: {failures}")
+    print("\n-- stages the spreadsheet leaves out, and probes --")
     for line in ttt_checks:
         print("  " + line)
     print("\n-- problems --")
@@ -398,6 +425,7 @@ def compare():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
     print(f"mode={MODE} year={YEAR} today={TODAY} cap={MAX_REQUESTS} via={'ScraperAPI' if SCRAPER_API_KEY else 'direct'} cache={CACHE_DIR or 'off'}")
     if os.environ.get("GITHUB_ACTIONS") and not SCRAPER_API_KEY:
         # ProCyclingStats blocks GitHub's servers, so without the key every
