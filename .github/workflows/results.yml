@@ -70,7 +70,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe')
+        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump')
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -78,7 +78,7 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe')
+        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump')
         env:
           MODE: ${{ github.event.inputs.mode }}
           PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
@@ -93,14 +93,14 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Keep fetched pages (comparison only)
-        if: always() && ((github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe'))
+        if: always() && ((github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump'))
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
           key: pcs-2026-${{ github.run_id }}
 
       - name: Fetch new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe' && github.event.inputs.mode != 'dump')
         env:
           MODE: daily
           YEAR: "2027"
@@ -111,7 +111,7 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Publish new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe' && github.event.inputs.mode != 'dump')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

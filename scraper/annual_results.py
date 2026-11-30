@@ -447,12 +447,40 @@ def daily():
 
 # ---------- probe mode ----------
 
+def dump(path, html):
+    """Prints the shape of a page: its headings, and where its team and rider
+    links sit. For writing a reader for a kind of page not seen before."""
+    tree = HTMLParser(html)
+    title = tree.css_first("title")
+    print(f"DUMP {path}: {len(html)} characters, title={title.text(strip=True) if title else None!r}")
+    print("  headings:", [n.text(strip=True)[:40] for n in tree.css("h1, h2, h3, h4")][:30])
+    for prefix in ("team/", "rider/"):
+        groups = {}
+        for a in tree.css(f'a[href^="{prefix}"]'):
+            chain, node = [], a.parent
+            while node is not None and node.tag not in ("body", "html", "-undef") and len(chain) < 5:
+                cls = (node.attributes.get("class") or "").strip().replace(" ", ".")
+                chain.append(node.tag + ("." + cls if cls else ""))
+                node = node.parent
+            groups.setdefault(" < ".join(chain), []).append(f"{a.attributes.get('href')} | {a.text(strip=True)[:40]}")
+        print(f"  links to {prefix}: {sum(len(v) for v in groups.values())} in {len(groups)} places")
+        for where, links in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:14]:
+            print(f"    {len(links):4d} x  {where}")
+            for link in links[:3]:
+                print(f"            {link}")
+
+
+
 def probe():
     """Tries a list of ProCyclingStats addresses once each and says what came
     back. For finding the right address of a page; a failed try costs nothing."""
     for path in [p.strip().strip("/") for p in os.environ.get("PROBE_PATHS", "").split(",") if p.strip()]:
         try:
-            page = parse_page(fetch(path, tries=1))
+            html = fetch(path, tries=1)
+            if MODE == "dump":
+                dump(path, html)
+                continue
+            page = parse_page(html)
             print(f"PROBE {path}: OK title={page['title']!r} date={page['date']} ttt={page['is_ttt']} "
                   f"tables={page['tables']} riders={len(page['names'])} first={page['names'][:3]}")
         except NotFound:
@@ -567,7 +595,7 @@ if __name__ == "__main__":
         MAX_CREDITS = max(0, left)
         print(f"Credit cap for this run lowered to {MAX_CREDITS}.")
     try:
-        if MODE == "probe":
+        if MODE in ("probe", "dump"):
             probe()
         elif MODE == "compare":
             compare()
