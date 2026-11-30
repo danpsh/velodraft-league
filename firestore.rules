@@ -1,0 +1,129 @@
+rules_version = '2';
+
+// VeloDraft League security rules.
+//
+// Anything not matched below is denied. To publish: Firebase console >
+// Firestore > Rules, paste this whole file, then Publish.
+//
+// Data layout
+//   leagues/{leagueId}   one 1-on-1 league. Only its players can read it.
+//   invites/{code}       a small preview of a league for its invite link.
+//                        The code is long and random, and invites cannot be
+//                        listed, so only someone holding the link can read one.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validName(value, maxLength) {
+      return value is string && value.size() >= 1 && value.size() <= maxLength;
+    }
+
+    // Which competitions the league plays. At least one must be on.
+    function validGames(games) {
+      return games is map
+        && games.keys().hasOnly(['annual', 'giro', 'tour', 'vuelta'])
+        && games.keys().hasAll(['annual', 'giro', 'tour', 'vuelta'])
+        && games.annual is bool
+        && games.giro is bool
+        && games.tour is bool
+        && games.vuelta is bool
+        && (games.annual || games.giro || games.tour || games.vuelta);
+    }
+
+    // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
+    function validMember(member, slot) {
+      return member is map
+        && member.keys().hasOnly(['name', 'slot'])
+        && member.keys().hasAll(['name', 'slot'])
+        && validName(member.name, 24)
+        && member.slot == slot;
+    }
+
+    match /leagues/{leagueId} {
+      // Only the league's players can read it. This also covers the
+      // "my leagues" query (memberIds array-contains my uid).
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      // Create: you become the owner and the only member, status pending.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['name', 'ownerId', 'memberIds', 'members', 'games', 'season',
+              'status', 'inviteCode', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+             ['name', 'ownerId', 'memberIds', 'members', 'games', 'season',
+              'status', 'inviteCode', 'createdAt'])
+        && validName(request.resource.data.name, 60)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.members is map
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validMember(request.resource.data.members[request.auth.uid], 0)
+        && validGames(request.resource.data.games)
+        && request.resource.data.season is int
+        && request.resource.data.season >= 2027
+        && request.resource.data.season <= 2035
+        && request.resource.data.status == 'pending'
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 20
+        && request.resource.data.inviteCode.size() <= 64
+        && request.resource.data.createdAt == request.time;
+
+      // Join: a second player adds themselves, and only themselves, to a
+      // pending league. They must present the league's invite code, which
+      // they can only know from the invite link. Leagues stop at two players.
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.memberIds)
+        && resource.data.status == 'pending'
+        && resource.data.memberIds.size() == 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['memberIds', 'members', 'status', 'joinedWith', 'joinedAt'])
+        && request.resource.data.memberIds
+             == resource.data.memberIds.concat([request.auth.uid])
+        && request.resource.data.members.diff(resource.data.members)
+             .affectedKeys().hasOnly([request.auth.uid])
+        && validMember(request.resource.data.members[request.auth.uid], 1)
+        && request.resource.data.status == 'active'
+        && request.resource.data.joinedWith == resource.data.inviteCode
+        && request.resource.data.joinedAt == request.time;
+
+      // Delete: the owner can remove a league nobody has joined yet.
+      allow delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.memberIds.size() == 1;
+    }
+
+    match /invites/{code} {
+      // Anyone with the link can read the preview (league name, inviter's
+      // manager name, competitions), so it can be shown before sign-in.
+      allow get: if true;
+      allow list: if false;
+
+      // Created together with its league, by the league's owner. getAfter
+      // reads the league as it will be once this batch is written.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['leagueId', 'leagueName', 'ownerName', 'games', 'season',
+              'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+             ['leagueId', 'leagueName', 'ownerName', 'games', 'season',
+              'createdBy', 'createdAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.leagueId is string
+        && validName(request.resource.data.leagueName, 60)
+        && validName(request.resource.data.ownerName, 24)
+        && validGames(request.resource.data.games)
+        && request.resource.data.season is int
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/leagues/$(request.resource.data.leagueId))
+             .data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/leagues/$(request.resource.data.leagueId))
+             .data.inviteCode == code;
+
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+    }
+  }
+}
