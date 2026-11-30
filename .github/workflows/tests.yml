@@ -27,5 +27,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Data helper tests
         run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scraper checks (canned pages, no network)
+        run: |
+          pip install selectolax curl_cffi openpyxl
+          python scraper/test_annual_results.py
       - name: Security rules tests
         run: npm run test:rules

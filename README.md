@@ -16,7 +16,7 @@ This is the multi-user version of VeloDraft. The original Daniel vs Tanner site 
 - Annual League transfers: a window before each Grand Tour, three swaps per player, taking effect when the race starts.
 - Annual League dashboard: score, rosters, latest results, best undrafted riders and the race calendar.
 
-Next up: results scraped from ProCyclingStats, then the Grand Tour drafts.
+Next up: switching the results feed to the ProCyclingStats scraper, then the Grand Tour drafts.
 
 ## How it is put together
 
@@ -55,7 +55,15 @@ Until the rules are published the first time, the database refuses every read an
 
 ## Race results and the rider list
 
-Every league is scored from one shared feed: the schedule and results spreadsheets of the original VeloDraft site (`annual-config.xlsx` and `annual-results.xlsx` in `danpsh/2026-Fantasy-Cycling`). Both sites live on the same web address, so results are entered once and both update. The paths are in `js/config.js`.
+Every league is scored from one shared feed. Today that is still the schedule and results spreadsheets of the original VeloDraft site (`annual-config.xlsx` and `annual-results.xlsx` in `danpsh/2026-Fantasy-Cycling`); the paths are in `js/config.js`.
+
+The replacement is a scraper that reads results from ProCyclingStats, and it is in this repo but not yet switched on for the site:
+
+- `data/annual-2027-races.json` is the 2027 calendar: each race's name, dates, tier and its ProCyclingStats name.
+- `scraper/annual_results.py` fetches the top ten of each one-day race and each stage, and writes `data/annual-2027-results.json`. Team time trials are skipped, as in the original league.
+- `.github/workflows/results.yml` runs it three times a day from January to October and commits new results straight to `main`. It only asks for races that are on, and each run has a request cap.
+- ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI. That needs a repository secret named `SCRAPER_API_KEY` (Settings > Secrets and variables > Actions). Without it the workflow stops without fetching anything.
+- To check the scraper, push to a branch named `scrape-test` (or run the workflow by hand with mode `compare`). It re-fetches the whole 2026 season and compares every top ten with `tests/fixtures/annual-2026-results.xlsx`. Fetched pages are kept between runs, so repeating the check after a fix costs no further requests.
 
 The Annual draft's rider list is `data/annual-2027-riders.json`: every rider who scored last season, best first. It is built by `tools/build-rider-pool.mjs`. Players can also draft a rider who is not listed by typing the name.
 
@@ -80,4 +88,6 @@ Each window opens four days before a Grand Tour and closes when its first day be
 - `npm test` checks the data helpers, the draft order, and Annual scoring against the full 2026 season.
 - `npm run test:rules` runs `firestore.rules` against the Firestore emulator.
 
-Both run automatically in GitHub Actions (`.github/workflows/tests.yml`).
+- `python scraper/test_annual_results.py` checks the results scraper against canned pages, without touching the network.
+
+All three run automatically in GitHub Actions (`.github/workflows/tests.yml`).

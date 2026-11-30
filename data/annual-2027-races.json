@@ -1,0 +1,545 @@
+{
+ "year": 2027,
+ "races": [
+  {
+   "race": "Santos Tour Down Under",
+   "slug": "tour-down-under",
+   "start": "2027-01-19",
+   "end": "2027-01-24",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Cadel Evans Great Ocean Road Race",
+   "slug": "great-ocean-race",
+   "start": "2027-01-31",
+   "end": "2027-01-31",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Volta a la Comunitat Valenciana",
+   "slug": "vuelta-a-la-comunidad-valenciana",
+   "start": "2027-02-03",
+   "end": "2027-02-07",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "UAE Tour",
+   "slug": "uae-tour",
+   "start": "2027-02-15",
+   "end": "2027-02-21",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Volta ao Algarve em Bicicleta",
+   "slug": "volta-ao-algarve",
+   "start": "2027-02-17",
+   "end": "2027-02-21",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Faun-Ardèche Classic",
+   "slug": "faun-ardeche-classic",
+   "start": "2027-02-27",
+   "end": "2027-02-27",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Omloop Nieuwsblad",
+   "slug": "omloop-het-nieuwsblad",
+   "start": "2027-02-27",
+   "end": "2027-02-27",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Faun Drome Classic",
+   "slug": "la-drome-classic",
+   "start": "2027-02-28",
+   "end": "2027-02-28",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Kuurne - Brussel - Kuurne",
+   "slug": "kuurne-brussel-kuurne",
+   "start": "2027-02-28",
+   "end": "2027-02-28",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Strade Bianche",
+   "slug": "strade-bianche",
+   "start": "2027-03-06",
+   "end": "2027-03-06",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Paris-Nice",
+   "slug": "paris-nice",
+   "start": "2027-03-07",
+   "end": "2027-03-14",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Tirreno-Adriatico",
+   "slug": "tirreno-adriatico",
+   "start": "2027-03-08",
+   "end": "2027-03-14",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Milano-Torino",
+   "slug": "milano-torino",
+   "start": "2027-03-17",
+   "end": "2027-03-17",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Nokere Koerse",
+   "slug": "nokere-koerse",
+   "start": "2027-03-17",
+   "end": "2027-03-17",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Milano-Sanremo",
+   "slug": "milano-sanremo",
+   "start": "2027-03-20",
+   "end": "2027-03-20",
+   "tier": "Tier 1",
+   "type": "Monument (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Volta Ciclista a Catalunya",
+   "slug": "volta-a-catalunya",
+   "start": "2027-03-22",
+   "end": "2027-03-28",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Classic Brugge-De Panne",
+   "slug": "classic-brugge-de-panne",
+   "start": "2027-03-24",
+   "end": "2027-03-24",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "E3 Saxo Classic",
+   "slug": "e3-harelbeke",
+   "start": "2027-03-26",
+   "end": "2027-03-26",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Gent-Wevelgem in Flanders Fields",
+   "slug": "gent-wevelgem",
+   "start": "2027-03-28",
+   "end": "2027-03-28",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Dwars door Vlaanderen",
+   "slug": "dwars-door-vlaanderen",
+   "start": "2027-03-31",
+   "end": "2027-03-31",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "GP Miguel Indurain",
+   "slug": "gp-miguel-indurain",
+   "start": "2027-04-02",
+   "end": "2027-04-02",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Ronde van Vlaanderen - Tour des Flandres",
+   "slug": "ronde-van-vlaanderen",
+   "start": "2027-04-04",
+   "end": "2027-04-04",
+   "tier": "Tier 1",
+   "type": "Monument (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Itzulia Basque Country",
+   "slug": "itzulia-basque-country",
+   "start": "2027-04-05",
+   "end": "2027-04-10",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Scheldeprijs",
+   "slug": "scheldeprijs",
+   "start": "2027-04-07",
+   "end": "2027-04-07",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Paris-Roubaix",
+   "slug": "paris-roubaix",
+   "start": "2027-04-11",
+   "end": "2027-04-11",
+   "tier": "Tier 1",
+   "type": "Monument (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "De Brabantse Pijl",
+   "slug": "brabantse-pijl",
+   "start": "2027-04-14",
+   "end": "2027-04-14",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Amstel Gold Race",
+   "slug": "amstel-gold-race",
+   "start": "2027-04-18",
+   "end": "2027-04-18",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour of the Alps",
+   "slug": "tour-of-the-alps",
+   "start": "2027-04-19",
+   "end": "2027-04-23",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "La Flèche Wallonne",
+   "slug": "la-fleche-wallone",
+   "start": "2027-04-21",
+   "end": "2027-04-21",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Liège-Bastogne-Liège",
+   "slug": "liege-bastogne-liege",
+   "start": "2027-04-25",
+   "end": "2027-04-25",
+   "tier": "Tier 1",
+   "type": "Monument (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour de Romandie",
+   "slug": "tour-de-romandie",
+   "start": "2027-04-27",
+   "end": "2027-05-02",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Eschborn-Frankfurt",
+   "slug": "eschborn-frankfurt",
+   "start": "2027-04-30",
+   "end": "2027-04-30",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Giro d'Italia",
+   "slug": "giro-d-italia",
+   "start": "2027-05-07",
+   "end": "2027-05-30",
+   "tier": "Tier 1",
+   "type": "Grand Tour (3 Weeks)",
+   "kind": "stage"
+  },
+  {
+   "race": "Brussels Cycling Classic",
+   "slug": "brussels-cycling-classic",
+   "start": "2027-06-06",
+   "end": "2027-06-06",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour Auvergne - Rhône-Alpes",
+   "slug": "dauphine",
+   "start": "2027-06-06",
+   "end": "2027-06-13",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Copenhagen Sprint",
+   "slug": "copenhagen-sprint",
+   "start": "2027-06-13",
+   "end": "2027-06-13",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour de Suisse",
+   "slug": "tour-de-suisse",
+   "start": "2027-06-16",
+   "end": "2027-06-20",
+   "tier": "Tier 2",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Tour de France",
+   "slug": "tour-de-france",
+   "start": "2027-07-03",
+   "end": "2027-07-25",
+   "tier": "Tier 1",
+   "type": "Grand Tour (3 Weeks)",
+   "kind": "stage"
+  },
+  {
+   "race": "Donostia San Sebastian Klasikoa",
+   "slug": "san-sebastian",
+   "start": "2027-07-31",
+   "end": "2027-07-31",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour de Pologne",
+   "slug": "tour-de-pologne",
+   "start": "2027-08-02",
+   "end": "2027-08-08",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "ADAC Cyclassics",
+   "slug": "cyclassics-hamburg",
+   "start": "2027-08-15",
+   "end": "2027-08-15",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Lidl Deutschland Tour",
+   "slug": "deutschland-tour",
+   "start": "2027-08-18",
+   "end": "2027-08-22",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Renewi Tour",
+   "slug": "renewi-tour",
+   "start": "2027-08-18",
+   "end": "2027-08-22",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "La Vuelta Ciclista a España",
+   "slug": "vuelta-a-espana",
+   "start": "2027-08-21",
+   "end": "2027-09-12",
+   "tier": "Tier 1",
+   "type": "Grand Tour (3 Weeks)",
+   "kind": "stage"
+  },
+  {
+   "race": "Bretagne Classic - Ouest-France",
+   "slug": "bretagne-classic",
+   "start": "2027-08-29",
+   "end": "2027-08-29",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tour of Britain Men",
+   "slug": "tour-of-britain",
+   "start": "2027-09-01",
+   "end": "2027-09-05",
+   "tier": "Tier 3",
+   "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "Gran Premio città di Peccioli - Coppa Sabatini",
+   "slug": "coppa-sabatini",
+   "start": "2027-09-09",
+   "end": "2027-09-09",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Grand Prix Cycliste de Québec",
+   "slug": "gp-quebec",
+   "start": "2027-09-10",
+   "end": "2027-09-10",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Grand Prix Cycliste de Montréal",
+   "slug": "gp-montreal",
+   "start": "2027-09-12",
+   "end": "2027-09-12",
+   "tier": "Tier 2",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Flandrien 0.0 Classic",
+   "slug": "gp-impanis-van-petegem",
+   "start": "2027-09-18",
+   "end": "2027-09-18",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "World Championship - Time Trial",
+   "slug": "world-championship-itt",
+   "start": "2027-09-19",
+   "end": "2027-09-19",
+   "tier": "Tier 1",
+   "type": "Championship (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "World Championships - Road Race",
+   "slug": "world-championship",
+   "start": "2027-09-26",
+   "end": "2027-09-26",
+   "tier": "Tier 1",
+   "type": "Championship (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Sparkassen Münsterland Giro",
+   "slug": "sparkassen-munsterland-giro",
+   "start": "2027-10-02",
+   "end": "2027-10-02",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Giro dell'Emilia",
+   "slug": "giro-dell-emilia",
+   "start": "2027-10-02",
+   "end": "2027-10-02",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "European Continental Championships- Road Race",
+   "slug": "uec-road-european-championships-me",
+   "start": "2027-10-03",
+   "end": "2027-10-03",
+   "tier": "Tier 2",
+   "type": "Championship (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Tre Valli Varesine",
+   "slug": "tre-valli-varesine",
+   "start": "2027-10-05",
+   "end": "2027-10-05",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Gran Piemonte",
+   "slug": "gran-piemonte",
+   "start": "2027-10-07",
+   "end": "2027-10-07",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Il Lombardia",
+   "slug": "il-lombardia",
+   "start": "2027-10-09",
+   "end": "2027-10-09",
+   "tier": "Tier 1",
+   "type": "Monument (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Paris - Tours Elite",
+   "slug": "paris-tours",
+   "start": "2027-10-10",
+   "end": "2027-10-10",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "Giro del Veneto",
+   "slug": "giro-del-veneto",
+   "start": "2027-10-13",
+   "end": "2027-10-13",
+   "tier": "Tier 3",
+   "type": "Classic (One-day)",
+   "kind": "oneday"
+  }
+ ]
+}
