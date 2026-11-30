@@ -11,7 +11,8 @@ rules_version = '2';
 //                        the draft for one competition (gameId 'annual'):
 //                        who picks first, and the picks in order. Only the
 //                        league's players can read it, and each can add only
-//                        their own pick, on their turn.
+//                        their own pick, on their turn. The last pick can be
+//                        undone if the other player approves.
 //   invites/{code}       a small preview of a league for its invite link.
 //                        The code is long and random, and invites cannot be
 //                        listed, so only someone holding the link can read one.
@@ -38,6 +39,14 @@ service cloud.firestore {
         && (games.annual || games.giro || games.tour || games.vuelta);
     }
 
+    // Riders a league has chosen to leave out of its drafts. Only riders on
+    // this list can be left out (see EXCLUDABLE_RIDERS in js/league-model.js).
+    function validExcluded(excluded) {
+      return excluded is list
+        && excluded.size() <= 1
+        && excluded.hasOnly(['tadej pogacar']);
+    }
+
     // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
     function validMember(member, slot) {
       return member is map
@@ -55,11 +64,11 @@ service cloud.firestore {
       // Create: you become the owner and the only member, status pending.
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(
-             ['name', 'ownerId', 'memberIds', 'members', 'games', 'season',
-              'status', 'inviteCode', 'createdAt'])
+             ['name', 'ownerId', 'memberIds', 'members', 'games', 'excluded',
+              'season', 'status', 'inviteCode', 'createdAt'])
         && request.resource.data.keys().hasAll(
-             ['name', 'ownerId', 'memberIds', 'members', 'games', 'season',
-              'status', 'inviteCode', 'createdAt'])
+             ['name', 'ownerId', 'memberIds', 'members', 'games', 'excluded',
+              'season', 'status', 'inviteCode', 'createdAt'])
         && validName(request.resource.data.name, 60)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.memberIds == [request.auth.uid]
@@ -67,6 +76,7 @@ service cloud.firestore {
         && request.resource.data.members.keys().hasOnly([request.auth.uid])
         && validMember(request.resource.data.members[request.auth.uid], 0)
         && validGames(request.resource.data.games)
+        && validExcluded(request.resource.data.excluded)
         && request.resource.data.season is int
         && request.resource.data.season >= 2027
         && request.resource.data.season <= 2035
@@ -166,13 +176,15 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
 
-        // One pick: exactly one rider added to the end, by the player whose
-        // turn it is, as themselves, and not a rider who is already taken.
+          // One pick: exactly one rider added to the end, by the player whose
+        // turn it is, as themselves, and not a rider who is already taken or
+        // one the league has left out.
         function validPick(L) {
           let d = request.resource.data;
           let n = resource.data.picks.size();
           let pick = d.picks[n];
           return resource.data.status == 'live'
+            && resource.data.get('undo', null) == null
             && n < resource.data.total
             && request.auth.uid == onTheClock(n, resource.data.firstUid, L.memberIds)
             && d.diff(resource.data).affectedKeys().hasOnly(['picks', 'keys', 'status', 'updatedAt'])
@@ -183,15 +195,62 @@ service cloud.firestore {
             && validName(pick.key, 80)
             && validName(pick.name, 80)
             && !(pick.key in resource.data.keys)
+            && !(pick.key in L.get('excluded', []))
             && d.keys == resource.data.keys.concat([pick.key])
             && d.status == (n + 1 == resource.data.total ? 'done' : 'live')
+            && d.updatedAt == request.time;
+        }
+
+        // Undo. Either player can ask to undo the last pick; nothing changes
+        // unless the other player approves, and no picks can be made while a
+        // request is open.
+        function validUndoRequest() {
+          let d = request.resource.data;
+          let n = resource.data.picks.size();
+          return resource.data.status in ['live', 'done']
+            && n > 0
+            && resource.data.get('undo', null) == null
+            && d.diff(resource.data).affectedKeys().hasOnly(['undo', 'updatedAt'])
+            && d.undo.keys().hasOnly(['by', 'at'])
+            && d.undo.keys().hasAll(['by', 'at'])
+            && d.undo.by == request.auth.uid
+            && d.undo.at == n
+            && d.updatedAt == request.time;
+        }
+
+        // Declining (the other player) or cancelling (the player who asked).
+        function validUndoClear() {
+          let d = request.resource.data;
+          return resource.data.get('undo', null) != null
+            && d.diff(resource.data).affectedKeys().hasOnly(['undo', 'updatedAt'])
+            && d.undo == null
+            && d.updatedAt == request.time;
+        }
+
+        // Approving: only the player who did not ask. Exactly the last pick
+        // comes off, and the draft is live again.
+        function validUndoApprove() {
+          let d = request.resource.data;
+          let n = resource.data.picks.size();
+          let asked = resource.data.get('undo', null);
+          return asked != null
+            && asked.by != request.auth.uid
+            && asked.at == n
+            && n > 0
+            && d.diff(resource.data).affectedKeys().hasOnly(['picks', 'keys', 'status', 'undo', 'updatedAt'])
+            && d.picks.concat([resource.data.picks[n - 1]]) == resource.data.picks
+            && d.keys.concat([resource.data.keys[n - 1]]) == resource.data.keys
+            && d.status == 'live'
+            && d.undo == null
             && d.updatedAt == request.time;
         }
 
         allow read: if isPlayer();
         allow create: if isPlayer() && validLobby(league());
         allow update: if isPlayer()
-          && (validFlip(league()) || validStart() || validPick(league()));
+          && (validFlip(league()) || validStart()
+              || validUndoRequest() || validUndoClear() || validUndoApprove()
+              || validPick(league()));
         allow delete: if false;
       }
     }
@@ -206,18 +265,21 @@ service cloud.firestore {
       // reads the league as it will be once this batch is written.
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(
-             ['leagueId', 'leagueName', 'ownerName', 'games', 'season',
-              'createdBy', 'createdAt'])
+             ['leagueId', 'leagueName', 'ownerName', 'games', 'excluded',
+              'season', 'createdBy', 'createdAt'])
         && request.resource.data.keys().hasAll(
-             ['leagueId', 'leagueName', 'ownerName', 'games', 'season',
-              'createdBy', 'createdAt'])
+             ['leagueId', 'leagueName', 'ownerName', 'games', 'excluded',
+              'season', 'createdBy', 'createdAt'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.leagueId is string
         && validName(request.resource.data.leagueName, 60)
         && validName(request.resource.data.ownerName, 24)
         && validGames(request.resource.data.games)
+        && validExcluded(request.resource.data.excluded)
         && request.resource.data.season is int
         && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/leagues/$(request.resource.data.leagueId))
+             .data.excluded == request.resource.data.excluded
         && getAfter(/databases/$(database)/documents/leagues/$(request.resource.data.leagueId))
              .data.ownerId == request.auth.uid
         && getAfter(/databases/$(database)/documents/leagues/$(request.resource.data.leagueId))

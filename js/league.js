@@ -2,7 +2,7 @@
 // open, and each competition with a way into its draft room or dashboard.
 import { watchUser } from './firebase.js';
 import { getLeague, deleteLeague, getDraft } from './data.js';
-import { describeLeague, inviteUrl, SEASON } from './league-model.js';
+import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard,
   matchup, statusBadge, copyText,
@@ -112,7 +112,9 @@ function show(league, user, annualDraft) {
         matchup(view.players, { large: true })),
       el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'Competitions'),
-        el('ul', { class: 'game-list' }, view.games.map((game) => gameRow(game, league, view, annualDraft))))),
+        el('ul', { class: 'game-list' }, view.games.map((game) => gameRow(game, league, view, annualDraft))),
+        el('p', { class: 'field__hint' },
+          excludedSummary(league) || 'Every rider can be drafted in this league.'))),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 }
 
@@ -126,9 +128,14 @@ async function load(user) {
         el('a', { class: 'btn', href: 'index.html' }, 'Your leagues'));
       return;
     }
+    // The league page should still open if the draft cannot be read.
     let annualDraft = null;
     if (league.memberIds.length === 2 && league.games && league.games.annual) {
-      annualDraft = await getDraft(league.id, 'annual');
+      try {
+        annualDraft = await getDraft(league.id, 'annual');
+      } catch (error) {
+        console.error(error);
+      }
     }
     show(league, user, annualDraft);
   } catch (error) {

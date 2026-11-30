@@ -38,6 +38,34 @@ export const GAMES = [
   },
 ];
 
+// Riders a league can choose to leave out of its drafts, stored on the league
+// as a list of rider keys (the name without accents, in lower case). The
+// first league left out Tadej Pogačar because one rider that far ahead makes
+// the coin flip for first pick worth too much. firestore.rules has the same
+// list of allowed keys.
+export const EXCLUDABLE_RIDERS = [
+  { key: 'tadej pogacar', name: 'Tadej Pogačar' },
+];
+
+// Keeps only keys that are on the list above, in list order.
+export function normalizeExcluded(keys) {
+  const chosen = new Set(Array.isArray(keys) ? keys : []);
+  return EXCLUDABLE_RIDERS.filter((r) => chosen.has(r.key)).map((r) => r.key);
+}
+
+// The excluded riders of a league (older leagues have none recorded).
+export function excludedRiders(league) {
+  const keys = new Set((league && league.excluded) || []);
+  return EXCLUDABLE_RIDERS.filter((r) => keys.has(r.key));
+}
+
+// One line for the league and invite pages, or '' when nobody is left out.
+export function excludedSummary(league) {
+  const names = excludedRiders(league).map((r) => r.name);
+  if (!names.length) return '';
+  return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} left out of this league's drafts.`;
+}
+
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const CODE_LENGTH = 24;
 
@@ -87,13 +115,14 @@ export function validateLeagueInput({ leagueName, managerName, games }) {
 }
 
 // The league document written when a league is created.
-export function buildLeague({ uid, leagueName, managerName, games, inviteCode, now }) {
+export function buildLeague({ uid, leagueName, managerName, games, excluded, inviteCode, now }) {
   return {
     name: cleanName(leagueName, LIMITS.leagueName),
     ownerId: uid,
     memberIds: [uid],
     members: { [uid]: { name: cleanName(managerName, LIMITS.managerName), slot: 0 } },
     games: normalizeGames(games),
+    excluded: normalizeExcluded(excluded),
     season: SEASON,
     status: 'pending',
     inviteCode,
@@ -102,12 +131,13 @@ export function buildLeague({ uid, leagueName, managerName, games, inviteCode, n
 }
 
 // The public preview shown to whoever opens the invite link.
-export function buildInvite({ uid, leagueId, leagueName, managerName, games, now }) {
+export function buildInvite({ uid, leagueId, leagueName, managerName, games, excluded, now }) {
   return {
     leagueId,
     leagueName: cleanName(leagueName, LIMITS.leagueName),
     ownerName: cleanName(managerName, LIMITS.managerName),
     games: normalizeGames(games),
+    excluded: normalizeExcluded(excluded),
     season: SEASON,
     createdBy: uid,
     createdAt: now,

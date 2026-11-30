@@ -71,12 +71,14 @@ export function pickProblem(draft, league, uid, rider) {
   if (!draft || draft.status !== 'live') return 'The draft is not running.';
   const made = draft.picks.length;
   if (made >= draft.total) return 'The draft is complete.';
+  if (draft.undo) return 'An undo request is waiting for an answer.';
   if (pickerFor(made, draft.firstUid, league.memberIds) !== uid) return 'It is not your pick.';
   const name = String((rider && rider.name) || '').replace(/\s+/g, ' ').trim();
   const key = riderKey(name);
   if (!key) return 'Choose a rider.';
   if (name.length > 80) return 'That name is too long.';
   if (draft.keys.includes(key)) return `${name} has already been drafted.`;
+  if ((league.excluded || []).includes(key)) return `${name} is left out of this league.`;
   return null;
 }
 
@@ -93,6 +95,38 @@ export function buildPick(draft, { uid, rider, now }) {
   };
 }
 
+// ----- Undo -----
+// Either player can ask to undo the last pick. Nothing changes unless the
+// other player approves. While a request is open, no picks can be made.
+
+export function undoProblem(draft, uid) {
+  if (!draft || (draft.status !== 'live' && draft.status !== 'done')) return 'The draft is not running.';
+  if (!draft.picks.length) return 'There is no pick to undo.';
+  if (draft.undo) return 'An undo request is already waiting for an answer.';
+  return null;
+}
+
+// Asking: records who asked and which pick (by count) the request is about.
+export function buildUndoRequest(draft, { uid, now }) {
+  return { undo: { by: uid, at: draft.picks.length }, updatedAt: now };
+}
+
+// Declining (the other player) or cancelling (the player who asked).
+export function buildUndoClear({ now }) {
+  return { undo: null, updatedAt: now };
+}
+
+// Approving: the last pick comes off and the draft is live again.
+export function buildUndoApprove(draft, { now }) {
+  return {
+    picks: draft.picks.slice(0, -1),
+    keys: draft.keys.slice(0, -1),
+    status: 'live',
+    undo: null,
+    updatedAt: now,
+  };
+}
+
 // The draft as one player sees it. `draft` may be null (no coin flip yet).
 export function describeDraft(draft, league, uid) {
   const memberIds = league.memberIds || [];
@@ -101,6 +135,9 @@ export function describeDraft(draft, league, uid) {
   const total = draft ? draft.total : 0;
   const made = picks.length;
   const onClock = status === 'live' ? pickerFor(made, draft.firstUid, memberIds) : null;
+  const undo = draft && draft.undo && made > 0
+    ? { by: draft.undo.by, mine: draft.undo.by === uid, pick: { ...picks[made - 1], overall: made } }
+    : null;
   const rosters = Object.fromEntries(memberIds.map((id) => [id, []]));
   picks.forEach((pick, i) => {
     if (!rosters[pick.uid]) rosters[pick.uid] = [];
@@ -116,6 +153,9 @@ export function describeDraft(draft, league, uid) {
     canStart: status === 'lobby' && draft.flippedBy !== uid && memberIds.includes(uid),
     onClock,
     myTurn: onClock === uid,
+    undo,
+    canPick: onClock === uid && !undo,
+    canAskUndo: (status === 'live' || status === 'done') && made > 0 && !undo,
     rosters,
     taken: new Set(draft ? draft.keys : []),
     log: picks.map((pick, i) => ({ ...pick, overall: i + 1 })).reverse(),

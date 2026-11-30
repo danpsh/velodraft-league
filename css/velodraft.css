@@ -538,6 +538,7 @@ input:focus-visible,
 }
 
 .notice--good { border-left-color: #2f7d4f; }
+.notice--ask { border-left-color: var(--yellow); background: #fff8d6; }
 
 .notice__text { flex: 1 1 220px; }
 
@@ -932,6 +933,7 @@ input:focus-visible,
 .card__text { margin: 0 0 16px; }
 .card__text:last-child { margin-bottom: 0; }
 .card__title + .card__text { margin-top: 10px; }
+.card__text--note { font-size: 13px; color: var(--muted-2); }
 .stack { display: grid; gap: 16px; }
 .stack > .card + .card { margin-top: 0; }
 

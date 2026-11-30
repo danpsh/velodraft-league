@@ -2,7 +2,7 @@
 // signed-in player take the league's open spot.
 import { watchUser } from './firebase.js';
 import { getInvite, getLeague, joinLeague } from './data.js';
-import { LIMITS, cleanName, selectedGames } from './league-model.js';
+import { LIMITS, cleanName, selectedGames, excludedSummary } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   suggestedName, gameChips,
@@ -27,6 +27,7 @@ function inviteCard(invite, ...body) {
     el('p', { class: 'card__text' },
       `${invite.ownerName} wants to play you head to head on VeloDraft, a fantasy cycling league.`),
     el('p', { class: 'card__text' }, gameChips(selectedGames(invite.games))),
+    excludedSummary(invite) ? el('p', { class: 'card__text card__text--note' }, excludedSummary(invite)) : null,
     body);
 }
 

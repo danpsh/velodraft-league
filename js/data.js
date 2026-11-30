@@ -6,6 +6,7 @@ import {
 import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
+  undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
 
 function withId(snapshot) {
@@ -17,16 +18,16 @@ function millis(timestamp) {
 }
 
 // Creates the league and its invite together, so neither exists alone.
-export async function createLeague(user, { leagueName, managerName, games }) {
+export async function createLeague(user, { leagueName, managerName, games, excluded }) {
   const leagueRef = doc(collection(db, 'leagues'));
   const inviteCode = newInviteCode();
   const now = serverTimestamp();
   const batch = writeBatch(db);
   batch.set(leagueRef, buildLeague({
-    uid: user.uid, leagueName, managerName, games, inviteCode, now,
+    uid: user.uid, leagueName, managerName, games, excluded, inviteCode, now,
   }));
   batch.set(doc(db, 'invites', inviteCode), buildInvite({
-    uid: user.uid, leagueId: leagueRef.id, leagueName, managerName, games, now,
+    uid: user.uid, leagueId: leagueRef.id, leagueName, managerName, games, excluded, now,
   }));
   await batch.commit();
   return { id: leagueRef.id, inviteCode };
@@ -127,5 +128,41 @@ export async function makePick(league, gameId, user, rider) {
       throw error;
     }
     transaction.update(ref, buildPick(draft, { uid: user.uid, rider, now: serverTimestamp() }));
+  });
+}
+
+function notAllowed(message) {
+  const error = new Error(message);
+  error.code = 'draft/not-allowed';
+  return error;
+}
+
+// Asks the other player to undo the last pick.
+export async function requestUndo(leagueId, gameId, user) {
+  const ref = draftRef(leagueId, gameId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const draft = snapshot.exists() ? snapshot.data() : null;
+    const problem = undoProblem(draft, user.uid);
+    if (problem) throw notAllowed(problem);
+    transaction.update(ref, buildUndoRequest(draft, { uid: user.uid, now: serverTimestamp() }));
+  });
+}
+
+// Declines an undo request, or cancels your own.
+export async function clearUndo(leagueId, gameId) {
+  await updateDoc(draftRef(leagueId, gameId), buildUndoClear({ now: serverTimestamp() }));
+}
+
+// Approves the other player's undo request: the last pick is removed.
+export async function approveUndo(leagueId, gameId, user) {
+  const ref = draftRef(leagueId, gameId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const draft = snapshot.exists() ? snapshot.data() : null;
+    if (!draft || !draft.undo) throw notAllowed('That undo request is no longer open.');
+    if (draft.undo.by === user.uid) throw notAllowed('The other player has to approve your request.');
+    if (draft.undo.at !== draft.picks.length) throw notAllowed('That undo request is out of date.');
+    transaction.update(ref, buildUndoApprove(draft, { now: serverTimestamp() }));
   });
 }

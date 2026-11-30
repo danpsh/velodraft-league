@@ -2,9 +2,11 @@
 // made whenever it is your turn, so the draft works with both players online
 // together or spread over a few days.
 import { watchUser } from './firebase.js';
-import { getLeague, watchDraft, flipForFirstPick, startDraft, makePick } from './data.js';
+import {
+  getLeague, watchDraft, flipForFirstPick, startDraft, makePick, requestUndo, clearUndo, approveUndo,
+} from './data.js';
 import { loadRiderPool } from './feed.js';
-import { describeLeague, SEASON } from './league-model.js';
+import { describeLeague, excludedRiders, SEASON } from './league-model.js';
 import { describeDraft, riderKey, PICKS_EACH } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -36,6 +38,7 @@ let ui = null;
 const baseTitle = `Draft room · VeloDraft League`;
 
 const nameOf = (uid) => (state.players[uid] ? state.players[uid].name : 'Player');
+const otherUid = () => (state.league.memberIds || []).find((id) => id !== state.user.uid);
 const view = () => describeDraft(state.draft || null, state.league, state.user.uid);
 
 function say(message, good = false) {
@@ -85,6 +88,23 @@ async function draftRider(rider) {
   }
 }
 
+// Runs one of the undo actions and reports any problem.
+async function undoAction(action, fallback) {
+  if (state.busy) return;
+  state.busy = true; paint();
+  try {
+    await action();
+    say(null);
+  } catch (error) {
+    say(error && error.code === 'draft/not-allowed' ? error.message : (friendlyError(error) || fallback));
+  } finally {
+    state.busy = false; paint();
+  }
+}
+const askUndo = () => undoAction(() => requestUndo(state.league.id, GAME, state.user), 'Could not ask for an undo.');
+const cancelUndo = () => undoAction(() => clearUndo(state.league.id, GAME), 'Could not update the undo request.');
+const acceptUndo = () => undoAction(() => approveUndo(state.league.id, GAME, state.user), 'Could not undo the pick.');
+
 // First tap arms the button ("Confirm"), second tap drafts. Stops mis-taps.
 function draftButton(rider, v) {
   const key = riderKey(rider.name);
@@ -92,7 +112,7 @@ function draftButton(rider, v) {
   const button = el('button', {
     class: 'btn btn--small' + (armed ? ' btn--primary' : ''),
     type: 'button',
-    disabled: !v.myTurn || state.busy,
+    disabled: !v.canPick || state.busy,
   }, armed ? 'Confirm' : 'Draft');
   button.addEventListener('click', () => {
     if (state.armed === key) { draftRider(rider); return; }
@@ -107,15 +127,17 @@ function draftButton(rider, v) {
 function paintStatus(v) {
   if (v.status === 'live') {
     const pickNumber = v.made + 1;
-    document.title = (v.myTurn ? '● Your pick · ' : '') + baseTitle;
-    render(ui.status, el('section', { class: 'draft-status' + (v.myTurn ? ' draft-status--mine' : '') },
+    document.title = (v.canPick ? '● Your pick · ' : '') + baseTitle;
+    render(ui.status, el('section', { class: 'draft-status' + (v.canPick ? ' draft-status--mine' : '') },
       el('div', {},
         el('p', { class: 'hero__label' }, `${GAME_NAME} draft`),
         el('p', { class: 'draft-status__pick' }, `Pick ${pickNumber} of ${v.total}`)),
       el('div', { class: 'draft-status__turn' },
-        v.myTurn
-          ? el('span', { class: 'status status--pending' }, 'Your pick')
-          : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`)),
+        v.undo
+          ? el('span', { class: 'draft-status__waiting' }, 'Paused · undo requested')
+          : (v.myTurn
+            ? el('span', { class: 'status status--pending' }, 'Your pick')
+            : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`))),
       el('div', { class: 'draft-status__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(v.total), 'aria-valuenow': String(v.made) },
         el('span', { style: `width:${(v.made / v.total) * 100}%` }))));
     return;
@@ -131,6 +153,23 @@ function paintStatus(v) {
     return;
   }
   render(ui.status);
+}
+
+// The banner shown to both players while an undo request is open.
+function paintUndo(v) {
+  if (!v.undo) { render(ui.undo); return; }
+  const pick = v.undo.pick;
+  const what = `pick #${pick.overall}, ${pick.name} (${nameOf(pick.uid)})`;
+  if (v.undo.mine) {
+    render(ui.undo, el('div', { class: 'notice notice--ask', role: 'status' },
+      el('span', { class: 'notice__text' }, `You asked to undo ${what}. Waiting for ${nameOf(otherUid())} to answer. No picks can be made until then.`),
+      el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: cancelUndo }, 'Cancel request')));
+    return;
+  }
+  render(ui.undo, el('div', { class: 'notice notice--ask', role: 'alert' },
+    el('span', { class: 'notice__text' }, `${nameOf(v.undo.by)} asked to undo ${what}. If you approve, that pick is removed and made again.`),
+    el('button', { class: 'btn btn--small btn--primary', type: 'button', disabled: state.busy, onclick: acceptUndo }, 'Approve'),
+    el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: cancelUndo }, 'Decline')));
 }
 
 function paintLobby(v) {
@@ -177,6 +216,7 @@ function paintLobby(v) {
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
   const query = riderKey(state.search);
+  const leftOut = new Set(state.league.excluded || []);
   const open = state.pool.filter((r) => !v.taken.has(r.key));
   const matches = query ? open.filter((r) => r.key.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
@@ -195,7 +235,9 @@ function paintRiders(v) {
   // A rider who is not on the list can still be drafted by name.
   const typed = state.search.replace(/\s+/g, ' ').trim();
   const known = state.pool.some((r) => r.key === query);
-  if (typed.length >= 3 && !known) {
+  if (leftOut.has(query)) {
+    extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
+  } else if (typed.length >= 3 && !known) {
     if (v.taken.has(query)) {
       extras.push(el('p', { class: 'field__hint' }, `${typed} has already been drafted.`));
     } else {
@@ -206,6 +248,9 @@ function paintRiders(v) {
         draftButton({ name: typed }, v)));
     }
   }
+  if (!query && leftOut.size) {
+    extras.push(el('p', { class: 'field__hint' }, `Left out of this league: ${excludedRiders(state.league).map((r) => r.name).join(', ')}.`));
+  }
   if (!matches.length && !extras.length) {
     extras.push(el('p', { class: 'field__hint' }, query ? 'No riders match that search.' : 'No riders left on the list.'));
   }
@@ -213,7 +258,9 @@ function paintRiders(v) {
     extras.unshift(el('p', { class: 'field__hint' }, 'The rider list could not be loaded. You can still draft riders by typing their names.'));
   }
   render(ui.riders,
-    el('p', { class: 'draft-panel__note' }, v.myTurn ? 'Tap Draft, then Confirm.' : `You can browse while ${nameOf(v.onClock)} picks.`),
+    el('p', { class: 'draft-panel__note' }, v.undo
+      ? 'Picks are paused until the undo request is answered.'
+      : (v.myTurn ? 'Tap Draft, then Confirm.' : `You can browse while ${nameOf(v.onClock)} picks.`)),
     el('ol', { class: 'rider-list' }, rows),
     extras);
 }
@@ -241,7 +288,11 @@ function paintLog(v) {
       el('span', { class: `dot dot--${state.players[pick.uid] && state.players[pick.uid].slot === 1 ? 1 : 0}`, 'aria-hidden': 'true' }),
       el('span', { class: 'pick-log__name' }, pick.name),
       el('span', { class: 'pick-log__who' }, nameOf(pick.uid)))))
-    : el('p', { class: 'field__hint' }, 'Picks will appear here.'));
+    : el('p', { class: 'field__hint' }, 'Picks will appear here.'),
+  v.canAskUndo
+    ? el('p', { class: 'field__hint' },
+      el('button', { class: 'btn btn--quiet btn--small', type: 'button', disabled: state.busy, onclick: askUndo }, 'Ask to undo the last pick'))
+    : null);
 }
 
 function paint() {
@@ -256,6 +307,7 @@ function paint() {
     button.hidden = tab === 'riders' && v.status === 'done';
   }
   paintStatus(v);
+  paintUndo(v);
   paintLobby(v);
   paintRiders(v);
   paintRosters(v);
@@ -267,6 +319,7 @@ function paint() {
 function build() {
   const problems = el('div');
   const status = el('div');
+  const undo = el('div');
   const lobby = el('div');
   const search = el('input', {
     class: 'input', type: 'search', placeholder: 'Search or add a rider',
@@ -293,7 +346,7 @@ function build() {
         el('p', { class: 'card__label' }, 'Rosters'), rosters),
       el('section', { class: 'card draft-panel draft-panel--log' },
         el('p', { class: 'card__label' }, 'Picks so far'), log)));
-  ui = { problems, status, lobby, search, riders, rosters, log, board, tabs };
+  ui = { problems, status, undo, lobby, search, riders, rosters, log, board, tabs };
 
   render(app,
     problems,
@@ -302,7 +355,7 @@ function build() {
         el('p', { class: 'eyebrow' }, `${state.league.season || SEASON} ${GAME_NAME} · ${state.league.name}`),
         el('h1', { class: 'title' }, 'Draft room')),
       el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league')),
-    status, lobby, board);
+    status, undo, lobby, board);
 }
 
 async function open(user) {
@@ -327,7 +380,12 @@ async function open(user) {
 
     loadRiderPool()
       .then((pool) => {
-        state.pool = pool.riders.map((r, i) => ({ ...r, rank: i + 1, key: riderKey(r.name) }));
+        // Riders the league left out are dropped before ranking.
+        const leftOut = new Set(league.excluded || []);
+        state.pool = pool.riders
+          .map((r) => ({ ...r, key: riderKey(r.name) }))
+          .filter((r) => !leftOut.has(r.key))
+          .map((r, i) => ({ ...r, rank: i + 1 }));
         paint();
       })
       .catch((error) => { console.error(error); state.poolError = true; paint(); });
