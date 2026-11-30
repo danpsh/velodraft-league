@@ -7,6 +7,11 @@ rules_version = '2';
 //
 // Data layout
 //   leagues/{leagueId}   one 1-on-1 league. Only its players can read it.
+//   leagues/{leagueId}/drafts/{gameId}
+//                        the draft for one competition (gameId 'annual'):
+//                        who picks first, and the picks in order. Only the
+//                        league's players can read it, and each can add only
+//                        their own pick, on their turn.
 //   invites/{code}       a small preview of a league for its invite link.
 //                        The code is long and random, and invites cannot be
 //                        listed, so only someone holding the link can read one.
@@ -93,6 +98,102 @@ service cloud.firestore {
       allow delete: if signedIn()
         && resource.data.ownerId == request.auth.uid
         && resource.data.memberIds.size() == 1;
+
+      // ----- Drafts -----
+      match /drafts/{gameId} {
+        function league() {
+          return get(/databases/$(database)/documents/leagues/$(leagueId)).data;
+        }
+
+        function isPlayer() {
+          return signedIn() && request.auth.uid in league().memberIds;
+        }
+
+        // Picks per draft: 30 riders each in the Annual League.
+        function draftTotal() {
+          return gameId == 'annual' ? 60 : 0;
+        }
+
+        // Who makes pick number n (counting from 0). The first player takes
+        // one rider, the other takes the next two, then they alternate.
+        function onTheClock(n, firstUid, memberIds) {
+          let otherUid = memberIds[0] == firstUid ? memberIds[1] : memberIds[0];
+          return (n == 0 || (n >= 3 && n % 2 == 1)) ? firstUid : otherUid;
+        }
+
+        // The first coin flip creates the draft, in the lobby, with no picks.
+        // Both players must be in the league and it must play this competition.
+        function validLobby(L) {
+          let d = request.resource.data;
+          return L.memberIds.size() == 2
+            && L.status == 'active'
+            && gameId in ['annual']
+            && L.games[gameId] == true
+            && d.keys().hasOnly(['game', 'status', 'firstUid', 'flippedBy', 'total',
+                                 'picks', 'keys', 'createdAt', 'updatedAt'])
+            && d.keys().hasAll(['game', 'status', 'firstUid', 'flippedBy', 'total',
+                                'picks', 'keys', 'createdAt', 'updatedAt'])
+            && d.game == gameId
+            && d.status == 'lobby'
+            && d.firstUid in L.memberIds
+            && d.flippedBy == request.auth.uid
+            && d.total == draftTotal()
+            && d.picks == []
+            && d.keys == []
+            && d.createdAt == request.time
+            && d.updatedAt == request.time;
+        }
+
+        // Flipping again while still in the lobby.
+        function validFlip(L) {
+          let d = request.resource.data;
+          return resource.data.status == 'lobby'
+            && d.diff(resource.data).affectedKeys().hasOnly(['firstUid', 'flippedBy', 'updatedAt'])
+            && d.firstUid in L.memberIds
+            && d.flippedBy == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+
+        // Starting the draft: only the player who did not make the last flip,
+        // so nobody can flip until they like the result and start alone.
+        function validStart() {
+          let d = request.resource.data;
+          return resource.data.status == 'lobby'
+            && resource.data.flippedBy != request.auth.uid
+            && d.diff(resource.data).affectedKeys().hasOnly(['status', 'startedAt', 'updatedAt'])
+            && d.status == 'live'
+            && d.startedAt == request.time
+            && d.updatedAt == request.time;
+        }
+
+        // One pick: exactly one rider added to the end, by the player whose
+        // turn it is, as themselves, and not a rider who is already taken.
+        function validPick(L) {
+          let d = request.resource.data;
+          let n = resource.data.picks.size();
+          let pick = d.picks[n];
+          return resource.data.status == 'live'
+            && n < resource.data.total
+            && request.auth.uid == onTheClock(n, resource.data.firstUid, L.memberIds)
+            && d.diff(resource.data).affectedKeys().hasOnly(['picks', 'keys', 'status', 'updatedAt'])
+            && d.picks == resource.data.picks.concat([pick])
+            && pick.keys().hasOnly(['key', 'name', 'uid'])
+            && pick.keys().hasAll(['key', 'name', 'uid'])
+            && pick.uid == request.auth.uid
+            && validName(pick.key, 80)
+            && validName(pick.name, 80)
+            && !(pick.key in resource.data.keys)
+            && d.keys == resource.data.keys.concat([pick.key])
+            && d.status == (n + 1 == resource.data.total ? 'done' : 'live')
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if isPlayer();
+        allow create: if isPlayer() && validLobby(league());
+        allow update: if isPlayer()
+          && (validFlip(league()) || validStart() || validPick(league()));
+        allow delete: if false;
+      }
     }
 
     match /invites/{code} {

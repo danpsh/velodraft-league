@@ -1,0 +1,2225 @@
+{
+ "basedOn": "2026 Annual League results",
+ "riders": [
+  {
+   "name": "Tadej Pogačar",
+   "pts": 621,
+   "wins": 19
+  },
+  {
+   "name": "Remco Evenepoel",
+   "pts": 484,
+   "wins": 10
+  },
+  {
+   "name": "Paul Seixas",
+   "pts": 396,
+   "wins": 7
+  },
+  {
+   "name": "Isaac del Toro",
+   "pts": 394,
+   "wins": 8
+  },
+  {
+   "name": "Tobias Halland Johannessen",
+   "pts": 384,
+   "wins": 1
+  },
+  {
+   "name": "Jonas Vingegaard",
+   "pts": 374,
+   "wins": 9
+  },
+  {
+   "name": "Wout van Aert",
+   "pts": 295,
+   "wins": 4
+  },
+  {
+   "name": "Jasper Philipsen",
+   "pts": 293,
+   "wins": 7
+  },
+  {
+   "name": "Felix Gall",
+   "pts": 268,
+   "wins": 0
+  },
+  {
+   "name": "Tom Pidcock",
+   "pts": 257,
+   "wins": 2
+  },
+  {
+   "name": "Mathieu Van Der Poel",
+   "pts": 251,
+   "wins": 6
+  },
+  {
+   "name": "Matthew Brennan",
+   "pts": 246,
+   "wins": 7
+  },
+  {
+   "name": "Mads Pedersen",
+   "pts": 228,
+   "wins": 1
+  },
+  {
+   "name": "Paul Magnier",
+   "pts": 222,
+   "wins": 7
+  },
+  {
+   "name": "Lenny Martinez",
+   "pts": 221,
+   "wins": 1
+  },
+  {
+   "name": "Mattias Skjelmose",
+   "pts": 216,
+   "wins": 0
+  },
+  {
+   "name": "Richard Carapaz",
+   "pts": 213,
+   "wins": 2
+  },
+  {
+   "name": "Jonathan Milan",
+   "pts": 212,
+   "wins": 9
+  },
+  {
+   "name": "Giulio Ciccone",
+   "pts": 211,
+   "wins": 0
+  },
+  {
+   "name": "Olav Kooij",
+   "pts": 205,
+   "wins": 3
+  },
+  {
+   "name": "Dorian Godon",
+   "pts": 202,
+   "wins": 6
+  },
+  {
+   "name": "Tobias Lund Andresen",
+   "pts": 188,
+   "wins": 3
+  },
+  {
+   "name": "Jordi Meeus",
+   "pts": 182,
+   "wins": 1
+  },
+  {
+   "name": "Christian Scaroni",
+   "pts": 179,
+   "wins": 0
+  },
+  {
+   "name": "Florian Lipowitz",
+   "pts": 175,
+   "wins": 0
+  },
+  {
+   "name": "Biniam Girmay",
+   "pts": 171,
+   "wins": 1
+  },
+  {
+   "name": "Thymen Arensman",
+   "pts": 166,
+   "wins": 0
+  },
+  {
+   "name": "Giulio Pellizzari",
+   "pts": 165,
+   "wins": 3
+  },
+  {
+   "name": "Jasper Stuyven",
+   "pts": 161,
+   "wins": 0
+  },
+  {
+   "name": "Andreas Leknessund",
+   "pts": 156,
+   "wins": 1
+  },
+  {
+   "name": "Filippo Ganna",
+   "pts": 153,
+   "wins": 4
+  },
+  {
+   "name": "Alessandro Romele",
+   "pts": 152,
+   "wins": 0
+  },
+  {
+   "name": "Tim Merlier",
+   "pts": 152,
+   "wins": 5
+  },
+  {
+   "name": "Enric Mas",
+   "pts": 151,
+   "wins": 1
+  },
+  {
+   "name": "Ethan Vernon",
+   "pts": 150,
+   "wins": 2
+  },
+  {
+   "name": "Finn Fisher-Black",
+   "pts": 149,
+   "wins": 0
+  },
+  {
+   "name": "Primož Roglič",
+   "pts": 149,
+   "wins": 0
+  },
+  {
+   "name": "Brandon McNulty",
+   "pts": 148,
+   "wins": 1
+  },
+  {
+   "name": "Mauro Schmid",
+   "pts": 145,
+   "wins": 1
+  },
+  {
+   "name": "Ramses Debruyne",
+   "pts": 143,
+   "wins": 0
+  },
+  {
+   "name": "Jhonatan Narváez",
+   "pts": 142,
+   "wins": 4
+  },
+  {
+   "name": "Magnus Cort",
+   "pts": 142,
+   "wins": 1
+  },
+  {
+   "name": "Guillermo Thomas Silva",
+   "pts": 138,
+   "wins": 1
+  },
+  {
+   "name": "Jai Hindley",
+   "pts": 132,
+   "wins": 0
+  },
+  {
+   "name": "Harold Tejada",
+   "pts": 131,
+   "wins": 1
+  },
+  {
+   "name": "Valentin Paret-Peintre",
+   "pts": 130,
+   "wins": 0
+  },
+  {
+   "name": "Juan Ayuso",
+   "pts": 127,
+   "wins": 1
+  },
+  {
+   "name": "Matteo Jorgenson",
+   "pts": 123,
+   "wins": 0
+  },
+  {
+   "name": "Max Kanter",
+   "pts": 118,
+   "wins": 1
+  },
+  {
+   "name": "Derek Gee-West",
+   "pts": 116,
+   "wins": 0
+  },
+  {
+   "name": "Sepp Kuss",
+   "pts": 114,
+   "wins": 1
+  },
+  {
+   "name": "Quinn Simmons",
+   "pts": 113,
+   "wins": 1
+  },
+  {
+   "name": "Christophe Laporte",
+   "pts": 111,
+   "wins": 0
+  },
+  {
+   "name": "Kevin Vauquelin",
+   "pts": 109,
+   "wins": 0
+  },
+  {
+   "name": "Romain Grégoire",
+   "pts": 109,
+   "wins": 2
+  },
+  {
+   "name": "Raul Garcia Pierna",
+   "pts": 105,
+   "wins": 1
+  },
+  {
+   "name": "Bryan Coquard",
+   "pts": 105,
+   "wins": 1
+  },
+  {
+   "name": "Hugo Hofstetter",
+   "pts": 102,
+   "wins": 0
+  },
+  {
+   "name": "Axel Laurance",
+   "pts": 100,
+   "wins": 1
+  },
+  {
+   "name": "Davide Piganzoli",
+   "pts": 93,
+   "wins": 1
+  },
+  {
+   "name": "Santiago Buitrago",
+   "pts": 93,
+   "wins": 0
+  },
+  {
+   "name": "Laurence Pithie",
+   "pts": 92,
+   "wins": 0
+  },
+  {
+   "name": "Madis Mihkels",
+   "pts": 92,
+   "wins": 0
+  },
+  {
+   "name": "Alex Baudin",
+   "pts": 91,
+   "wins": 1
+  },
+  {
+   "name": "Soren Waerenskjold",
+   "pts": 90,
+   "wins": 1
+  },
+  {
+   "name": "Orluis Aular",
+   "pts": 89,
+   "wins": 0
+  },
+  {
+   "name": "Jarno Widar",
+   "pts": 88,
+   "wins": 1
+  },
+  {
+   "name": "Afonso Eulálio",
+   "pts": 88,
+   "wins": 0
+  },
+  {
+   "name": "Pello Bilbao",
+   "pts": 87,
+   "wins": 0
+  },
+  {
+   "name": "Milan Fretin",
+   "pts": 86,
+   "wins": 0
+  },
+  {
+   "name": "Oscar Onley",
+   "pts": 84,
+   "wins": 0
+  },
+  {
+   "name": "Bastien Tronchon",
+   "pts": 84,
+   "wins": 1
+  },
+  {
+   "name": "Aleksandr Vlasov",
+   "pts": 82,
+   "wins": 0
+  },
+  {
+   "name": "Florian Vermeersch",
+   "pts": 82,
+   "wins": 0
+  },
+  {
+   "name": "Ion Izagirre",
+   "pts": 82,
+   "wins": 1
+  },
+  {
+   "name": "Dylan Groenewegen",
+   "pts": 80,
+   "wins": 1
+  },
+  {
+   "name": "Ben Turner",
+   "pts": 79,
+   "wins": 0
+  },
+  {
+   "name": "Egan Bernal",
+   "pts": 77,
+   "wins": 0
+  },
+  {
+   "name": "Ben Tulett",
+   "pts": 77,
+   "wins": 0
+  },
+  {
+   "name": "Cristián Rodríguez",
+   "pts": 75,
+   "wins": 0
+  },
+  {
+   "name": "Rick Pluimers",
+   "pts": 74,
+   "wins": 0
+  },
+  {
+   "name": "Michael Valgren",
+   "pts": 74,
+   "wins": 2
+  },
+  {
+   "name": "Anthon Charmig",
+   "pts": 71,
+   "wins": 1
+  },
+  {
+   "name": "Huub Artz",
+   "pts": 71,
+   "wins": 0
+  },
+  {
+   "name": "Luca Mozzato",
+   "pts": 70,
+   "wins": 0
+  },
+  {
+   "name": "Sam Welsford",
+   "pts": 69,
+   "wins": 1
+  },
+  {
+   "name": "Vito Braet",
+   "pts": 69,
+   "wins": 0
+  },
+  {
+   "name": "Igor Arrieta",
+   "pts": 67,
+   "wins": 1
+  },
+  {
+   "name": "Corbin Strong",
+   "pts": 67,
+   "wins": 0
+  },
+  {
+   "name": "Urko Berrade",
+   "pts": 66,
+   "wins": 0
+  },
+  {
+   "name": "Lewis Askey",
+   "pts": 64,
+   "wins": 1
+  },
+  {
+   "name": "Michael Matthews",
+   "pts": 64,
+   "wins": 0
+  },
+  {
+   "name": "Pau Miquel",
+   "pts": 64,
+   "wins": 0
+  },
+  {
+   "name": "Matteo Trentin",
+   "pts": 63,
+   "wins": 0
+  },
+  {
+   "name": "Benoît Cosnefroy",
+   "pts": 63,
+   "wins": 1
+  },
+  {
+   "name": "Jakob Omrzel",
+   "pts": 63,
+   "wins": 1
+  },
+  {
+   "name": "Marco Brenner",
+   "pts": 62,
+   "wins": 1
+  },
+  {
+   "name": "Stefan Kung",
+   "pts": 62,
+   "wins": 2
+  },
+  {
+   "name": "Anthony Turgis",
+   "pts": 61,
+   "wins": 0
+  },
+  {
+   "name": "Jensen Plowright",
+   "pts": 60,
+   "wins": 0
+  },
+  {
+   "name": "Pavel Bittner",
+   "pts": 59,
+   "wins": 0
+  },
+  {
+   "name": "Callum Thornley",
+   "pts": 59,
+   "wins": 0
+  },
+  {
+   "name": "Maxim Van Gils",
+   "pts": 57,
+   "wins": 1
+  },
+  {
+   "name": "Edoardo Zambanini",
+   "pts": 56,
+   "wins": 0
+  },
+  {
+   "name": "Michael Storer",
+   "pts": 56,
+   "wins": 0
+  },
+  {
+   "name": "Alex Aranburu",
+   "pts": 56,
+   "wins": 2
+  },
+  {
+   "name": "Mathys Rondel",
+   "pts": 56,
+   "wins": 0
+  },
+  {
+   "name": "Luke Lamperti",
+   "pts": 55,
+   "wins": 1
+  },
+  {
+   "name": "Natnael Tesfatsion",
+   "pts": 54,
+   "wins": 0
+  },
+  {
+   "name": "Giovanni Lonardi",
+   "pts": 54,
+   "wins": 0
+  },
+  {
+   "name": "Mike Teunissen",
+   "pts": 54,
+   "wins": 0
+  },
+  {
+   "name": "Toon Aerts",
+   "pts": 54,
+   "wins": 0
+  },
+  {
+   "name": "Arnaud De Lie",
+   "pts": 53,
+   "wins": 0
+  },
+  {
+   "name": "Noah Hobbs",
+   "pts": 53,
+   "wins": 0
+  },
+  {
+   "name": "Mathias Vacek",
+   "pts": 52,
+   "wins": 0
+  },
+  {
+   "name": "João Almeida",
+   "pts": 52,
+   "wins": 0
+  },
+  {
+   "name": "Matteo Malucelli",
+   "pts": 52,
+   "wins": 0
+  },
+  {
+   "name": "Léo Bisiaux",
+   "pts": 52,
+   "wins": 0
+  },
+  {
+   "name": "Ilan Van Wilder",
+   "pts": 51,
+   "wins": 0
+  },
+  {
+   "name": "Emiel Verstrynge",
+   "pts": 51,
+   "wins": 0
+  },
+  {
+   "name": "Vincenzo Albanese",
+   "pts": 51,
+   "wins": 0
+  },
+  {
+   "name": "Ethan Hayter",
+   "pts": 49,
+   "wins": 0
+  },
+  {
+   "name": "Clément Russo",
+   "pts": 49,
+   "wins": 0
+  },
+  {
+   "name": "Max Walscheid",
+   "pts": 49,
+   "wins": 0
+  },
+  {
+   "name": "Florian Stork",
+   "pts": 49,
+   "wins": 0
+  },
+  {
+   "name": "Francesco Busatto",
+   "pts": 48,
+   "wins": 0
+  },
+  {
+   "name": "Alessandro Pinarello",
+   "pts": 48,
+   "wins": 0
+  },
+  {
+   "name": "Jordan Jegat",
+   "pts": 48,
+   "wins": 0
+  },
+  {
+   "name": "Thibau Nys",
+   "pts": 48,
+   "wins": 0
+  },
+  {
+   "name": "Bart Lemmen",
+   "pts": 47,
+   "wins": 1
+  },
+  {
+   "name": "Jan Christen",
+   "pts": 46,
+   "wins": 1
+  },
+  {
+   "name": "Paul Lapeira",
+   "pts": 46,
+   "wins": 0
+  },
+  {
+   "name": "Alberto Bettiol",
+   "pts": 46,
+   "wins": 1
+  },
+  {
+   "name": "Filippo Zana",
+   "pts": 45,
+   "wins": 0
+  },
+  {
+   "name": "Jorgen Nordhagen",
+   "pts": 45,
+   "wins": 0
+  },
+  {
+   "name": "Lorenzo Milesi",
+   "pts": 45,
+   "wins": 0
+  },
+  {
+   "name": "Alec Segaert",
+   "pts": 45,
+   "wins": 1
+  },
+  {
+   "name": "Damiano Caruso",
+   "pts": 45,
+   "wins": 0
+  },
+  {
+   "name": "Brady Gilmore",
+   "pts": 44,
+   "wins": 1
+  },
+  {
+   "name": "Pascal Ackermann",
+   "pts": 44,
+   "wins": 0
+  },
+  {
+   "name": "Andrew August",
+   "pts": 42,
+   "wins": 2
+  },
+  {
+   "name": "Cees Bol",
+   "pts": 41,
+   "wins": 1
+  },
+  {
+   "name": "Lennert Van Eetvelt",
+   "pts": 41,
+   "wins": 0
+  },
+  {
+   "name": "Clément Champoussin",
+   "pts": 41,
+   "wins": 0
+  },
+  {
+   "name": "Paul Penhoët",
+   "pts": 41,
+   "wins": 0
+  },
+  {
+   "name": "Antonio Tiberi",
+   "pts": 40,
+   "wins": 1
+  },
+  {
+   "name": "Cian Uijtdebroeks",
+   "pts": 40,
+   "wins": 0
+  },
+  {
+   "name": "Lorenzo Fortunato",
+   "pts": 40,
+   "wins": 0
+  },
+  {
+   "name": "Simone Gualdi",
+   "pts": 40,
+   "wins": 0
+  },
+  {
+   "name": "Marcel Camprubí",
+   "pts": 40,
+   "wins": 0
+  },
+  {
+   "name": "Andrea Vendrame",
+   "pts": 39,
+   "wins": 0
+  },
+  {
+   "name": "Davide Ballerini",
+   "pts": 39,
+   "wins": 1
+  },
+  {
+   "name": "Eddie Dunbar",
+   "pts": 39,
+   "wins": 1
+  },
+  {
+   "name": "Tim Wellens",
+   "pts": 38,
+   "wins": 0
+  },
+  {
+   "name": "Andrea Raccagni Noviero",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Oded Kogut",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Tim van Dijke",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Laurenz Rex",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Marco Frigo",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Pablo Castrillo",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Fredrik Dversnes Lavik",
+   "pts": 37,
+   "wins": 1
+  },
+  {
+   "name": "Phil Bauhaus",
+   "pts": 37,
+   "wins": 0
+  },
+  {
+   "name": "Magnus Sheffield",
+   "pts": 36,
+   "wins": 0
+  },
+  {
+   "name": "Joshua Tarling",
+   "pts": 36,
+   "wins": 0
+  },
+  {
+   "name": "Alberto Dainese",
+   "pts": 36,
+   "wins": 0
+  },
+  {
+   "name": "Iván Ramiro Sosa",
+   "pts": 36,
+   "wins": 0
+  },
+  {
+   "name": "Felix Großschartner",
+   "pts": 35,
+   "wins": 0
+  },
+  {
+   "name": "Jakob Söderqvist",
+   "pts": 35,
+   "wins": 0
+  },
+  {
+   "name": "Luke Tuckwell",
+   "pts": 34,
+   "wins": 0
+  },
+  {
+   "name": "Louis Barré",
+   "pts": 34,
+   "wins": 2
+  },
+  {
+   "name": "Jenno Berckmoes",
+   "pts": 34,
+   "wins": 1
+  },
+  {
+   "name": "Erlend Blikra",
+   "pts": 33,
+   "wins": 0
+  },
+  {
+   "name": "Clément Braz Afonso",
+   "pts": 33,
+   "wins": 0
+  },
+  {
+   "name": "Diego Ulissi",
+   "pts": 33,
+   "wins": 0
+  },
+  {
+   "name": "Alexey Lutsenko",
+   "pts": 33,
+   "wins": 0
+  },
+  {
+   "name": "Andreas Kron",
+   "pts": 32,
+   "wins": 0
+  },
+  {
+   "name": "Rémi Cavagna",
+   "pts": 32,
+   "wins": 0
+  },
+  {
+   "name": "Ben Healy",
+   "pts": 32,
+   "wins": 0
+  },
+  {
+   "name": "Kevin Vermaerke",
+   "pts": 32,
+   "wins": 0
+  },
+  {
+   "name": "Emil Herzog",
+   "pts": 31,
+   "wins": 0
+  },
+  {
+   "name": "Thomas Gloag",
+   "pts": 31,
+   "wins": 0
+  },
+  {
+   "name": "Luke Plapp",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Iván García Cortina",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Georg Steinhauser",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "David González",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Guillaume Martin",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Albert Withen Philipsen",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Martin Tjøtta",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Henri-François Renard-Haquin",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Alessandro Borgo",
+   "pts": 30,
+   "wins": 0
+  },
+  {
+   "name": "Mikel Landa",
+   "pts": 30,
+   "wins": 1
+  },
+  {
+   "name": "Mirco Maestri",
+   "pts": 29,
+   "wins": 0
+  },
+  {
+   "name": "Mick van Dijke",
+   "pts": 29,
+   "wins": 0
+  },
+  {
+   "name": "Chris Harper",
+   "pts": 29,
+   "wins": 0
+  },
+  {
+   "name": "Matteo Sobrero",
+   "pts": 28,
+   "wins": 0
+  },
+  {
+   "name": "Daniel Felipe Martínez",
+   "pts": 28,
+   "wins": 0
+  },
+  {
+   "name": "Per Strand Hagenes",
+   "pts": 28,
+   "wins": 1
+  },
+  {
+   "name": "Quinten Hermans",
+   "pts": 27,
+   "wins": 0
+  },
+  {
+   "name": "Gianmarco Garofoli",
+   "pts": 27,
+   "wins": 0
+  },
+  {
+   "name": "Tim Torn Teutenberg",
+   "pts": 26,
+   "wins": 0
+  },
+  {
+   "name": "Noa Isidore",
+   "pts": 26,
+   "wins": 0
+  },
+  {
+   "name": "Ivo Oliveira",
+   "pts": 26,
+   "wins": 0
+  },
+  {
+   "name": "Mauri Vansevenant",
+   "pts": 26,
+   "wins": 0
+  },
+  {
+   "name": "Matthew Riccitello",
+   "pts": 25,
+   "wins": 0
+  },
+  {
+   "name": "Ben O'Connor",
+   "pts": 25,
+   "wins": 0
+  },
+  {
+   "name": "Sean Quinn",
+   "pts": 25,
+   "wins": 0
+  },
+  {
+   "name": "Mikkel Bjerg",
+   "pts": 25,
+   "wins": 0
+  },
+  {
+   "name": "Alessandro Covi",
+   "pts": 25,
+   "wins": 1
+  },
+  {
+   "name": "Yannis Voisard",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Sakarias Koller Løland",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Matej Mohorič",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Martin Marcellusi",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Einer Rubio",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Marc Hirschi",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Jordan Labrosse",
+   "pts": 24,
+   "wins": 0
+  },
+  {
+   "name": "Andrea Bagioli",
+   "pts": 23,
+   "wins": 0
+  },
+  {
+   "name": "Clément Berthet",
+   "pts": 23,
+   "wins": 0
+  },
+  {
+   "name": "Ludovico Crescioli",
+   "pts": 23,
+   "wins": 0
+  },
+  {
+   "name": "Marijn Van Den Berg",
+   "pts": 23,
+   "wins": 0
+  },
+  {
+   "name": "Danny Van Poppel",
+   "pts": 22,
+   "wins": 0
+  },
+  {
+   "name": "Jonas Abrahamsen",
+   "pts": 22,
+   "wins": 0
+  },
+  {
+   "name": "Filippo Fiorelli",
+   "pts": 22,
+   "wins": 0
+  },
+  {
+   "name": "Sjoerd Bax",
+   "pts": 22,
+   "wins": 0
+  },
+  {
+   "name": "Tobias Foss",
+   "pts": 22,
+   "wins": 0
+  },
+  {
+   "name": "Ivan Romeo",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Gerben Thijssen",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Aimé De Gendt",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Gianni Vermeersch",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Mark Donovan",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Jan Hirt",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Mattia Bais",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Bruno Armirail",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Steffen De Schuyteneer",
+   "pts": 21,
+   "wins": 0
+  },
+  {
+   "name": "Samuel Watson",
+   "pts": 20,
+   "wins": 1
+  },
+  {
+   "name": "Matevž Govekar",
+   "pts": 20,
+   "wins": 0
+  },
+  {
+   "name": "Robert Donaldson",
+   "pts": 20,
+   "wins": 0
+  },
+  {
+   "name": "Anders Foldager",
+   "pts": 20,
+   "wins": 1
+  },
+  {
+   "name": "Henri Uhlig",
+   "pts": 20,
+   "wins": 0
+  },
+  {
+   "name": "Georg Zimmermann",
+   "pts": 20,
+   "wins": 1
+  },
+  {
+   "name": "Fabio Christen",
+   "pts": 20,
+   "wins": 0
+  },
+  {
+   "name": "Daniel Skerl",
+   "pts": 19,
+   "wins": 0
+  },
+  {
+   "name": "Tommaso Dati",
+   "pts": 19,
+   "wins": 1
+  },
+  {
+   "name": "Frits Biesterbos",
+   "pts": 19,
+   "wins": 0
+  },
+  {
+   "name": "Daan Hoole",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Matteo Moschetti",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Filippo Magli",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Wout Poels",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Benjamin Thomas",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Xandro Meurisse",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Sam Bennett",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Juan Felipe Rodriguez",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Alexander Kamp",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Xabier Mikel Azparren",
+   "pts": 18,
+   "wins": 0
+  },
+  {
+   "name": "Jay Vine",
+   "pts": 17,
+   "wins": 1
+  },
+  {
+   "name": "Gal Glivar",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Mattéo Vercher",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Senna Remijn",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Juan Pedro López",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Sergio Higuita",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Tord Gudmestad",
+   "pts": 17,
+   "wins": 0
+  },
+  {
+   "name": "Aaron Gate",
+   "pts": 16,
+   "wins": 0
+  },
+  {
+   "name": "Javier Romo",
+   "pts": 16,
+   "wins": 0
+  },
+  {
+   "name": "Frank van den Broek",
+   "pts": 16,
+   "wins": 0
+  },
+  {
+   "name": "Nils Politt",
+   "pts": 16,
+   "wins": 1
+  },
+  {
+   "name": "Vlad Van Mechelen",
+   "pts": 16,
+   "wins": 0
+  },
+  {
+   "name": "Toms Skujiņš",
+   "pts": 16,
+   "wins": 0
+  },
+  {
+   "name": "Žak Eržen",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Simone Velasco",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Matteo Milan",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Juan Sebastián Molano",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Emilien Jeannière",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Josh Kench",
+   "pts": 15,
+   "wins": 0
+  },
+  {
+   "name": "Arne Marit",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Riley Pickrell",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Clément Venturini",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Antoine L'Hote",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Stan Dewulf",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Federico Iacomoni",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Nadav Raisberg",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Pablo Torres",
+   "pts": 14,
+   "wins": 0
+  },
+  {
+   "name": "Adam Yates",
+   "pts": 13,
+   "wins": 0
+  },
+  {
+   "name": "Steffen De Schuyteneere",
+   "pts": 13,
+   "wins": 0
+  },
+  {
+   "name": "Chris Hamilton",
+   "pts": 13,
+   "wins": 0
+  },
+  {
+   "name": "Arvid De Kleijn",
+   "pts": 13,
+   "wins": 0
+  },
+  {
+   "name": "Lukáš Kubiš",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Lennart Jasch",
+   "pts": 12,
+   "wins": 1
+  },
+  {
+   "name": "Koen Bouwman",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Johan Price-Pejtersen",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Rudy Molard",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Finlay Pickering",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Mattia Cattaneo",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Oscar Chamberlain",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Axel Källberg",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Walter Calzoni",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "César Macías",
+   "pts": 12,
+   "wins": 0
+  },
+  {
+   "name": "Stefan Bissegger",
+   "pts": 11,
+   "wins": 0
+  },
+  {
+   "name": "Tom Van Asbroeck",
+   "pts": 11,
+   "wins": 0
+  },
+  {
+   "name": "Henok Mulubrhan",
+   "pts": 11,
+   "wins": 0
+  },
+  {
+   "name": "Tobias Müller",
+   "pts": 11,
+   "wins": 0
+  },
+  {
+   "name": "Maikel Zijlaard",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Carl-Frederik Bévort",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Luka Mezgec",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Lukas Nerurkar",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Axel Zingle",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Alan Hatherly",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "James Shaw",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Carlos Rodríguez",
+   "pts": 10,
+   "wins": 0
+  },
+  {
+   "name": "Alessio Magagnotti",
+   "pts": 10,
+   "wins": 1
+  },
+  {
+   "name": "Henrik Pedersen",
+   "pts": 10,
+   "wins": 1
+  },
+  {
+   "name": "Jake Stewart",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Ådne Holter",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Adrià Pericas",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Enrico Zanoncello",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Johannes Kulset",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "David de la Cruz",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Torstein Traeen",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Tibor Del Grosso",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Joshua Giddings",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Thibaud Gruel",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Kasper Asgreen",
+   "pts": 9,
+   "wins": 0
+  },
+  {
+   "name": "Lewis Bower",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Dries Van Gestel",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Jasper Schoofs",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Daniel Martínez",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "David Gaudu",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "António Morgado",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Mathieu Kockelmann",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Luca Vergallito",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Mattia Gaffuri",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Markus Hoelgaard",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Wilco Kelderman",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Sander De Pestel",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Arthur Kluckers",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Marco Haller",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Iúri Leitão",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Alexandre Delettre",
+   "pts": 8,
+   "wins": 0
+  },
+  {
+   "name": "Pierre Gautherat",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Jonathan Vervenne",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Artem Shmidt",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "John Degenkolb",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Jefferson Alexander Cepeda",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Alessandro Fancellu",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Jenthe Biermans",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Stanisław Aniołkowski",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Dušan Rajović",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Gabriele Bessega",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Luca Paletti",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Maximilian Schachmann",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Timothy Dupont",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Pau Martí",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Matys Grisel",
+   "pts": 7,
+   "wins": 0
+  },
+  {
+   "name": "Casper van Uden",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Sven Erik Bystrøm",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Robin Froidevaux",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Jefferson Alveiro Cepeda",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Marc Soler",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Milan Menten",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Eduard Prades",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Junior Lecerf",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Warren Barguil",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Lars Craps",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Jan Castellon",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Nicolas Breuillard",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Fernando Gaviria",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Gregor Mühlberger",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Simon Dalby",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Marcus Sander Hansen",
+   "pts": 6,
+   "wins": 0
+  },
+  {
+   "name": "Liam Walsh",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Patrick Eddy",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Alberto Bruttomesso",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Diego Uriarte",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Markel Beloki",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Fredrik Dversnes",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Felix Engelhardt",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Lorenzo Finn",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Simon Dehairs",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Elliot Rowe",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Arne Santy",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Ben Wiggins",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Florian Dauphin",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Fred Wright",
+   "pts": 5,
+   "wins": 0
+  },
+  {
+   "name": "Lionel Taminiaux",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Tommaso Nencini",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Kaden Groves",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Axel Huens",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Alexis Renard",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Nicolas Vinokurov",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Sebastian Berwick",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Michel Hessmann",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Mark Stewart",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "David Dekker",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Luca Van Boven",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Ewen Costiou",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Andrea Pietrobon",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Davide Toneatti",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "William Junior Lecerf",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "José Félix Parra",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Tijmen Graat",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Mathieu Burgaudeau",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Stefano Oldani",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Roger Adrià",
+   "pts": 4,
+   "wins": 0
+  },
+  {
+   "name": "Matthew Fox",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Mikel Retegi",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Rune Herregodts",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Héctor Álvarez",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Santiago Mesa",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Fernando Barceló",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Leonardo Vesco",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Nairo Quintana",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Niklas Larsen",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Diego Pablo Sevilla",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Jason Tesson",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Boas Lysgaard",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Sergio Samitier",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Clément Izquierdo",
+   "pts": 3,
+   "wins": 0
+  },
+  {
+   "name": "Oliver Bleddyn",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Harry Sweeny",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Mathias Norsgaard",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Riley Sheehan",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Sergi Darder",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Michael Leonard",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Reuben Thompson",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Alex Tolio",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Embret Svestad-Bårdseng",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Giovanni Aleotti",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Marceli Bogusławski",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Aaron Dockx",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Pepijn Reinderink",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Alan Jousseaume",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Kim Heiduk",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Brody McDonald",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Axel Bouquet",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Florian Sénéchal",
+   "pts": 2,
+   "wins": 0
+  },
+  {
+   "name": "Clément Alleno",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Viktor Soenens",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Rui Oliveira",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Emmanuel Houcou",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Nicolò Parisini",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Dylan van Baarle",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Haimar Etxeberria",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Tom Crabbe",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Alex Molenaar",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Søren Kragh Andersen",
+   "pts": 1,
+   "wins": 0
+  },
+  {
+   "name": "Paul Wright",
+   "pts": 1,
+   "wins": 0
+  }
+ ]
+}

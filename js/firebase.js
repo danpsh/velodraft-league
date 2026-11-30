@@ -18,6 +18,8 @@ import {
   where,
   writeBatch,
   updateDoc,
+  onSnapshot,
+  runTransaction,
   serverTimestamp,
   arrayUnion,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
@@ -51,6 +53,8 @@ export {
   where,
   writeBatch,
   updateDoc,
+  onSnapshot,
+  runTransaction,
   serverTimestamp,
   arrayUnion,
 };

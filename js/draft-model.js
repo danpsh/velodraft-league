@@ -1,0 +1,129 @@
+// Draft rules and document shapes, with no Firebase imports, so the site and
+// the automated tests build exactly the same writes. firestore.rules checks
+// these shapes and the pick order; keep the two in step.
+import { norm } from './annual-engine.js';
+
+// Riders per player in each competition's draft.
+export const PICKS_EACH = { annual: 30 };
+
+export function totalPicks(gameId) {
+  return (PICKS_EACH[gameId] || 0) * 2;
+}
+
+// The key a rider is stored and matched under (see annual-engine norm()).
+export function riderKey(name) {
+  return norm(name);
+}
+
+// Which seat makes pick number `n` (counting from 0): 0 is whoever picks
+// first, 1 is the other player. The first player takes one rider, the other
+// takes the next two, then they alternate. Same order as the original
+// VeloDraft draft room.
+export function seatForPick(n) {
+  if (n === 0) return 0;
+  if (n === 1 || n === 2) return 1;
+  return n % 2 === 1 ? 0 : 1;
+}
+
+export function otherMember(memberIds, uid) {
+  return (memberIds || []).find((id) => id !== uid) || null;
+}
+
+// The uid on the clock for pick `n`, or null if that is not knowable yet.
+export function pickerFor(n, firstUid, memberIds) {
+  if (!firstUid || !memberIds || memberIds.length !== 2) return null;
+  return seatForPick(n) === 0 ? firstUid : otherMember(memberIds, firstUid);
+}
+
+// Coin flip: returns the uid that picks first.
+export function flipCoin(memberIds, random = Math.random) {
+  return memberIds[random() < 0.5 ? 0 : 1];
+}
+
+// The draft document written by the first coin flip.
+export function buildLobby({ gameId, firstUid, uid, now }) {
+  return {
+    game: gameId,
+    status: 'lobby',
+    firstUid,
+    flippedBy: uid,
+    total: totalPicks(gameId),
+    picks: [],
+    keys: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+// A later flip, while still in the lobby.
+export function buildFlip({ firstUid, uid, now }) {
+  return { firstUid, flippedBy: uid, updatedAt: now };
+}
+
+// Starting the draft. Only the player who did not make the last flip may do
+// this, so nobody can flip until they like the answer and then start alone.
+export function buildStart({ now }) {
+  return { status: 'live', startedAt: now, updatedAt: now };
+}
+
+// Returns a message if `uid` cannot draft `rider` right now, otherwise null.
+export function pickProblem(draft, league, uid, rider) {
+  if (!draft || draft.status !== 'live') return 'The draft is not running.';
+  const made = draft.picks.length;
+  if (made >= draft.total) return 'The draft is complete.';
+  if (pickerFor(made, draft.firstUid, league.memberIds) !== uid) return 'It is not your pick.';
+  const name = String((rider && rider.name) || '').replace(/\s+/g, ' ').trim();
+  const key = riderKey(name);
+  if (!key) return 'Choose a rider.';
+  if (name.length > 80) return 'That name is too long.';
+  if (draft.keys.includes(key)) return `${name} has already been drafted.`;
+  return null;
+}
+
+// The update that adds one pick. `draft` is the current document.
+export function buildPick(draft, { uid, rider, now }) {
+  const name = String(rider.name).replace(/\s+/g, ' ').trim();
+  const key = riderKey(name);
+  const made = draft.picks.length;
+  return {
+    picks: [...draft.picks, { key, name, uid }],
+    keys: [...draft.keys, key],
+    status: made + 1 >= draft.total ? 'done' : 'live',
+    updatedAt: now,
+  };
+}
+
+// The draft as one player sees it. `draft` may be null (no coin flip yet).
+export function describeDraft(draft, league, uid) {
+  const memberIds = league.memberIds || [];
+  const status = draft ? draft.status : 'none';
+  const picks = draft ? draft.picks : [];
+  const total = draft ? draft.total : 0;
+  const made = picks.length;
+  const onClock = status === 'live' ? pickerFor(made, draft.firstUid, memberIds) : null;
+  const rosters = Object.fromEntries(memberIds.map((id) => [id, []]));
+  picks.forEach((pick, i) => {
+    if (!rosters[pick.uid]) rosters[pick.uid] = [];
+    rosters[pick.uid].push({ ...pick, overall: i + 1, slot: rosters[pick.uid].length + 1 });
+  });
+  return {
+    status,
+    total,
+    made,
+    left: Math.max(0, total - made),
+    firstUid: draft ? draft.firstUid : null,
+    flippedBy: draft ? draft.flippedBy : null,
+    canStart: status === 'lobby' && draft.flippedBy !== uid && memberIds.includes(uid),
+    onClock,
+    myTurn: onClock === uid,
+    rosters,
+    taken: new Set(draft ? draft.keys : []),
+    log: picks.map((pick, i) => ({ ...pick, overall: i + 1 })).reverse(),
+  };
+}
+
+// Roster rows for the scoring engine, in pick order. Drafted riders count
+// for the whole season, so they carry no add or drop date.
+export function entriesFromDraft(draft) {
+  return (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid }));
+}
