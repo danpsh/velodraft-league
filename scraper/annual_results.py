@@ -55,6 +55,15 @@ MAX_FAILURES = int(os.environ.get("MAX_FAILURES", "40"))  # failed attempts befo
 # PREMIUM: "off" = ordinary only; "fallback" = ordinary first, premium if that
 # fails; "always" = premium only.
 PREMIUM = os.environ.get("PREMIUM", "off").strip().lower() or "off"
+# ScraperAPI gets through to ProCyclingStats in bursts: a handful of pages, then
+# an hour of failures (seen twice on 30 Nov 2026). A patient run waits out the
+# failures instead of giving up: PATIENT_MINUTES is how long the whole run may
+# keep trying, WAIT_AFTER_FAILURE how long it pauses after a failed try, and
+# PACE_SECONDS how long it rests after each page it does get.
+PATIENT_MINUTES = int(os.environ.get("PATIENT_MINUTES", "0") or 0)
+WAIT_AFTER_FAILURE = int(os.environ.get("WAIT_AFTER_FAILURE", "600") or 600)
+PACE_SECONDS = int(os.environ.get("PACE_SECONDS", "0") or 0)
+STARTED = time.time()
 CREDITS_ORDINARY = int(os.environ.get("CREDITS_ORDINARY", "10"))
 CREDITS_PREMIUM = int(os.environ.get("CREDITS_PREMIUM", "20"))
 MAX_CREDITS = int(os.environ.get("MAX_CREDITS", str(MAX_REQUESTS * CREDITS_ORDINARY)))
@@ -165,7 +174,7 @@ def fetch(path, tries=3):
                 return f.read()
     if requests_made >= MAX_REQUESTS:
         raise OutOfBudget(f"request cap of {MAX_REQUESTS} reached")
-    if failures >= MAX_FAILURES:
+    if failures >= MAX_FAILURES and not PATIENT_MINUTES:
         raise OutOfBudget(f"{failures} failed attempts: giving up on this run")
     full = "https://www.procyclingstats.com/" + path
     # Which kinds of request to try, in order.
@@ -178,7 +187,9 @@ def fetch(path, tries=3):
     else:
         plan = ["ordinary"] * 3
     last = None
-    for attempt, kind in enumerate(plan[:tries]):
+    attempt = 0
+    while True:
+        kind = plan[min(attempt, len(plan) - 1)]
         price = CREDITS_PREMIUM if kind == "premium" else CREDITS_ORDINARY
         if SCRAPER_API_KEY and credits + price > MAX_CREDITS:
             raise OutOfBudget(f"credit cap of {MAX_CREDITS} reached ({credits} used)")
@@ -191,6 +202,7 @@ def fetch(path, tries=3):
                 query["premium"] = "true"
             target = "https://api.scraperapi.com/?" + urllib.parse.urlencode(query)
             headers = {"User-Agent": UA}
+        clock = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
         try:
             kwargs = {"headers": headers, "timeout": 90}
             if http.__name__.startswith("curl_cffi"):
@@ -202,12 +214,14 @@ def fetch(path, tries=3):
                     cost = str(r.headers.get("sa-credit-cost", "")).strip()
                     spent = int(cost) if cost.isdigit() else price
                     credits += spent
-                    print(f"    fetched {path} ({kind}, {spent} credit{'s' if spent != 1 else ''}, HTTP {r.status_code})")
+                    print(f"    {clock} fetched {path} ({kind}, {spent} credit{'s' if spent != 1 else ''}, HTTP {r.status_code})")
                 if r.status_code == 404:
                     raise NotFound(path)
                 if cache_file:
                     with open(cache_file, "w", encoding="utf-8") as f:
                         f.write(r.text)
+                if PACE_SECONDS:
+                    time.sleep(PACE_SECONDS)
                 return r.text
             said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.text or ""))[:160].strip()
             last = f"{kind}: HTTP {r.status_code}" + (f" ({said})" if said else "")
@@ -218,9 +232,17 @@ def fetch(path, tries=3):
         except Exception as e:  # network hiccup: try again
             last = f"{kind}: " + (str(e).replace(SCRAPER_API_KEY, "***") if SCRAPER_API_KEY else str(e))
         failures += 1
-        if failures >= MAX_FAILURES:
+        attempt += 1
+        if PATIENT_MINUTES and tries > 1:
+            # Wait the failures out, for as long as the run has time.
+            if time.time() - STARTED + WAIT_AFTER_FAILURE > PATIENT_MINUTES * 60:
+                raise OutOfBudget(f"no time left to wait for {path} ({failures} failed tries; last: {last[:60]})")
+            print(f"    {clock} no luck with {path}; trying again in {WAIT_AFTER_FAILURE // 60} min")
+            time.sleep(WAIT_AFTER_FAILURE)
+            continue
+        if attempt >= min(tries, len(plan)) or failures >= MAX_FAILURES:
             break
-        time.sleep(4 * (attempt + 1))
+        time.sleep(4 * attempt)
     raise FetchFailed(f"could not fetch {path}: {last}")
 
 

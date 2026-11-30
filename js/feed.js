@@ -1,5 +1,6 @@
 // The shared results feed and rider pool: the same for every league.
-import { ANNUAL_FEED, RIDER_POOL_URL } from './config.js';
+import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL } from './config.js';
+import { mergeRiderPool } from './draft-model.js';
 import { readSheets, readFirstSheet, rowsToObjects } from './xlsx.js';
 
 async function fetchBuffer(url) {
@@ -40,10 +41,19 @@ let poolPromise = null;
 // [{ name, pts, wins }]. Players can also draft a rider who is not listed.
 export function loadRiderPool() {
   if (!poolPromise) {
-    poolPromise = fetch(RIDER_POOL_URL, { cache: 'no-cache' }).then((response) => {
+    const scorers = fetch(RIDER_POOL_URL, { cache: 'no-cache' }).then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${RIDER_POOL_URL}`);
       return response.json();
     });
+    // The teams file is a bonus: without it the draft still offers last season's scorers.
+    const teams = fetch(RIDER_TEAMS_URL, { cache: 'no-cache' })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    poolPromise = Promise.all([scorers, teams]).then(([scored, onTeams]) => ({
+      basedOn: scored.basedOn,
+      teamsUpdated: onTeams ? onTeams.updated : null,
+      riders: mergeRiderPool(scored, onTeams),
+    }));
     poolPromise.catch(() => { poolPromise = null; });
   }
   return poolPromise;

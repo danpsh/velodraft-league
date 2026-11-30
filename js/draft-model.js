@@ -167,3 +167,26 @@ export function describeDraft(draft, league, uid) {
 export function entriesFromDraft(draft) {
   return (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid }));
 }
+
+// The riders offered in a draft: last season's scorers (best first), plus
+// everyone on next season's WorldTeams and ProTeams. `scorers` is the riders
+// file ({riders: [{name, pts, wins}]}); `teams` is the teams file ({teams:
+// [{name, riders: [names]}]}) and may be missing. A rider on both lists keeps
+// the spelling used in last season's results and gains a team.
+export function mergeRiderPool(scorers, teams) {
+  const byKey = new Map();
+  for (const rider of (scorers && scorers.riders) || []) {
+    const key = riderKey(rider.name);
+    if (key && !byKey.has(key)) byKey.set(key, { name: rider.name, pts: rider.pts || 0, wins: rider.wins || 0, team: '' });
+  }
+  for (const team of (teams && teams.teams) || []) {
+    for (const name of team.riders || []) {
+      const key = riderKey(name);
+      if (!key) continue;
+      const known = byKey.get(key);
+      if (known) { if (!known.team) known.team = team.name; }
+      else byKey.set(key, { name, pts: 0, wins: 0, team: team.name });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.name.localeCompare(b.name));
+}

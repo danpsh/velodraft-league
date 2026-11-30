@@ -11,7 +11,7 @@ import {
 import {
   seatForPick, pickerFor, totalPicks, buildLobby, buildPick, pickProblem,
   describeDraft, entriesFromDraft, flipCoin, riderKey,
-  undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
+  undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove, mergeRiderPool,
 } from '../js/draft-model.js';
 
 const buffer = (path) => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -334,4 +334,23 @@ test('the scraper calendar is the 2027 schedule: same races, dates and tiers', a
     assert.ok(!slugs.has(race.slug), `two races share ${race.slug}`);
     slugs.add(race.slug);
   }
+});
+
+test('the draft list is last season\'s scorers plus every rider on a 2027 team', () => {
+  const scorers = { riders: [{ name: 'Wout van Aert', pts: 200, wins: 3 }, { name: 'Retired Rider', pts: 50, wins: 0 }] };
+  const teams = { teams: [
+    { name: 'Team One', riders: ['Wout Van Aert', 'New Kid', 'Søren Wærenskjold'] },
+    { name: 'Team Two', riders: ['Another Rider', 'New Kid'] },
+  ] };
+  const pool = mergeRiderPool(scorers, teams);
+  assert.deepEqual(pool, [
+    { name: 'Wout van Aert', pts: 200, wins: 3, team: 'Team One' },   // spelling from last season's results
+    { name: 'Retired Rider', pts: 50, wins: 0, team: '' },
+    { name: 'Another Rider', pts: 0, wins: 0, team: 'Team Two' },
+    { name: 'New Kid', pts: 0, wins: 0, team: 'Team One' },           // listed once
+    { name: 'Søren Wærenskjold', pts: 0, wins: 0, team: 'Team One' },
+  ]);
+  // Without a teams file the list is just the scorers.
+  assert.deepEqual(mergeRiderPool(scorers, null).map((r) => r.name), ['Wout van Aert', 'Retired Rider']);
+  assert.deepEqual(mergeRiderPool(null, null), []);
 });

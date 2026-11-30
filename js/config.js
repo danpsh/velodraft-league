@@ -23,3 +23,5 @@ export const ANNUAL_FEED = {
 
 // The riders offered in the Annual draft (see tools/build-rider-pool.mjs).
 export const RIDER_POOL_URL = 'data/annual-2027-riders.json';
+// Who rides for each 2027 WorldTeam and ProTeam (from ProCyclingStats).
+export const RIDER_TEAMS_URL = 'data/annual-2027-teams.json';

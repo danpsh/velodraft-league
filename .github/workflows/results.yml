@@ -34,6 +34,10 @@ on:
         description: "ScraperAPI premium proxies (10 credits a page): off, fallback (only when an ordinary request fails) or always"
         default: "off"
         required: false
+      patient_minutes:
+        description: "For riders and compare: keep waiting out failed requests for up to this many minutes (0 = give up quickly; at most 330)"
+        default: "0"
+        required: false
       probe_paths:
         description: "For mode probe: ProCyclingStats addresses to try, comma separated (e.g. race/paris-nice/2026/stage-1)"
         default: ""
@@ -53,7 +57,7 @@ concurrency:
 jobs:
   results:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -82,6 +86,8 @@ jobs:
         env:
           MODE: ${{ github.event.inputs.mode }}
           PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
+          PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
+          PACE_SECONDS: ${{ github.event.inputs.patient_minutes && github.event.inputs.patient_minutes != '0' && '120' || '0' }}
           YEAR: "2026"
           RACES_FILE: scraper/annual-2026-races.json
           COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
@@ -96,6 +102,8 @@ jobs:
         if: github.event.inputs.mode == 'riders'
         env:
           RIDERS_YEAR: "2027"
+          PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
+          PACE_SECONDS: "120"
           CACHE_DIR: .pcs-cache
           MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
           PREMIUM: ${{ github.event.inputs.premium || 'off' }}
