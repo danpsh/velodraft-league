@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = fetch new results; compare = check against the 2026 spreadsheet; probe = try the addresses listed below"
+        description: "daily = fetch new results; riders = build the 2027 rider list; compare = check against the 2026 spreadsheet; probe or dump = try the addresses listed below"
         default: "daily"
         required: true
       max_requests:
@@ -70,7 +70,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump')
+        if: contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode)
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -78,7 +78,7 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: (github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump')
+        if: contains(fromJSON('["compare","probe","dump"]'), github.event.inputs.mode)
         env:
           MODE: ${{ github.event.inputs.mode }}
           PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
@@ -92,15 +92,40 @@ jobs:
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: python scraper/annual_results.py
 
+      - name: Build the rider list
+        if: github.event.inputs.mode == 'riders'
+        env:
+          RIDERS_YEAR: "2027"
+          CACHE_DIR: .pcs-cache
+          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
+          PREMIUM: ${{ github.event.inputs.premium || 'off' }}
+          SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
+        run: python scraper/rider_list.py
+
+      # The rider list is committed to the branch the run was started on, so
+      # it reaches main through a pull request like any other change.
+      - name: Save the rider list to this branch
+        if: always() && github.event.inputs.mode == 'riders'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/annual-2027-teams.json || true
+          if git diff --staged --quiet; then
+            echo "No change to the rider list."
+          else
+            git commit -m "Rider list from ProCyclingStats $(date -u +%F)"
+            git push
+          fi
+
       - name: Keep fetched pages (comparison only)
-        if: always() && ((github.event.inputs.mode == 'compare' || github.event.inputs.mode == 'probe' || github.event.inputs.mode == 'dump'))
+        if: always() && (contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
           key: pcs-2026-${{ github.run_id }}
 
       - name: Fetch new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe' && github.event.inputs.mode != 'dump')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
         env:
           MODE: daily
           YEAR: "2027"
@@ -111,7 +136,7 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Publish new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare' && github.event.inputs.mode != 'probe' && github.event.inputs.mode != 'dump')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

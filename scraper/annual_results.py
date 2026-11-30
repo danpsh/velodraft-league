@@ -104,6 +104,22 @@ def key(name):
     return re.sub(r"\s+", " ", re.sub(r"[-'\u2019`]", " ", s.lower())).strip()
 
 
+LOWER_PARTICLES = {"van", "der", "den", "ten", "ter", "von"}
+
+
+def nice_case(token):
+    """An ALL-CAPS surname word in ordinary writing: POGAČAR -> Pogačar,
+    VAN -> van, MCNULTY -> McNulty. Words that are not all capitals are left alone."""
+    if not (token.replace("ß", "").isupper() and len(token) > 1):  # ß has no capital
+        return token
+    if token.lower() in LOWER_PARTICLES:
+        return token.lower()
+    word = token.title()
+    if word.startswith("Mc") and len(word) > 3:
+        word = "Mc" + word[2].upper() + word[3:]
+    return word
+
+
 def rider_name(href, text):
     """A rider's display name, "First Last", from a PCS link.
 
@@ -129,8 +145,8 @@ def rider_name(href, text):
             break
     if positions and shown:
         ordered = [t for _, _, t in sorted(zip(positions, range(len(shown)), shown))]
-        # ALL-CAPS surnames (older PCS pages) become Title Case.
-        return " ".join(t.title() if (t.isupper() and len(t) > 1) else t for t in ordered)
+        # PCS writes surnames in capitals.
+        return " ".join(nice_case(t) for t in ordered)
     return " ".join(t.capitalize() for t in slug_tokens)
 
 

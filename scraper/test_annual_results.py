@@ -46,6 +46,12 @@ def test_names():
     assert ar.key("Tadej Pogačar") == "tadej pogacar"
     assert ar.key("Jean-Luc  Élan") == "jean luc elan"
     assert ar.rider_name("team/uae", "UAE") == ""
+    # Surnames in capitals, as on team pages.
+    assert ar.rider_name("rider/brandon-mcnulty", "MCNULTY Brandon") == "Brandon McNulty"
+    assert ar.rider_name("rider/wout-van-aert", "VAN AERT Wout") == "Wout van Aert"
+    assert ar.rider_name("rider/isaac-del-toro", "DEL TORO Isaac") == "Isaac Del Toro"
+    assert ar.rider_name("rider/felix-grossschartner", "GROßSCHARTNER Felix") == "Felix Großschartner"
+    assert ar.rider_name("rider/abel-balderstone-roumens", "BALDERSTONE Abel") == "Abel Balderstone"
     # A namesake's digit in the address is not part of the name.
     assert ar.rider_name("rider/matthew-fox2", "Fox Matthew") == "Matthew Fox"
     assert ar.rider_name("rider/matthew-fox2", "") == "Matthew Fox"
@@ -68,6 +74,35 @@ def test_date_skips_lookalikes():
     html = page("Race 2026 Stage 1 results", RIDERS, extra="").replace(
         "<div>Date: 09 June 2026</div>", "<div>28 Tour 2026</div><div>Date: 21st January 2026</div>")
     assert ar.parse_page(html)["date"] == "2026-01-21"
+
+
+def test_rider_list_pages():
+    """The teams page and a team page, shaped like the real ones."""
+    import rider_list as rl
+    index = (
+        '<html><body><ul class="topnav"><li><ul><li><a href="team/old-team-2026">Old Team</a></li></ul></li></ul>'
+        '<h3>UCI WorldTeams</h3><div class="mt20"><ul class="list lh18 fs14 columns2 mob_columns1">'
+        '<li><div><a href="team/alpha-2027">Alpha</a></div></li><li><div><a href="team/beta-2027">Beta</a></div></li></ul></div>'
+        '<h3>UCI ProTeams</h3><div class="mt20"><ul class="list lh18  fs14 columns2 mob_columns1">'
+        '<li><div><a href="team/gamma-2027">Gamma</a></div></li></ul></div>'
+        '<div class="mt20"><ul class="list horizontal"><li><div><a href="team/delta-2027"></a></div></li>'
+        '<li><div><a href="team/alpha-2027"></a></div></li></ul></div></body></html>')
+    assert rl.team_links(index, 2027) == [
+        ("team/alpha-2027", "Alpha", "WorldTeam"), ("team/beta-2027", "Beta", "WorldTeam"),
+        ("team/gamma-2027", "Gamma", "ProTeam"), ("team/delta-2027", "", None)]
+    row = lambda slug, text: f'<tr><td><a href="rider/{slug}">{text}</a></td></tr>'
+    li = lambda slug, text: f'<li><div class="w73"><div class="mr5"><a href="rider/{slug}">{text}</a></div></div></li>'
+    team = (
+        '<html><head><title>Alpha Team - XRG 2027</title></head><body><h1>Alpha Team - XRG(WT)</h1>'
+        '<div class="stab name riderlistcont"><ul class="teamlist list lineh18">'
+        + li("joao-almeida", "ALMEIDA João") + li("brandon-mcnulty", "MCNULTY Brandon") + li("tadej-pogacar", "POGAČAR Tadej") +
+        '</ul></div><div class="stab age hide riderlistcont"><table class="teamlist"><tbody>'
+        + row("tadej-pogacar", "POGAČAR Tadej") + row("joao-almeida", "ALMEIDA João") + row("brandon-mcnulty", "MCNULTY Brandon") +
+        '</tbody></table></div>'
+        '<ul class="ftr-list"><li class="group"><ul><li><a href="rider/remco-evenepoel">Remco Evenepoel</a></li></ul></li></ul>'
+        '</body></html>')
+    assert rl.read_team(team) == {"name": "Alpha Team - XRG", "level": "WorldTeam",
+                                  "riders": ["João Almeida", "Brandon McNulty", "Tadej Pogačar"]}
 
 
 def test_paths_and_labels():
