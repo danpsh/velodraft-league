@@ -245,9 +245,10 @@ function paintRiders(v) {
   // A rider who is not on the list can still be drafted by name.
   const typed = state.search.replace(/\s+/g, ' ').trim();
   const known = state.pool.some((r) => r.key === query);
+  const isTeam = Boolean(query) && state.pool.some((r) => r.teamKey && r.teamKey.includes(query));
   if (leftOut.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
-  } else if (typed.length >= 3 && !known) {
+  } else if (typed.length >= 3 && !known && !isTeam) {
     if (v.taken.has(query)) {
       extras.push(el('p', { class: 'field__hint' }, `${typed} has already been drafted.`));
     } else {
