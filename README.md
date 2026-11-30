@@ -63,7 +63,7 @@ The replacement is a scraper that reads results from ProCyclingStats, and it is 
 - `scraper/annual_results.py` fetches the top ten of each one-day race and each stage, and writes `data/annual-2027-results.json`. Team time trials are skipped, as in the original league.
 - `.github/workflows/results.yml` runs it three times a day from January to October and commits new results straight to `main`. It only asks for races that are on, and each run has a request cap.
 - ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI. That needs a repository secret named `SCRAPER_API_KEY` (Settings > Secrets and variables > Actions). Without it the workflow stops without fetching anything.
-- To check the scraper, push to a branch named `scrape-test` (or run the workflow by hand with mode `compare`). It re-fetches the whole 2026 season and compares every top ten with `tests/fixtures/annual-2026-results.xlsx`. Fetched pages are kept between runs, so repeating the check after a fix costs no further requests.
+- To check the scraper, run the workflow by hand with mode `compare`. It re-fetches 2026 races and compares every top ten with `tests/fixtures/annual-2026-results.xlsx`; `only` limits it to a sample of races. Fetched pages are kept between runs on the same branch, so repeating the check after a fix costs no further requests.
 
 The Annual draft's rider list is `data/annual-2027-riders.json`: every rider who scored last season, best first. It is built by `tools/build-rider-pool.mjs`. Players can also draft a rider who is not listed by typing the name.
 
