@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   GAMES, LIMITS, SEASON, cleanName, newInviteCode, normalizeGames, hasAnyGame,
   validateLeagueInput, buildLeague, buildInvite, buildJoin, describeLeague, inviteUrl,
+  normalizeExcluded, excludedRiders, excludedSummary, EXCLUDABLE_RIDERS,
 } from '../js/league-model.js';
 
 const ALL = { annual: true, giro: true, tour: true, vuelta: true };
@@ -39,17 +40,18 @@ test('validateLeagueInput reports the first problem', () => {
 });
 
 test('buildLeague makes a pending league owned by its creator', () => {
-  const league = buildLeague({ uid: 'u1', leagueName: ' Dan  vs Tan ', managerName: ' Dan ', games: ALL, inviteCode: 'c'.repeat(24), now: 'NOW' });
+  const league = buildLeague({ uid: 'u1', leagueName: ' Dan  vs Tan ', managerName: ' Dan ', games: ALL, excluded: ['tadej pogacar'], inviteCode: 'c'.repeat(24), now: 'NOW' });
   assert.deepEqual(league, {
     name: 'Dan vs Tan', ownerId: 'u1', memberIds: ['u1'],
-    members: { u1: { name: 'Dan', slot: 0 } }, games: ALL, season: SEASON,
+    members: { u1: { name: 'Dan', slot: 0 } }, games: ALL, excluded: ['tadej pogacar'], season: SEASON,
     status: 'pending', inviteCode: 'c'.repeat(24), createdAt: 'NOW',
   });
 });
 
 test('buildInvite carries only the preview, never the member list', () => {
   const invite = buildInvite({ uid: 'u1', leagueId: 'L1', leagueName: 'Dan vs Tan', managerName: 'Dan', games: ALL, now: 'NOW' });
-  assert.deepEqual(Object.keys(invite).sort(), ['createdAt', 'createdBy', 'games', 'leagueId', 'leagueName', 'ownerName', 'season']);
+  assert.deepEqual(Object.keys(invite).sort(), ['createdAt', 'createdBy', 'excluded', 'games', 'leagueId', 'leagueName', 'ownerName', 'season']);
+  assert.deepEqual(invite.excluded, []);
 });
 
 test('buildJoin adds only the joiner', () => {
@@ -82,4 +84,15 @@ test('inviteUrl points at join.html next to whatever page you are on', () => {
   assert.equal(
     inviteUrl('abc', 'https://danpsh.github.io/velodraft-league/'),
     'https://danpsh.github.io/velodraft-league/join.html?code=abc');
+});
+
+test('excluded riders: only known riders can be left out, and older leagues have none', () => {
+  assert.deepEqual(EXCLUDABLE_RIDERS.map((r) => r.key), ['tadej pogacar']);
+  assert.deepEqual(normalizeExcluded(['tadej pogacar', 'someone else', 'tadej pogacar']), ['tadej pogacar']);
+  assert.deepEqual(normalizeExcluded(undefined), []);
+  assert.deepEqual(buildLeague({ uid: 'u', leagueName: 'L', managerName: 'M', games: ALL, inviteCode: 'c', now: 0 }).excluded, []);
+  assert.deepEqual(excludedRiders({ excluded: ['tadej pogacar'] }).map((r) => r.name), ['Tadej Pogačar']);
+  assert.deepEqual(excludedRiders({}), []);
+  assert.equal(excludedSummary({ excluded: ['tadej pogacar'] }), "Tadej Pogačar is left out of this league's drafts.");
+  assert.equal(excludedSummary({ excluded: [] }), '');
 });

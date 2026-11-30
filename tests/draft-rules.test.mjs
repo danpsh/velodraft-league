@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickerFor, totalPicks,
+  buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from '../js/draft-model.js';
 
 const GAMES = { annual: true, giro: true, tour: true, vuelta: true };
@@ -182,6 +183,28 @@ test('a pick must be your own, new, and the only change', async () => {
   await assertSucceeds(pick('tan', 'Rider X'));
 });
 
+test('a rider the league left out cannot be picked', async () => {
+  await seedLeague('L1', { excluded: ['tadej pogacar'] });
+  await liveDraft();
+  await assertFails(pick('dan', 'Tadej Pogačar'));
+  await assertFails(pick('dan', 'tadej pogacar'));
+  await assertSucceeds(pick('dan', 'Remco Evenepoel'));
+});
+
+test('leagues that allow him, or were created before the setting existed, can pick him', async () => {
+  await seedLeague('L1', { excluded: [] });
+  await liveDraft();
+  await assertSucceeds(pick('dan', 'Tadej Pogačar'));
+  // beforeEach seeds L1 with no `excluded` field at all; use a second league for that case.
+  await seedLeague('L5');
+  await setDoc(draftDoc(dbFor('dan'), 'L5'), lobby('dan', 'dan'));
+  await updateDoc(draftDoc(dbFor('tan'), 'L5'), buildStart({ now: serverTimestamp() }));
+  let draft;
+  await env.withSecurityRulesDisabled(async (ctx) => { draft = (await getDoc(draftDoc(ctx.firestore(), 'L5'))).data(); });
+  await assertSucceeds(updateDoc(draftDoc(dbFor('dan'), 'L5'),
+    buildPick(draft, { uid: 'dan', rider: { name: 'Tadej Pogačar' }, now: serverTimestamp() })));
+});
+
 test('the draft ends after 60 picks, 30 each, and then locks', async () => {
   // Start from a seeded draft with 58 picks so the test stays quick.
   const total = totalPicks('annual');
@@ -206,6 +229,87 @@ test('the draft ends after 60 picks, 30 each, and then locks', async () => {
   await assertFails(pick('dan', 'One Too Many'));
   await assertFails(pick('tan', 'One Too Many'));
   await assertFails(flip('tan', 'tan'));
+});
+
+// Undo helpers: the same updates the site writes.
+async function askUndo(uid, tamper = (u) => u) {
+  const draft = await readDraft();
+  return updateDoc(draftDoc(dbFor(uid)), tamper(buildUndoRequest(draft, { uid, now: serverTimestamp() })));
+}
+const clearUndo = (uid) => updateDoc(draftDoc(dbFor(uid)), buildUndoClear({ now: serverTimestamp() }));
+async function approveUndo(uid, tamper = (u) => u) {
+  const draft = await readDraft();
+  return updateDoc(draftDoc(dbFor(uid)), tamper(buildUndoApprove(draft, { now: serverTimestamp() }), draft));
+}
+
+test('either player can ask to undo the last pick, but only as themselves and only once', async () => {
+  await liveDraft();
+  await assertFails(askUndo('dan')); // nothing to undo yet
+  await assertSucceeds(pick('dan', 'Rider One'));
+  await assertFails(askUndo('eve'));
+  await assertFails(askUndo('dan', (u) => ({ ...u, undo: { by: 'tan', at: 1 } })));
+  await assertFails(askUndo('dan', (u) => ({ ...u, undo: { by: 'dan', at: 5 } })));
+  await assertFails(askUndo('dan', (u) => ({ ...u, picks: [], keys: [] })));
+  await assertSucceeds(askUndo('dan'));
+  await assertFails(askUndo('tan')); // one request at a time
+});
+
+test('picks are paused while an undo request is open', async () => {
+  await liveDraft();
+  await pick('dan', 'Rider One');
+  await askUndo('dan');
+  await assertFails(pick('tan', 'Rider Two'));
+  await assertSucceeds(clearUndo('tan')); // declined
+  await assertSucceeds(pick('tan', 'Rider Two'));
+});
+
+test('only the other player can approve, and exactly the last pick comes off', async () => {
+  await liveDraft();
+  await pick('dan', 'Rider One');
+  await pick('tan', 'Rider Two');
+  await askUndo('tan');
+  await assertFails(approveUndo('tan')); // cannot approve your own request
+  await assertFails(approveUndo('eve'));
+  await assertFails(approveUndo('dan', (u) => ({ ...u, picks: [], keys: [] }))); // two picks removed
+  await assertFails(approveUndo('dan', (u) => ({ ...u, picks: [{ key: 'swapped', name: 'Swapped', uid: 'dan' }], keys: ['swapped'] })));
+  await assertFails(approveUndo('dan', (u) => ({ ...u, status: 'done' })));
+  await assertFails(approveUndo('dan', (u) => ({ ...u, firstUid: 'tan' })));
+  await assertSucceeds(approveUndo('dan'));
+  const draft = await readDraft();
+  if (draft.picks.length !== 1 || draft.picks[0].name !== 'Rider One' || draft.undo !== null) throw new Error('undo did not remove the last pick');
+  // Tanner is back on the clock and can take the same rider or another.
+  await assertFails(pick('dan', 'Rider Three'));
+  await assertSucceeds(pick('tan', 'Rider Two'));
+});
+
+test('the player who asked can cancel, outsiders cannot touch requests, and nothing can be approved without one', async () => {
+  await liveDraft();
+  await pick('dan', 'Rider One');
+  await assertFails(approveUndo('tan')); // no request open
+  await assertFails(clearUndo('tan'));
+  await askUndo('dan');
+  await assertFails(clearUndo('eve'));
+  await assertSucceeds(clearUndo('dan'));
+  const draft = await readDraft();
+  if (draft.picks.length !== 1) throw new Error('cancel changed the picks');
+});
+
+test('the final pick can be undone, which reopens the draft', async () => {
+  const total = totalPicks('annual');
+  const picks = [];
+  for (let n = 0; n < total; n += 1) picks.push({ key: `rider ${n}`, name: `Rider ${n}`, uid: pickerFor(n, 'dan', MEMBERS) });
+  await seedDraft({
+    game: 'annual', status: 'done', firstUid: 'dan', flippedBy: 'dan', total,
+    picks, keys: picks.map((p) => p.key), createdAt: new Date(), updatedAt: new Date(), startedAt: new Date(),
+  });
+  const last = picks[total - 1].uid;
+  const other = last === 'dan' ? 'tan' : 'dan';
+  await assertSucceeds(askUndo(last));
+  await assertSucceeds(approveUndo(other));
+  const draft = await readDraft();
+  if (draft.status !== 'live' || draft.picks.length !== total - 1) throw new Error('draft did not reopen');
+  await assertSucceeds(pick(last, 'Better Choice'));
+  if ((await readDraft()).status !== 'done') throw new Error('draft did not finish again');
 });
 
 test('drafts cannot be deleted, and one league cannot touch another league\'s draft', async () => {

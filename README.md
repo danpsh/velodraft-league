@@ -11,7 +11,8 @@ This is the multi-user version of VeloDraft. The original Daniel vs Tanner site 
 - Sign in with Google.
 - Create a league: name it, choose your competitions, get an invite link.
 - Join a league from an invite link. A league closes once two players are in.
-- Annual League draft room: coin flip for first pick, then 30 riders each. Both players see picks live, and you can pick whenever it is your turn.
+- Annual League draft room: coin flip for first pick, then 30 riders each. Both players see picks live, and you can pick whenever it is your turn. The last pick can be undone if the other player approves.
+- Each league chooses at creation whether to leave Tadej Pogačar out of its drafts (left out by default).
 - Annual League dashboard: score, rosters, latest results, best undrafted riders and the race calendar.
 
 Next up: transfers, then the Grand Tour drafts.
@@ -62,7 +63,8 @@ The Annual draft's rider list is `data/annual-2027-riders.json`: every rider who
 - Creating a league makes you its owner and only member.
 - A second player can add themselves, and only themselves, by presenting the league's invite code. Nobody can join a league that already has two players.
 - The owner can delete a league while nobody has joined it.
-- In a draft, a player can add one pick at a time, only as themselves, only on their turn, and never a rider already taken. The player who flipped the coin cannot also start the draft.
+- In a draft, a player can add one pick at a time, only as themselves, only on their turn, and never a rider already taken or one the league left out. The player who flipped the coin cannot also start the draft.
+- Undoing the last pick needs both players: one asks, the other approves. Picks are paused while a request is open.
 - An invite link shows the league name, the inviter's name and the competitions to whoever holds the link. Invites cannot be listed or guessed.
 - Everything else is denied.
 

@@ -11,6 +11,7 @@ import {
 import {
   seatForPick, pickerFor, totalPicks, buildLobby, buildPick, pickProblem,
   describeDraft, entriesFromDraft, flipCoin, riderKey,
+  undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from '../js/draft-model.js';
 
 const buffer = (path) => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -135,10 +136,50 @@ test('picks build up a draft, refuse repeats and wrong turns, and finish it', ()
   assert.equal(pickProblem(draft, league, 'dan', { name: 'Late' }), 'The draft is not running.');
 });
 
+test('a rider the league left out cannot be drafted, however the name is typed', () => {
+  const league = { memberIds: ['dan', 'tan'], excluded: ['tadej pogacar'] };
+  const draft = { ...buildLobby({ gameId: 'annual', firstUid: 'dan', uid: 'dan', now: 0 }), status: 'live' };
+  assert.match(pickProblem(draft, league, 'dan', { name: 'Tadej Pogačar' }), /left out of this league/);
+  assert.match(pickProblem(draft, league, 'dan', { name: 'tadej  POGACAR' }), /left out of this league/);
+  assert.equal(pickProblem(draft, league, 'dan', { name: 'Remco Evenepoel' }), null);
+  assert.equal(pickProblem(draft, { memberIds: ['dan', 'tan'] }, 'dan', { name: 'Tadej Pogačar' }), null);
+});
+
 test('the rider pool file matches last season and has no duplicates', () => {
   const pool = JSON.parse(readFileSync('data/annual-2027-riders.json', 'utf8'));
   const expected = riderTotals(scoreResults(schedule, results, 2026)).filter((r) => r.pts > 0);
   assert.equal(pool.riders.length, expected.length);
   assert.deepEqual(pool.riders[0], { name: 'Tadej Pogačar', pts: 621, wins: 19 });
   assert.equal(new Set(pool.riders.map((r) => riderKey(r.name))).size, pool.riders.length);
+});
+
+test('undo: asking pauses picks, approving removes exactly the last pick', () => {
+  const league = { memberIds: ['dan', 'tan'] };
+  let draft = { ...buildLobby({ gameId: 'annual', firstUid: 'dan', uid: 'dan', now: 0 }), status: 'live' };
+  assert.equal(undoProblem(draft, 'dan'), 'There is no pick to undo.');
+  draft = { ...draft, ...buildPick(draft, { uid: 'dan', rider: { name: 'First Rider' }, now: 0 }) };
+  draft = { ...draft, ...buildPick(draft, { uid: 'tan', rider: { name: 'Second Rider' }, now: 0 }) };
+  assert.equal(undoProblem(draft, 'tan'), null);
+  draft = { ...draft, ...buildUndoRequest(draft, { uid: 'tan', now: 0 }) };
+  assert.deepEqual(draft.undo, { by: 'tan', at: 2 });
+  assert.match(undoProblem(draft, 'dan'), /already waiting/);
+  assert.match(pickProblem(draft, league, 'tan', { name: 'Third Rider' }), /undo request/);
+  let view = describeDraft(draft, league, 'dan');
+  assert.equal(view.undo.mine, false);
+  assert.equal(view.undo.pick.name, 'Second Rider');
+  assert.equal(view.canPick, false);
+  assert.equal(describeDraft(draft, league, 'tan').undo.mine, true);
+  // Declining leaves the picks alone.
+  const declined = { ...draft, ...buildUndoClear({ now: 0 }) };
+  assert.equal(declined.picks.length, 2);
+  assert.equal(declined.undo, null);
+  // Approving removes the last pick and puts that player back on the clock.
+  draft = { ...draft, ...buildUndoApprove(draft, { now: 0 }) };
+  assert.deepEqual(draft.picks.map((p) => p.name), ['First Rider']);
+  assert.deepEqual(draft.keys, ['first rider']);
+  assert.equal(draft.undo, null);
+  view = describeDraft(draft, league, 'tan');
+  assert.equal(view.onClock, 'tan');
+  assert.equal(view.canPick, true);
+  assert.equal(pickProblem(draft, league, 'tan', { name: 'Second Rider' }), null);
 });

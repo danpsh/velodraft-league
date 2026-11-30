@@ -1,7 +1,9 @@
 // Create a league: name it, pick competitions, get an invite link.
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
-import { GAMES, LIMITS, SEASON, cleanName, validateLeagueInput } from './league-model.js';
+import {
+  GAMES, LIMITS, SEASON, EXCLUDABLE_RIDERS, cleanName, validateLeagueInput,
+} from './league-model.js';
 import {
   el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName,
 } from './ui.js';
@@ -31,6 +33,10 @@ function form(user) {
     const box = el('input', { type: 'checkbox', name: 'games', value: game.id, checked: true });
     return { game, box };
   });
+  const excludeBoxes = EXCLUDABLE_RIDERS.map((rider) => {
+    const box = el('input', { type: 'checkbox', name: 'excluded', value: rider.key, checked: true });
+    return { rider, box };
+  });
   const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, 'Create league');
 
   const node = el('form', { class: 'card', novalidate: true },
@@ -49,6 +55,14 @@ function form(user) {
             el('span', { class: 'check__name' }, game.name),
             el('span', { class: 'check__note' }, game.note))))),
       el('p', { class: 'field__hint' }, 'Rules and scoring are the same for every league.')),
+    el('fieldset', { class: 'fieldset' },
+      el('legend', {}, 'Draft list'),
+      el('div', { class: 'checks' }, excludeBoxes.map(({ rider, box }) =>
+        el('label', { class: 'check' }, box,
+          el('span', {},
+            el('span', { class: 'check__name' }, `Leave out ${rider.name}`),
+            el('span', { class: 'check__note' }, 'Recommended. He scored far more than anyone else last season, so whoever wins the coin flip for first pick would start well ahead. Untick to allow him.'))))),
+      el('p', { class: 'field__hint' }, 'This cannot be changed after the league is created.')),
     el('div', { class: 'form-actions' },
       submit,
       el('a', { class: 'btn btn--quiet', href: 'index.html' }, 'Cancel')));
@@ -59,6 +73,7 @@ function form(user) {
       leagueName: cleanName(leagueName.value, LIMITS.leagueName),
       managerName: cleanName(managerName.value, LIMITS.managerName),
       games: Object.fromEntries(boxes.map(({ game, box }) => [game.id, box.checked])),
+      excluded: excludeBoxes.filter(({ box }) => box.checked).map(({ rider }) => rider.key),
     };
     const problem = validateLeagueInput(input);
     if (problem) { render(problems, notice(problem)); return; }

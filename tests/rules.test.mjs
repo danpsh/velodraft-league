@@ -102,6 +102,9 @@ test('league fields are validated on create', async () => {
     { members: { dan: { name: 'x'.repeat(25), slot: 0 } } },
     { extraField: 'nope' },
     { createdAt: new Date('2020-01-01') },
+    { excluded: ['remco evenepoel'] },
+    { excluded: ['tadej pogacar', 'tadej pogacar'] },
+    { excluded: 'tadej pogacar' },
   ];
   for (const [i, overrides] of bad.entries()) {
     await assertFails(setDoc(doc(db, 'leagues', `bad${i}`), leagueData('dan', overrides)));
@@ -230,4 +233,25 @@ test('invites cannot be edited, and other collections are closed', async () => {
   await assertFails(setDoc(doc(dbFor('dan'), 'users', 'dan'), { name: 'Daniel' }));
   await assertFails(getDoc(doc(dbFor('dan'), 'anything', 'else')));
   await assertFails(setDoc(doc(dbFor('dan'), 'leagues', 'L1', 'drafts', 'd1'), { x: 1 }));
+});
+
+test('a league can leave Pogačar out or allow him, and its invite must say the same', async () => {
+  const out = { excluded: ['tadej pogacar'] };
+  await assertSucceeds(createLeague(dbFor('dan'), 'dan', 'L1', CODE, out, out));
+  const other = 'zzzzzzzzzzzzzzzzzzzzzzzz';
+  await assertSucceeds(createLeague(dbFor('dan'), 'dan', 'L2', other, { excluded: [] }, { excluded: [] }));
+  // The invite preview cannot disagree with the league.
+  const third = 'yyyyyyyyyyyyyyyyyyyyyyyy';
+  await assertFails(createLeague(dbFor('dan'), 'dan', 'L3', third, out, { excluded: [] }));
+  // A league without the setting at all is refused.
+  const { excluded, ...missing } = leagueData('dan');
+  await assertFails(setDoc(doc(dbFor('dan'), 'leagues', 'L4'), missing));
+});
+
+test('the setting cannot be changed by joining', async () => {
+  await createLeague(dbFor('dan'), 'dan', 'L1', CODE, { excluded: ['tadej pogacar'] }, { excluded: ['tadej pogacar'] });
+  await assertFails(joinLeague(dbFor('tan'), 'tan', 'L1', CODE, { excluded: [] }));
+  await assertSucceeds(joinLeague(dbFor('tan'), 'tan'));
+  await assertFails(updateDoc(doc(dbFor('dan'), 'leagues', 'L1'), { excluded: [] }));
+  await assertFails(updateDoc(doc(dbFor('tan'), 'leagues', 'L1'), { excluded: [] }));
 });
