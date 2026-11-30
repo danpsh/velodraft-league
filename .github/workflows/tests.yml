@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Scraper checks (canned pages, no network)
         run: |
-          pip install selectolax openpyxl
+          pip install selectolax curl_cffi openpyxl
           python scraper/test_annual_results.py
       - name: Security rules tests
         run: npm run test:rules
