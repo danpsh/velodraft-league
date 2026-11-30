@@ -1,7 +1,7 @@
-// League page: who is playing, which competitions, and the invite link
-// while the second spot is open. The draft room and dashboard come next.
+// League page: who is playing, the invite link while the second spot is
+// open, and each competition with a way into its draft room or dashboard.
 import { watchUser } from './firebase.js';
-import { getLeague, deleteLeague } from './data.js';
+import { getLeague, deleteLeague, getDraft } from './data.js';
 import { describeLeague, inviteUrl, SEASON } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard,
@@ -52,7 +52,45 @@ function inviteCard(league) {
     el('p', { class: 'field__hint' }, remove));
 }
 
-function show(league, user) {
+// What to say and offer for one competition on the league page.
+function gameRow(game, league, view, annualDraft) {
+  let state = 'Draft not open yet';
+  let note = game.draft;
+  let action = null;
+  if (game.id === 'annual') {
+    const draftHref = `draft.html?league=${encodeURIComponent(league.id)}`;
+    const dashboardHref = `annual.html?league=${encodeURIComponent(league.id)}`;
+    if (view.isPending) {
+      state = 'Waiting for opponent';
+      note = 'The draft room opens once your opponent has joined.';
+    } else if (!annualDraft) {
+      state = 'Ready to draft';
+      note = 'Flip a coin for first pick, then draft 30 riders each. Pick whenever it is your turn.';
+      action = el('a', { class: 'btn btn--primary btn--small', href: draftHref }, 'Draft room');
+    } else if (annualDraft.status === 'lobby') {
+      state = 'Coin flipped';
+      note = 'First pick is decided. The draft starts when the other player confirms.';
+      action = el('a', { class: 'btn btn--primary btn--small', href: draftHref }, 'Draft room');
+    } else if (annualDraft.status === 'live') {
+      state = `Drafting · ${annualDraft.picks.length} of ${annualDraft.total}`;
+      note = 'The draft is under way.';
+      action = el('a', { class: 'btn btn--primary btn--small', href: draftHref }, 'Draft room');
+    } else {
+      state = 'Drafted';
+      note = 'Rosters are set. Scores update as race results come in.';
+      action = el('span', { class: 'game-list__actions' },
+        el('a', { class: 'btn btn--primary btn--small', href: dashboardHref }, 'Dashboard'),
+        el('a', { class: 'btn btn--small', href: draftHref }, 'Draft recap'));
+    }
+  }
+  return el('li', {},
+    el('span', { class: 'game-list__name' }, game.name),
+    el('span', { class: 'game-list__state' }, state),
+    el('span', { class: 'game-list__note' }, note),
+    action ? el('span', { class: 'game-list__action' }, action) : null);
+}
+
+function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
   document.title = `${league.name} · VeloDraft League`;
 
@@ -74,11 +112,7 @@ function show(league, user) {
         matchup(view.players, { large: true })),
       el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'Competitions'),
-        el('ul', { class: 'game-list' }, view.games.map((game) =>
-          el('li', {},
-            el('span', { class: 'game-list__name' }, game.name),
-            el('span', { class: 'game-list__state' }, 'Draft not open yet'),
-            el('span', { class: 'game-list__note' }, game.draft)))))),
+        el('ul', { class: 'game-list' }, view.games.map((game) => gameRow(game, league, view, annualDraft))))),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 }
 
@@ -92,7 +126,11 @@ async function load(user) {
         el('a', { class: 'btn', href: 'index.html' }, 'Your leagues'));
       return;
     }
-    show(league, user);
+    let annualDraft = null;
+    if (league.memberIds.length === 2 && league.games && league.games.annual) {
+      annualDraft = await getDraft(league.id, 'annual');
+    }
+    show(league, user, annualDraft);
   } catch (error) {
     render(app, notice(friendlyError(error) || 'Could not load the league.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => load(user) }, 'Retry') }));

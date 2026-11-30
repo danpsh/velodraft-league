@@ -9,3 +9,17 @@ export const firebaseConfig = {
   messagingSenderId: '495101461741',
   appId: '1:495101461741:web:ab1c0af8deef1deaa2b8e4',
 };
+
+// The shared results feed for the Annual League. These are the schedule and
+// results spreadsheets of the original VeloDraft site, which lives on the
+// same web address, so results only have to be entered in one place.
+// To host the files in this repo instead, put them in data/ and change these
+// two paths.
+export const ANNUAL_FEED = {
+  year: 2027,
+  config: '/2026-Fantasy-Cycling/annual-config.xlsx',
+  results: '/2026-Fantasy-Cycling/annual-results.xlsx',
+};
+
+// The riders offered in the Annual draft (see tools/build-rider-pool.mjs).
+export const RIDER_POOL_URL = 'data/annual-2027-riders.json';

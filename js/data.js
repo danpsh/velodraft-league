@@ -1,9 +1,12 @@
 // Reads and writes for leagues and invites.
 import {
   db, doc, collection, getDoc, getDocs, query, where, writeBatch, updateDoc,
-  serverTimestamp, arrayUnion,
+  onSnapshot, runTransaction, serverTimestamp, arrayUnion,
 } from './firebase.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
+import {
+  buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
+} from './draft-model.js';
 
 function withId(snapshot) {
   return { id: snapshot.id, ...snapshot.data() };
@@ -68,4 +71,61 @@ export async function deleteLeague(league) {
   batch.delete(doc(db, 'leagues', league.id));
   if (league.inviteCode) batch.delete(doc(db, 'invites', league.inviteCode));
   await batch.commit();
+}
+
+// ----- Drafts -----
+
+function draftRef(leagueId, gameId) {
+  return doc(db, 'leagues', leagueId, 'drafts', gameId);
+}
+
+// The draft for one competition, or null if nobody has flipped the coin yet.
+export async function getDraft(leagueId, gameId) {
+  const snapshot = await getDoc(draftRef(leagueId, gameId));
+  return snapshot.exists() ? snapshot.data() : null;
+}
+
+// Calls `onChange` with the draft (or null) now and after every change, so
+// both players see picks as they happen. Returns a function that stops it.
+export function watchDraft(leagueId, gameId, onChange, onError) {
+  return onSnapshot(draftRef(leagueId, gameId),
+    (snapshot) => onChange(snapshot.exists() ? snapshot.data() : null),
+    onError);
+}
+
+// Flips the coin for first pick. The first flip also creates the draft.
+export async function flipForFirstPick(league, gameId, user) {
+  const ref = draftRef(league.id, gameId);
+  const firstUid = flipCoin(league.memberIds);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const now = serverTimestamp();
+    if (!snapshot.exists()) {
+      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now }));
+    } else {
+      transaction.update(ref, buildFlip({ firstUid, uid: user.uid, now }));
+    }
+  });
+  return firstUid;
+}
+
+export async function startDraft(leagueId, gameId) {
+  await updateDoc(draftRef(leagueId, gameId), buildStart({ now: serverTimestamp() }));
+}
+
+// Drafts one rider for `user`. Throws an Error with a readable message if it
+// is not their turn or the rider has just been taken.
+export async function makePick(league, gameId, user, rider) {
+  const ref = draftRef(league.id, gameId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const draft = snapshot.exists() ? snapshot.data() : null;
+    const problem = pickProblem(draft, league, user.uid, rider);
+    if (problem) {
+      const error = new Error(problem);
+      error.code = 'draft/not-allowed';
+      throw error;
+    }
+    transaction.update(ref, buildPick(draft, { uid: user.uid, rider, now: serverTimestamp() }));
+  });
 }

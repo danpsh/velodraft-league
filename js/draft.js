@@ -1,0 +1,356 @@
+// Annual draft room. Both players see the same draft, live. A pick can be
+// made whenever it is your turn, so the draft works with both players online
+// together or spread over a few days.
+import { watchUser } from './firebase.js';
+import { getLeague, watchDraft, flipForFirstPick, startDraft, makePick } from './data.js';
+import { loadRiderPool } from './feed.js';
+import { describeLeague, SEASON } from './league-model.js';
+import { describeDraft, riderKey, PICKS_EACH } from './draft-model.js';
+import {
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
+} from './ui.js';
+
+const GAME = 'annual';
+const GAME_NAME = 'Annual League';
+const app = document.getElementById('app');
+const leagueId = new URLSearchParams(location.search).get('league');
+const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
+const dashboardHref = `annual.html?league=${encodeURIComponent(leagueId || '')}`;
+mountShell();
+
+const state = {
+  user: null,
+  league: null,
+  players: {},      // uid -> { uid, name, slot }
+  draft: undefined, // undefined = not loaded yet, null = no coin flip yet
+  pool: [],
+  poolError: false,
+  search: '',
+  tab: 'riders',
+  armed: null,      // key of the rider whose Draft button was tapped once
+  busy: false,
+  showAll: false,
+};
+let stopWatching = null;
+let ui = null;
+const baseTitle = `Draft room · VeloDraft League`;
+
+const nameOf = (uid) => (state.players[uid] ? state.players[uid].name : 'Player');
+const view = () => describeDraft(state.draft || null, state.league, state.user.uid);
+
+function say(message, good = false) {
+  render(ui.problems, message ? notice(message, { good }) : null);
+}
+
+// ----- Actions -----
+
+async function flip() {
+  if (state.busy) return;
+  state.busy = true; paint();
+  try {
+    await flipForFirstPick(state.league, GAME, state.user);
+    say(null);
+  } catch (error) {
+    say(friendlyError(error) || 'Could not flip the coin.');
+  } finally {
+    state.busy = false; paint();
+  }
+}
+
+async function start() {
+  if (state.busy) return;
+  state.busy = true; paint();
+  try {
+    await startDraft(state.league.id, GAME);
+    say(null);
+  } catch (error) {
+    say(friendlyError(error) || 'Could not start the draft.');
+  } finally {
+    state.busy = false; paint();
+  }
+}
+
+async function draftRider(rider) {
+  if (state.busy) return;
+  state.busy = true; state.armed = null; paint();
+  try {
+    await makePick(state.league, GAME, state.user, rider);
+    state.search = '';
+    ui.search.value = '';
+    say(null);
+  } catch (error) {
+    say(error && error.code === 'draft/not-allowed' ? error.message : (friendlyError(error) || 'Could not make that pick.'));
+  } finally {
+    state.busy = false; paint();
+  }
+}
+
+// First tap arms the button ("Confirm"), second tap drafts. Stops mis-taps.
+function draftButton(rider, v) {
+  const key = riderKey(rider.name);
+  const armed = state.armed === key;
+  const button = el('button', {
+    class: 'btn btn--small' + (armed ? ' btn--primary' : ''),
+    type: 'button',
+    disabled: !v.myTurn || state.busy,
+  }, armed ? 'Confirm' : 'Draft');
+  button.addEventListener('click', () => {
+    if (state.armed === key) { draftRider(rider); return; }
+    state.armed = key;
+    paintRiders(view());
+  });
+  return button;
+}
+
+// ----- Painting -----
+
+function paintStatus(v) {
+  if (v.status === 'live') {
+    const pickNumber = v.made + 1;
+    document.title = (v.myTurn ? '● Your pick · ' : '') + baseTitle;
+    render(ui.status, el('section', { class: 'draft-status' + (v.myTurn ? ' draft-status--mine' : '') },
+      el('div', {},
+        el('p', { class: 'hero__label' }, `${GAME_NAME} draft`),
+        el('p', { class: 'draft-status__pick' }, `Pick ${pickNumber} of ${v.total}`)),
+      el('div', { class: 'draft-status__turn' },
+        v.myTurn
+          ? el('span', { class: 'status status--pending' }, 'Your pick')
+          : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`)),
+      el('div', { class: 'draft-status__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(v.total), 'aria-valuenow': String(v.made) },
+        el('span', { style: `width:${(v.made / v.total) * 100}%` }))));
+    return;
+  }
+  document.title = baseTitle;
+  if (v.status === 'done') {
+    render(ui.status, el('section', { class: 'draft-status' },
+      el('div', {},
+        el('p', { class: 'hero__label' }, `${GAME_NAME} draft`),
+        el('p', { class: 'draft-status__pick' }, 'Draft complete')),
+      el('div', { class: 'draft-status__turn' },
+        el('a', { class: 'btn btn--primary', href: dashboardHref }, 'Open the dashboard'))));
+    return;
+  }
+  render(ui.status);
+}
+
+function paintLobby(v) {
+  if (v.status === 'live' || v.status === 'done') { render(ui.lobby); return; }
+  const each = PICKS_EACH[GAME];
+  const order = el('p', { class: 'card__text' },
+    `Whoever picks first takes one rider, the other player takes the next two, then you alternate. ${each} riders each.`);
+  const opponent = Object.values(state.players).find((p) => p.uid !== state.user.uid);
+
+  if (state.league.memberIds.length < 2) {
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Not yet'),
+      el('p', { class: 'card__text' }, 'The draft opens once your opponent has joined the league.'),
+      el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
+
+  if (v.status === 'none') {
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Who picks first?'),
+      order,
+      el('p', { class: 'card__text' },
+        `Flip a coin to decide. ${opponent ? opponent.name : 'Your opponent'} then starts the draft, or flips again.`),
+      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: flip }, 'Flip a coin')));
+    return;
+  }
+
+  // In the lobby with a coin-flip result.
+  const result = el('p', { class: 'draft-flip' }, managerTag(state.players[v.firstUid], { large: true }),
+    el('span', { class: 'draft-flip__text' }, 'picks first'));
+  const actions = v.canStart
+    ? el('div', { class: 'form-actions' },
+      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: start }, 'Start the draft'),
+      el('button', { class: 'btn', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again'))
+    : el('div', {},
+      el('p', { class: 'card__text' },
+        `Waiting for ${opponent ? opponent.name : 'your opponent'} to start the draft. They can also flip again.`),
+      el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again'));
+  render(ui.lobby, el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, `Coin flip by ${nameOf(v.flippedBy)}`),
+    result, order, actions));
+}
+
+function paintRiders(v) {
+  if (v.status !== 'live') { render(ui.riders); return; }
+  const query = riderKey(state.search);
+  const open = state.pool.filter((r) => !v.taken.has(r.key));
+  const matches = query ? open.filter((r) => r.key.includes(query)) : open;
+  const limit = state.showAll || query ? matches.length : 60;
+  const rows = matches.slice(0, limit).map((rider) => el('li', { class: 'rider-row' },
+    el('span', { class: 'rider-row__rank' }, String(rider.rank)),
+    el('span', { class: 'rider-row__main' },
+      el('span', { class: 'rider-row__name' }, rider.name),
+      el('span', { class: 'rider-row__meta' }, `${rider.pts} pts${rider.wins ? ` · ${rider.wins} ${rider.wins === 1 ? 'win' : 'wins'}` : ''} last season`)),
+    draftButton(rider, v)));
+
+  const extras = [];
+  if (matches.length > limit) {
+    extras.push(el('button', { class: 'btn btn--small', type: 'button', onclick: () => { state.showAll = true; paintRiders(view()); } },
+      `Show all ${matches.length} riders`));
+  }
+  // A rider who is not on the list can still be drafted by name.
+  const typed = state.search.replace(/\s+/g, ' ').trim();
+  const known = state.pool.some((r) => r.key === query);
+  if (typed.length >= 3 && !known) {
+    if (v.taken.has(query)) {
+      extras.push(el('p', { class: 'field__hint' }, `${typed} has already been drafted.`));
+    } else {
+      extras.push(el('div', { class: 'rider-row rider-row--custom' },
+        el('span', { class: 'rider-row__main' },
+          el('span', { class: 'rider-row__name' }, typed),
+          el('span', { class: 'rider-row__meta' }, 'Not on the list. Spell the name as it appears in race results, or their points will not count.')),
+        draftButton({ name: typed }, v)));
+    }
+  }
+  if (!matches.length && !extras.length) {
+    extras.push(el('p', { class: 'field__hint' }, query ? 'No riders match that search.' : 'No riders left on the list.'));
+  }
+  if (state.poolError) {
+    extras.unshift(el('p', { class: 'field__hint' }, 'The rider list could not be loaded. You can still draft riders by typing their names.'));
+  }
+  render(ui.riders,
+    el('p', { class: 'draft-panel__note' }, v.myTurn ? 'Tap Draft, then Confirm.' : `You can browse while ${nameOf(v.onClock)} picks.`),
+    el('ol', { class: 'rider-list' }, rows),
+    extras);
+}
+
+function paintRosters(v) {
+  if (v.status !== 'live' && v.status !== 'done') { render(ui.rosters); return; }
+  const each = PICKS_EACH[GAME];
+  const columns = Object.values(state.players).sort((a, b) => a.slot - b.slot).map((player) => {
+    const picks = v.rosters[player.uid] || [];
+    return el('div', { class: 'roster' },
+      el('div', { class: 'roster__head' }, managerTag(player), el('span', { class: 'roster__count' }, `${picks.length}/${each}`)),
+      picks.length
+        ? el('ol', { class: 'roster__list' }, picks.map((pick) => el('li', { class: pick.slot % 5 === 1 && pick.slot > 1 ? 'roster__break' : null },
+          el('span', { class: 'roster__slot' }, String(pick.slot)), pick.name)))
+        : el('p', { class: 'field__hint' }, 'No picks yet.'));
+  });
+  render(ui.rosters, el('div', { class: 'roster-grid' }, columns));
+}
+
+function paintLog(v) {
+  if (v.status !== 'live' && v.status !== 'done') { render(ui.log); return; }
+  render(ui.log, v.log.length
+    ? el('ol', { class: 'pick-log' }, v.log.map((pick) => el('li', {},
+      el('span', { class: 'pick-log__num' }, `#${pick.overall}`),
+      el('span', { class: `dot dot--${state.players[pick.uid] && state.players[pick.uid].slot === 1 ? 1 : 0}`, 'aria-hidden': 'true' }),
+      el('span', { class: 'pick-log__name' }, pick.name),
+      el('span', { class: 'pick-log__who' }, nameOf(pick.uid)))))
+    : el('p', { class: 'field__hint' }, 'Picks will appear here.'));
+}
+
+function paint() {
+  if (!ui || state.draft === undefined) return;
+  const v = view();
+  const running = v.status === 'live' || v.status === 'done';
+  ui.board.hidden = !running;
+  ui.board.dataset.tab = v.status === 'done' && state.tab === 'riders' ? 'rosters' : state.tab;
+  ui.board.dataset.status = v.status;
+  for (const [tab, button] of Object.entries(ui.tabs)) {
+    button.setAttribute('aria-pressed', String(ui.board.dataset.tab === tab));
+    button.hidden = tab === 'riders' && v.status === 'done';
+  }
+  paintStatus(v);
+  paintLobby(v);
+  paintRiders(v);
+  paintRosters(v);
+  paintLog(v);
+}
+
+// ----- Setup -----
+
+function build() {
+  const problems = el('div');
+  const status = el('div');
+  const lobby = el('div');
+  const search = el('input', {
+    class: 'input', type: 'search', placeholder: 'Search or add a rider',
+    'aria-label': 'Search riders', autocomplete: 'off',
+  });
+  search.addEventListener('input', () => { state.search = search.value; state.armed = null; paintRiders(view()); });
+  const riders = el('div');
+  const rosters = el('div');
+  const log = el('div');
+  const tabs = {};
+  const tabBar = el('div', { class: 'draft-tabs', role: 'group', 'aria-label': 'Draft views' },
+    [['riders', 'Riders'], ['rosters', 'Rosters'], ['log', 'Picks']].map(([id, label]) => {
+      const button = el('button', { class: 'draft-tabs__tab', type: 'button' }, label);
+      button.addEventListener('click', () => { state.tab = id; paint(); });
+      tabs[id] = button;
+      return button;
+    }));
+  const board = el('div', { class: 'draft-board', hidden: true },
+    tabBar,
+    el('section', { class: 'card draft-panel draft-panel--riders' },
+      el('p', { class: 'card__label' }, 'Available riders'), search, riders),
+    el('div', { class: 'draft-side' },
+      el('section', { class: 'card draft-panel draft-panel--rosters' },
+        el('p', { class: 'card__label' }, 'Rosters'), rosters),
+      el('section', { class: 'card draft-panel draft-panel--log' },
+        el('p', { class: 'card__label' }, 'Picks so far'), log)));
+  ui = { problems, status, lobby, search, riders, rosters, log, board, tabs };
+
+  render(app,
+    problems,
+    el('div', { class: 'page-head' },
+      el('div', {},
+        el('p', { class: 'eyebrow' }, `${state.league.season || SEASON} ${GAME_NAME} · ${state.league.name}`),
+        el('h1', { class: 'title' }, 'Draft room')),
+      el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league')),
+    status, lobby, board);
+}
+
+async function open(user) {
+  render(app, loading('Opening the draft room'));
+  try {
+    const league = await getLeague(leagueId);
+    if (!league) {
+      render(app,
+        notice('This league does not exist, or you are not one of its two players.'),
+        el('a', { class: 'btn', href: 'index.html' }, 'Your leagues'));
+      return;
+    }
+    if (!league.games || !league.games[GAME]) {
+      render(app, notice(`This league does not play the ${GAME_NAME}.`), el('a', { class: 'btn', href: leagueHref }, 'Back to the league'));
+      return;
+    }
+    state.user = user;
+    state.league = league;
+    state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
+    state.draft = undefined;
+    build();
+
+    loadRiderPool()
+      .then((pool) => {
+        state.pool = pool.riders.map((r, i) => ({ ...r, rank: i + 1, key: riderKey(r.name) }));
+        paint();
+      })
+      .catch((error) => { console.error(error); state.poolError = true; paint(); });
+
+    if (stopWatching) stopWatching();
+    stopWatching = watchDraft(league.id, GAME,
+      (draft) => { state.draft = draft; paint(); },
+      (error) => say(friendlyError(error) || 'Lost the connection to the draft. Reload the page.'));
+  } catch (error) {
+    render(app, notice(friendlyError(error) || 'Could not open the draft room.',
+      { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => open(user) }, 'Retry') }));
+  }
+}
+
+watchUser((user) => {
+  showUser(user);
+  if (stopWatching) { stopWatching(); stopWatching = null; }
+  ui = null;
+  if (!leagueId) {
+    render(app, notice('That link is missing its league.'), el('a', { class: 'btn', href: 'index.html' }, 'Home'));
+  } else if (user) {
+    open(user);
+  } else {
+    render(app, signInCard('Sign in to open the draft room.'));
+  }
+});
