@@ -46,6 +46,9 @@ def test_names():
     assert ar.key("Tadej Pogačar") == "tadej pogacar"
     assert ar.key("Jean-Luc  Élan") == "jean luc elan"
     assert ar.rider_name("team/uae", "UAE") == ""
+    # A namesake's digit in the address is not part of the name.
+    assert ar.rider_name("rider/matthew-fox2", "Fox Matthew") == "Matthew Fox"
+    assert ar.rider_name("rider/matthew-fox2", "") == "Matthew Fox"
 
 
 def test_stage_page():
@@ -59,6 +62,12 @@ def test_team_time_trial_and_empty_pages():
     assert ar.parse_page(page("Tour Auvergne - Rhône-Alpes 2026 Stage 3 (TTT) results", RIDERS))["is_ttt"] is True
     upcoming = ar.parse_page("<html><head><title>Paris-Nice 2027 Stage 5</title></head><body><h1>Stage 5</h1></body></html>")
     assert upcoming["names"] == [] and upcoming["is_ttt"] is False
+
+
+def test_date_skips_lookalikes():
+    html = page("Race 2026 Stage 1 results", RIDERS, extra="").replace(
+        "<div>Date: 09 June 2026</div>", "<div>28 Tour 2026</div><div>Date: 21st January 2026</div>")
+    assert ar.parse_page(html)["date"] == "2026-01-21"
 
 
 def test_paths_and_labels():

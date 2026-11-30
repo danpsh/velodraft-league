@@ -48,6 +48,11 @@ COMPARE_XLSX = os.environ.get("COMPARE_XLSX", "tests/fixtures/annual-2026-result
 CACHE_DIR = os.environ.get("CACHE_DIR", "").strip()
 MAX_REQUESTS = int(os.environ.get("MAX_REQUESTS", "12"))
 MAX_FAILURES = int(os.environ.get("MAX_FAILURES", "40"))  # failed attempts before a run gives up
+# ScraperAPI charges 1 credit for an ordinary request and 10 for one sent
+# through its premium (residential) proxies. PREMIUM: "off" = ordinary only;
+# "fallback" = ordinary first, premium if that fails; "always" = premium only.
+PREMIUM = os.environ.get("PREMIUM", "off").strip().lower() or "off"
+MAX_CREDITS = int(os.environ.get("MAX_CREDITS", str(MAX_REQUESTS * (1 if PREMIUM == "off" else 10))))
 ONLY = [s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()]  # race slugs, for testing
 SCRAPER_API_KEY = os.environ.get("SCRAPER_API_KEY", "").strip()
 TODAY = datetime.date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else datetime.datetime.now(datetime.timezone.utc).date()
@@ -60,6 +65,7 @@ PROBES = [("paris-nice", "prologue"), ("paris-nice", 9), ("tour-de-suisse", 12)]
 
 requests_made = 0   # answered requests: the ones ScraperAPI counts
 failures = 0        # attempts that got no usable answer (not counted by ScraperAPI)
+credits = 0         # what ScraperAPI says the answered requests cost
 
 
 class OutOfBudget(Exception):
@@ -100,7 +106,8 @@ def rider_name(href, text):
     m = re.search(r"rider/([^/?#\"]+)", href or "")
     if not m:
         return ""
-    slug_tokens = [t for t in m.group(1).lower().split("-") if t]
+    # PCS adds a digit to tell namesakes apart ("matthew-fox2"): not part of the name.
+    slug_tokens = [t for t in (re.sub(r"\d+$", "", t) for t in m.group(1).lower().split("-")) if t]
     shown = [t for t in re.sub(r"\s+", " ", text or "").strip().split(" ") if t]
     positions = []
     for token in shown:
@@ -122,7 +129,7 @@ def rider_name(href, text):
 def fetch(path):
     """Fetch one PCS page. Uses the cache if there is one. Raises NotFound for
     a page PCS does not have, OutOfBudget when the run's cap is reached."""
-    global requests_made, failures
+    global requests_made, failures, credits
     cache_file = None
     if CACHE_DIR:
         os.makedirs(CACHE_DIR, exist_ok=True)
@@ -135,41 +142,59 @@ def fetch(path):
     if failures >= MAX_FAILURES:
         raise OutOfBudget(f"{failures} failed attempts: giving up on this run")
     full = "https://www.procyclingstats.com/" + path
-    if SCRAPER_API_KEY:
-        target = "https://api.scraperapi.com/?" + urllib.parse.urlencode(
-            {"api_key": SCRAPER_API_KEY, "url": full, "country_code": "us"})
-        headers = {"User-Agent": UA}
+    # Which kinds of request to try, in order.
+    if not SCRAPER_API_KEY:
+        plan = ["direct"] * 3
+    elif PREMIUM == "always":
+        plan = ["premium"] * 3
+    elif PREMIUM == "fallback":
+        plan = ["ordinary", "premium", "premium"]
     else:
-        target = full
-        headers = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.procyclingstats.com/"}
+        plan = ["ordinary"] * 3
     last = None
-    for attempt in range(3):
+    for attempt, kind in enumerate(plan):
+        price = 10 if kind == "premium" else 1
+        if SCRAPER_API_KEY and credits + price > MAX_CREDITS:
+            raise OutOfBudget(f"credit cap of {MAX_CREDITS} reached ({credits} used)")
+        if kind == "direct":
+            target = full
+            headers = {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.procyclingstats.com/"}
+        else:
+            query = {"api_key": SCRAPER_API_KEY, "url": full, "country_code": "us"}
+            if kind == "premium":
+                query["premium"] = "true"
+            target = "https://api.scraperapi.com/?" + urllib.parse.urlencode(query)
+            headers = {"User-Agent": UA}
         try:
             kwargs = {"headers": headers, "timeout": 90}
             if http.__name__.startswith("curl_cffi"):
                 kwargs["impersonate"] = "chrome"
             r = http.get(target, **kwargs)
-            if r.status_code == 200:
+            if r.status_code in (200, 404):
                 requests_made += 1
+                if kind != "direct":
+                    cost = str(r.headers.get("sa-credit-cost", "")).strip()
+                    spent = int(cost) if cost.isdigit() else price
+                    credits += spent
+                    print(f"    fetched {path} ({kind}, {spent} credit{'s' if spent != 1 else ''}, HTTP {r.status_code})")
+                if r.status_code == 404:
+                    raise NotFound(path)
                 if cache_file:
                     with open(cache_file, "w", encoding="utf-8") as f:
                         f.write(r.text)
                 return r.text
-            if r.status_code == 404:
-                requests_made += 1
-                raise NotFound(path)
             said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.text or ""))[:160].strip()
-            last = f"HTTP {r.status_code}" + (f" ({said})" if said else "")
+            last = f"{kind}: HTTP {r.status_code}" + (f" ({said})" if said else "")
             if r.status_code in (401, 403) and SCRAPER_API_KEY:
-                raise RuntimeError(f"ScraperAPI refused the request ({r.status_code}): out of credits or a bad key. Stopping.")
+                raise RuntimeError(f"ScraperAPI refused the request ({last}). Stopping.")
         except (NotFound, RuntimeError):
             raise
         except Exception as e:  # network hiccup: try again
-            last = str(e).replace(SCRAPER_API_KEY, "***") if SCRAPER_API_KEY else str(e)
+            last = f"{kind}: " + (str(e).replace(SCRAPER_API_KEY, "***") if SCRAPER_API_KEY else str(e))
         failures += 1
         if failures >= MAX_FAILURES:
             break
-        time.sleep(6 * (attempt + 1))
+        time.sleep(4 * (attempt + 1))
     raise FetchFailed(f"could not fetch {path}: {last}")
 
 
@@ -200,9 +225,11 @@ def parse_page(html):
             names = found
             break
     date = None
-    m = re.search(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", tree.body.text() if tree.body else html)
-    if m and m.group(2).lower() in MONTHS:
-        date = datetime.date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+    # The first "21 January 2026" on the page is the day of the race.
+    for m in re.finditer(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})", tree.body.text(separator=" ") if tree.body else html):
+        if m.group(2).lower() in MONTHS and 1 <= int(m.group(1)) <= 31:
+            date = datetime.date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+            break
     return {"title": title, "is_ttt": is_ttt, "date": date, "names": names, "tables": tables}
 
 
@@ -334,7 +361,7 @@ def daily():
         print(f"Wrote {RESULTS_FILE}: {len(data['rows'])} rows.")
     else:
         print("Nothing new.")
-    print(f"Requests used this run: {requests_made} of {MAX_REQUESTS} (failed attempts: {failures})")
+    print(f"Requests used this run: {requests_made} of {MAX_REQUESTS}; credits {credits} of {MAX_CREDITS}; failed attempts {failures}")
 
 
 # ---------- compare mode ----------
@@ -410,7 +437,7 @@ def compare():
 
     print("\n===== COMPARISON WITH", COMPARE_XLSX, "=====")
     print(f"rows identical: {same}   rows different: {different}   rows not found: {missing}   of {sum(len(s) for s in expected.values())}")
-    print(f"requests used: {requests_made} of {MAX_REQUESTS}   failed attempts: {failures}")
+    print(f"requests used: {requests_made} of {MAX_REQUESTS}   credits: {credits} of {MAX_CREDITS}   failed attempts: {failures}")
     print("\n-- stages the spreadsheet leaves out, and probes --")
     for line in ttt_checks:
         print("  " + line)
@@ -426,7 +453,7 @@ def compare():
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)
-    print(f"mode={MODE} year={YEAR} today={TODAY} cap={MAX_REQUESTS} via={'ScraperAPI' if SCRAPER_API_KEY else 'direct'} cache={CACHE_DIR or 'off'}")
+    print(f"mode={MODE} year={YEAR} today={TODAY} cap={MAX_REQUESTS} credits_cap={MAX_CREDITS} premium={PREMIUM} via={'ScraperAPI' if SCRAPER_API_KEY else 'direct'} cache={CACHE_DIR or 'off'}")
     if os.environ.get("GITHUB_ACTIONS") and not SCRAPER_API_KEY:
         # ProCyclingStats blocks GitHub's servers, so without the key every
         # request would fail. Stop before making any.

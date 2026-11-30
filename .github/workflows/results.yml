@@ -29,6 +29,10 @@ on:
         description: "Most requests this run may make"
         default: "12"
         required: true
+      premium:
+        description: "ScraperAPI premium proxies (10 credits a page): off, fallback (only when an ordinary request fails) or always"
+        default: "off"
+        required: false
       only:
         description: "Optional: only these races (PCS names, comma separated, e.g. paris-nice)"
         default: ""
@@ -80,6 +84,7 @@ jobs:
           CACHE_DIR: .pcs-cache
           MAX_REQUESTS: ${{ github.event.inputs.max_requests || '260' }}
           ONLY: ${{ github.event.inputs.only }}
+          PREMIUM: ${{ github.event.inputs.premium || 'off' }}
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: python scraper/annual_results.py
 
@@ -97,6 +102,7 @@ jobs:
           YEAR: "2027"
           MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
           ONLY: ${{ github.event.inputs.only }}
+          PREMIUM: ${{ github.event.inputs.premium || 'off' }}
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: python scraper/annual_results.py
 
