@@ -24,11 +24,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const START_OF_TIME = Date.UTC(2000, 0, 1);
 const FAR_FUTURE = Date.UTC(2100, 0, 1);
 
-// The form of a rider's name used to match results to rosters:
-// no accents, lower case, hyphens as spaces.
+// Letters that do not split into a base letter plus an accent.
+const PLAIN_LETTERS = {
+  ø: 'o', Ø: 'O', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', ł: 'l', Ł: 'L',
+  ß: 'ss', đ: 'd', Đ: 'D', ð: 'd', Ð: 'D', þ: 'th', Þ: 'Th', ı: 'i',
+};
+
+// The form of a rider's name used to match results to rosters: no accents,
+// lower case, hyphens and apostrophes as spaces. "Søren Wærenskjold" and
+// "Soren Waerenskjold" match, as do "Ben O'Connor" and "Ben O Connor".
+// scraper/annual_results.py has the same function, called key().
 export function norm(value) {
   return (typeof value !== 'string' ? '' : value)
-    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/-/g, ' ').trim();
+    .replace(/[øØæÆœŒłŁßđĐðÐþÞı]/g, (letter) => PLAIN_LETTERS[letter])
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[-'’`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 // UTC-midnight time in ms for an Excel serial, an ISO date, M/D/YYYY, or

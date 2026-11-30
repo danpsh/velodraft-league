@@ -61,6 +61,13 @@ test('points follow the tier tables and name matching ignores accents and hyphen
   assert.equal(ANNUAL_TIER['Tier 3'][10], 1);
   assert.equal(norm('Tadej Pogačar'), 'tadej pogacar');
   assert.equal(norm('Jean-Luc Élan'), 'jean luc elan');
+  // Letters that have no accent to strip, and apostrophes: ProCyclingStats and
+  // a typed name must still land on the same key.
+  assert.equal(norm('Søren Wærenskjold'), norm('Soren Waerenskjold'));
+  assert.equal(norm('Michał Kwiatkowski'), 'michal kwiatkowski');
+  assert.equal(norm("Ben O'Connor"), 'ben o connor');
+  assert.equal(norm('Ben O\u2019Connor'), 'ben o connor');
+  assert.equal(norm('Lukáš  Kubiš'), 'lukas kubis');
   const finishes = scoreResults(
     [{ race_name: 'Big One', tier: 'Tier 1' }, { race_name: 'Small One', tier: 'Tier 3' }],
     [{ Date: '3/21/2027', 'Race Name': 'Big One', Stage: 'One day race', '1st': 'A Rider', '2nd': 'B Rider' },
@@ -302,4 +309,29 @@ test('a swap takes effect when the race starts, and banked points are kept', () 
   assert.equal(data.totals.dan, 30 + 30 + 27);
   assert.deepEqual(data.rosters.dan.map((r) => [r.slot, r.rider, r.pts, r.isSub, r.dropped]),
     [[1, 'Old Rider', 60, false, true], [1, 'New Rider', 27, true, false]]);
+});
+
+test('the scraper calendar is the 2027 schedule: same races, dates and tiers', async () => {
+  const calendar = JSON.parse(readFileSync('data/annual-2027-races.json', 'utf8'));
+  const rows = rowsToObjects((await readSheets(buffer('tests/fixtures/annual-2027-config.xlsx'))).Schedule);
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const iso = (text) => {
+    const [, month, day] = text.trim().match(/^([A-Za-z]{3})[a-z]*\s+(\d+)$/);
+    return `2027-${String(months.indexOf(month.toLowerCase()) + 1).padStart(2, '0')}-${day.padStart(2, '0')}`;
+  };
+  assert.equal(calendar.year, 2027);
+  assert.equal(calendar.races.length, rows.length);
+  const slugs = new Set();
+  for (const row of rows) {
+    const race = calendar.races.find((r) => r.race === row.race_name);
+    assert.ok(race, `missing from the calendar: ${row.race_name}`);
+    const [first, last] = row.date.split(/\s*[\u2013-]\s*/);
+    assert.equal(race.tier, row.tier, row.race_name);
+    assert.equal(race.start, iso(first), `${row.race_name} start`);
+    assert.equal(race.end, iso(last || first), `${row.race_name} end`);
+    assert.equal(race.kind, race.end > race.start ? 'stage' : 'oneday', row.race_name);
+    assert.match(race.slug, /^[a-z0-9-]+$/);
+    assert.ok(!slugs.has(race.slug), `two races share ${race.slug}`);
+    slugs.add(race.slug);
+  }
 });

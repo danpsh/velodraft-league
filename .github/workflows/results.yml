@@ -1,0 +1,114 @@
+name: Annual results
+
+# Fetches Annual League race results from ProCyclingStats and publishes them
+# to data/annual-2027-results.json, which every league's dashboard reads.
+#
+# ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI.
+# This needs a repository secret named SCRAPER_API_KEY
+# (Settings > Secrets and variables > Actions). The free tier allows about
+# 1,000 requests a month; a full season is roughly 200 to 400, and every run
+# is capped (MAX_REQUESTS) so a mistake cannot drain the allowance.
+#
+# - Scheduled runs: three times a day, January to October. A run asks only for
+#   races that are on, and commits straight to main if there is a new result.
+# - Manual runs ("Run workflow"): the same, or a comparison against a past
+#   season to check the scraper.
+# - Pushes to the branch "scrape-test" run the 2026 comparison.
+
+on:
+  schedule:
+    - cron: "23 17,20 * 1-10 *"   # 17:23 and 20:23 UTC: after most finishes in Europe
+    - cron: "41 5 * 1-10 *"       # 05:41 UTC: catches late finishes and races in the Americas
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily = fetch new results; compare = check against the 2026 spreadsheet"
+        default: "daily"
+        required: true
+      max_requests:
+        description: "Most requests this run may make"
+        default: "12"
+        required: true
+      only:
+        description: "Optional: only these races (PCS names, comma separated, e.g. paris-nice)"
+        default: ""
+        required: false
+  push:
+    branches: [scrape-test]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: annual-results
+  cancel-in-progress: false
+
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install selectolax curl_cffi openpyxl
+
+      - name: Check the scraper against canned pages
+        run: python scraper/test_annual_results.py
+
+      # The comparison keeps every page it has fetched, so re-running it after a
+      # fix costs no further requests.
+      - name: Restore fetched pages (comparison only)
+        if: github.event_name == 'push' || github.event.inputs.mode == 'compare'
+        uses: actions/cache/restore@v4
+        with:
+          path: .pcs-cache
+          key: pcs-2026-${{ github.run_id }}
+          restore-keys: pcs-2026-
+
+      - name: Compare with the 2026 season
+        if: github.event_name == 'push' || github.event.inputs.mode == 'compare'
+        env:
+          MODE: compare
+          YEAR: "2026"
+          RACES_FILE: scraper/annual-2026-races.json
+          COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
+          CACHE_DIR: .pcs-cache
+          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '260' }}
+          ONLY: ${{ github.event.inputs.only }}
+          SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
+        run: python scraper/annual_results.py
+
+      - name: Keep fetched pages (comparison only)
+        if: always() && (github.event_name == 'push' || github.event.inputs.mode == 'compare')
+        uses: actions/cache/save@v4
+        with:
+          path: .pcs-cache
+          key: pcs-2026-${{ github.run_id }}
+
+      - name: Fetch new results
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        env:
+          MODE: daily
+          YEAR: "2027"
+          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
+          ONLY: ${{ github.event.inputs.only }}
+          SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
+        run: python scraper/annual_results.py
+
+      - name: Publish new results
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/annual-2027-results.json
+          if git diff --staged --quiet; then
+            echo "No new results to publish."
+          else
+            git commit -m "Annual results $(date -u +%F)"
+            git push
+          fi
