@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/model.test.mjs tests/annual.test.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-velodraft \"node --test --test-concurrency=1 tests/rules.test.mjs tests/draft-rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-velodraft \"node --test --test-concurrency=1 tests/rules.test.mjs tests/draft-rules.test.mjs tests/transfer-rules.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

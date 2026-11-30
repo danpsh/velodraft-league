@@ -13,6 +13,9 @@ rules_version = '2';
 //                        league's players can read it, and each can add only
 //                        their own pick, on their turn. The last pick can be
 //                        undone if the other player approves.
+//   leagues/{leagueId}/transfers/{gameId}
+//                        every Annual League swap: three per player in each
+//                        window before a Grand Tour.
 //   invites/{code}       a small preview of a league for its invite link.
 //                        The code is long and random, and invites cannot be
 //                        listed, so only someone holding the link can read one.
@@ -109,16 +112,17 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && resource.data.memberIds.size() == 1;
 
+      // Used by the collections inside a league (drafts, transfers).
+      function league() {
+        return get(/databases/$(database)/documents/leagues/$(leagueId)).data;
+      }
+
+      function isPlayer() {
+        return signedIn() && request.auth.uid in league().memberIds;
+      }
+
       // ----- Drafts -----
       match /drafts/{gameId} {
-        function league() {
-          return get(/databases/$(database)/documents/leagues/$(leagueId)).data;
-        }
-
-        function isPlayer() {
-          return signedIn() && request.auth.uid in league().memberIds;
-        }
-
         // Picks per draft: 30 riders each in the Annual League.
         function draftTotal() {
           return gameId == 'annual' ? 60 : 0;
@@ -251,6 +255,97 @@ service cloud.firestore {
           && (validFlip(league()) || validStart()
               || validUndoRequest() || validUndoClear() || validUndoApprove()
               || validPick(league()));
+        allow delete: if false;
+      }
+
+      // ----- Transfers (Annual League) -----
+      // One document per league holds every swap. A swap drops one of your
+      // riders and brings in a rider nobody holds. Three swaps per player in
+      // each window; a window opens four days before a Grand Tour and closes
+      // when its first day begins (00:00 UTC).
+      //   moves    every swap, in order
+      //   dropped  drafted riders who have been swapped out
+      //   held     riders brought in by a swap and still held: key -> player
+      //   counts   swaps used: '<player>_<window>' -> number
+      match /transfers/{gameId} {
+        function draft() {
+          return get(/databases/$(database)/documents/leagues/$(leagueId)/drafts/$(gameId)).data;
+        }
+
+        // 2027 windows. js/transfer-model.js has the same dates.
+        function windowOpens(w) {
+          return w == 'giro' ? timestamp.date(2027, 5, 3)
+            : (w == 'tour' ? timestamp.date(2027, 6, 29) : timestamp.date(2027, 8, 17));
+        }
+
+        function windowCloses(w) {
+          return w == 'giro' ? timestamp.date(2027, 5, 7)
+            : (w == 'tour' ? timestamp.date(2027, 7, 3) : timestamp.date(2027, 8, 21));
+        }
+
+        // One swap added to the end of `moves`. The four `prev` arguments are
+        // the document before this write (empty for the league's first swap).
+        function validSwap(L, D, prevMoves, prevDropped, prevHeld, prevCounts) {
+          let d = request.resource.data;
+          let m = d.moves[prevMoves.size()];
+          let used = request.auth.uid + '_' + m.window;
+          let heldDiff = d.held.diff(prevHeld);
+          return gameId == 'annual'
+            && D.status == 'done'
+            && d.moves == prevMoves.concat([m])
+            && m.keys().hasOnly(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName'])
+            && m.keys().hasAll(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName'])
+            && m.uid == request.auth.uid
+            && m.window in ['giro', 'tour', 'vuelta']
+            && request.time >= windowOpens(m.window)
+            && request.time < windowCloses(m.window)
+            && validName(m.outKey, 80)
+            && validName(m.outName, 80)
+            && validName(m.inKey, 80)
+            && validName(m.inName, 80)
+            && m.outPick is int
+            && m.inKey != m.outKey
+            // Three swaps per player per window, and only your own counter moves.
+            && d.counts.diff(prevCounts).affectedKeys().hasOnly([used])
+            && d.counts[used] == prevCounts.get(used, 0) + 1
+            && d.counts[used] <= 3
+            // The outgoing rider is yours right now: either one of your draft
+            // picks that has not been dropped, or a rider you brought in.
+            && (m.outPick >= 0
+                ? (D.picks[m.outPick].key == m.outKey
+                   && D.picks[m.outPick].uid == request.auth.uid
+                   && !(m.outKey in prevDropped)
+                   && d.dropped == prevDropped.concat([m.outKey])
+                   && heldDiff.removedKeys().size() == 0)
+                : (prevHeld.get(m.outKey, '') == request.auth.uid
+                   && d.dropped == prevDropped
+                   && heldDiff.removedKeys().hasOnly([m.outKey])
+                   && heldDiff.removedKeys().size() == 1))
+            // The incoming rider is held by nobody and not left out.
+            && !(m.inKey in prevHeld)
+            && (!(m.inKey in D.keys) || m.inKey in prevDropped)
+            && !(m.inKey in L.get('excluded', []))
+            && heldDiff.addedKeys().hasOnly([m.inKey])
+            && heldDiff.addedKeys().size() == 1
+            && heldDiff.changedKeys().size() == 0
+            && d.held[m.inKey] == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if isPlayer();
+        allow create: if isPlayer()
+          && request.resource.data.keys().hasOnly(
+               ['game', 'moves', 'dropped', 'held', 'counts', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(
+               ['game', 'moves', 'dropped', 'held', 'counts', 'createdAt', 'updatedAt'])
+          && request.resource.data.game == gameId
+          && request.resource.data.createdAt == request.time
+          && validSwap(league(), draft(), [], [], {}, {});
+        allow update: if isPlayer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+               ['moves', 'dropped', 'held', 'counts', 'updatedAt'])
+          && validSwap(league(), draft(), resource.data.moves, resource.data.dropped,
+                       resource.data.held, resource.data.counts);
         allow delete: if false;
       }
     }
