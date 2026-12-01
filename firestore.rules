@@ -274,13 +274,13 @@ service cloud.firestore {
 
         // 2027 windows. js/transfer-model.js has the same dates.
         function windowOpens(w) {
-          return w == 'giro' ? timestamp.date(2027, 5, 3)
-            : (w == 'tour' ? timestamp.date(2027, 6, 29) : timestamp.date(2027, 8, 17));
+          return w == 'giro' ? timestamp.date(2027, 5, 4)
+            : (w == 'tour' ? timestamp.date(2027, 6, 28) : timestamp.date(2027, 8, 31));
         }
 
         function windowCloses(w) {
-          return w == 'giro' ? timestamp.date(2027, 5, 7)
-            : (w == 'tour' ? timestamp.date(2027, 7, 3) : timestamp.date(2027, 8, 21));
+          return w == 'giro' ? timestamp.date(2027, 5, 8)
+            : (w == 'tour' ? timestamp.date(2027, 7, 2) : timestamp.date(2027, 9, 4));
         }
 
         // One swap added to the end of `moves`. The four `prev` arguments are
