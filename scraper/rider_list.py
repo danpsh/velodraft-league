@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import time
 
 import annual_results as ar
 
@@ -70,16 +71,36 @@ def main():
     left = ar.allowance()
     if left is not None and left < ar.MAX_CREDITS:
         ar.MAX_CREDITS = max(0, left)
-    teams, missing = [], []
+    teams, missing, index = [], [], []
     try:
         index = team_links(ar.fetch(f"teams.php?year={RIDERS_YEAR}&filter=Filter"))
         print(f"teams page lists {len(index)} teams")
-        for href, listed_name, listed_level in index:
+        # In a patient run a team whose page will not load goes to the back of
+        # the queue, so one stubborn page cannot hold up the rest.
+        patient = bool(ar.PATIENT_MINUTES)
+        deadline = ar.STARTED + ar.PATIENT_MINUTES * 60
+        queue = list(index)
+        while queue:
+            href, listed_name, listed_level = queue.pop(0)
             try:
-                team = read_team(ar.fetch(href))
-            except (ar.FetchFailed, ar.NotFound) as e:
+                team = read_team(ar.fetch(href, tries=1 if patient else 3))
+            except ar.NotFound as e:
                 print(f"  ! {listed_name or href}: {e}")
                 missing.append(listed_name or href)
+                continue
+            except ar.FetchFailed as e:
+                if patient and time.time() + ar.WAIT_AFTER_FAILURE < deadline:
+                    clock = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+                    print(f"    {clock} no luck with {href}; {len(queue) + 1} teams still to read, next try in {ar.WAIT_AFTER_FAILURE // 60} min")
+                    queue.append((href, listed_name, listed_level))
+                    time.sleep(ar.WAIT_AFTER_FAILURE)
+                    continue
+                print(f"  ! {listed_name or href}: {e}")
+                missing.append(listed_name or href)
+                if patient:
+                    missing.extend(name or link for link, name, _ in queue)
+                    print("STOPPED: no time left to wait")
+                    break
                 continue
             level = team["level"] or listed_level
             if level not in ("WorldTeam", "ProTeam"):
@@ -98,6 +119,8 @@ def main():
         print(f"requests used: {ar.requests_made}; credits {ar.credits}; failed attempts {ar.failures}")
         ar.allowance()
 
+    order = {name: i for i, (_, name, _) in enumerate(index)} if teams else {}
+    teams.sort(key=lambda t: (t["level"] != "WorldTeam", order.get(t["name"], 999), t["name"]))
     riders = sum(len(t["riders"]) for t in teams)
     print(f"{len(teams)} teams, {riders} riders; not read: {missing or 'none'}")
     if not teams:

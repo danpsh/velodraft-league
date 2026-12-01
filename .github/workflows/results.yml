@@ -103,7 +103,8 @@ jobs:
         env:
           RIDERS_YEAR: "2027"
           PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
-          PACE_SECONDS: "120"
+          WAIT_AFTER_FAILURE: "300"
+          PACE_SECONDS: "20"
           CACHE_DIR: .pcs-cache
           MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
           PREMIUM: ${{ github.event.inputs.premium || 'off' }}
