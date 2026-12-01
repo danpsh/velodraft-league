@@ -336,21 +336,46 @@ test('the scraper calendar is the 2027 schedule: same races, dates and tiers', a
   }
 });
 
-test('the draft list is last season\'s scorers plus every rider on a 2027 team', () => {
-  const scorers = { riders: [{ name: 'Wout van Aert', pts: 200, wins: 3 }, { name: 'Retired Rider', pts: 50, wins: 0 }] };
+test('the draft list is every rider on a 2027 team plus last season\'s scorers', () => {
+  const scorers = { riders: [
+    { name: 'Wout Van Aert', pts: 200, wins: 3 }, { name: 'Derek Gee-West', pts: 116, wins: 1 },
+    { name: 'Magnus Cort', pts: 90, wins: 1 }, { name: 'Retired Rider', pts: 50, wins: 0 },
+    { name: 'Ion Izagirre', pts: 40, wins: 0 }, { name: 'Sam Smith', pts: 30, wins: 0 },
+  ] };
   const teams = { teams: [
-    { name: 'Team One', riders: ['Wout Van Aert', 'New Kid', 'Søren Wærenskjold'] },
-    { name: 'Team Two', riders: ['Another Rider', 'New Kid'] },
+    { name: 'Team One', riders: ['Wout van Aert', 'New Kid', 'Søren Wærenskjold', 'Derek Gee', 'Sam Smith Jones'] },
+    { name: 'Team Two', riders: ['Another Rider', 'New Kid', 'Magnus Cort Nielsen', 'Gorka Izagirre', 'Sam Smith Brown'] },
   ] };
   const pool = mergeRiderPool(scorers, teams);
   assert.deepEqual(pool, [
-    { name: 'Wout van Aert', pts: 200, wins: 3, team: 'Team One' },   // spelling from last season's results
+    { name: 'Wout van Aert', pts: 200, wins: 3, team: 'Team One' },        // written as ProCyclingStats writes it
+    { name: 'Derek Gee', pts: 116, wins: 1, team: 'Team One' },            // a longer form of the same name
+    { name: 'Magnus Cort Nielsen', pts: 90, wins: 1, team: 'Team Two' },   // a shorter form
     { name: 'Retired Rider', pts: 50, wins: 0, team: '' },
+    { name: 'Ion Izagirre', pts: 40, wins: 0, team: '' },                  // not his brother
+    { name: 'Sam Smith', pts: 30, wins: 0, team: '' },                     // two candidates: no guessing
     { name: 'Another Rider', pts: 0, wins: 0, team: 'Team Two' },
-    { name: 'New Kid', pts: 0, wins: 0, team: 'Team One' },           // listed once
+    { name: 'Gorka Izagirre', pts: 0, wins: 0, team: 'Team Two' },
+    { name: 'New Kid', pts: 0, wins: 0, team: 'Team One' },                // listed once
+    { name: 'Sam Smith Brown', pts: 0, wins: 0, team: 'Team Two' },
+    { name: 'Sam Smith Jones', pts: 0, wins: 0, team: 'Team One' },
     { name: 'Søren Wærenskjold', pts: 0, wins: 0, team: 'Team One' },
   ]);
   // Without a teams file the list is just the scorers.
-  assert.deepEqual(mergeRiderPool(scorers, null).map((r) => r.name), ['Wout van Aert', 'Retired Rider']);
+  assert.deepEqual(mergeRiderPool(scorers, null).map((r) => r.name).slice(0, 2), ['Wout Van Aert', 'Derek Gee-West']);
   assert.deepEqual(mergeRiderPool(null, null), []);
+});
+
+test('the real 2027 list: every scorer once, written as ProCyclingStats writes them', () => {
+  const scorers = JSON.parse(readFileSync('data/annual-2027-riders.json', 'utf8'));
+  const teams = JSON.parse(readFileSync('data/annual-2027-teams.json', 'utf8'));
+  assert.equal(teams.year, 2027);
+  assert.ok(teams.teams.filter((t) => t.level === 'WorldTeam').length === 18);
+  assert.ok(teams.teams.every((t) => t.riders.length >= 15 && t.riders.length <= 31), 'a team has an odd number of riders');
+  const pool = mergeRiderPool(scorers, teams);
+  const keys = pool.map((r) => riderKey(r.name));
+  assert.equal(new Set(keys).size, keys.length, 'a rider is listed twice');
+  assert.equal(pool.reduce((sum, r) => sum + r.pts, 0), scorers.riders.reduce((sum, r) => sum + r.pts, 0), 'points were lost or doubled');
+  assert.equal(pool[0].name, 'Tadej Pogačar');
+  assert.equal(pool.find((r) => riderKey(r.name) === 'mathieu van der poel').name, 'Mathieu van der Poel');
 });
