@@ -533,11 +533,11 @@ def probe():
 
 # ---------- compare mode ----------
 
-def compare():
+def read_expected():
+    """Last season's results sheet as {race: {stage label: (date, [names])}}."""
     from openpyxl import load_workbook
-    races = {r["race"]: r for r in load_json(RACES_FILE, {"races": []})["races"]}
     sheet = load_workbook(COMPARE_XLSX, read_only=True, data_only=True).worksheets[0]
-    expected = {}  # race -> {stage label -> (date, [names])}
+    expected = {}
     for row in list(sheet.iter_rows(values_only=True))[1:]:
         if not row or not row[1]:
             continue
@@ -546,6 +546,105 @@ def compare():
         if re.match(r"one day", label, re.I):
             label = "One day race"
         expected.setdefault(str(row[1]).strip(), {})[label] = (date, [str(n).strip() for n in row[3:3 + TOP] if n])
+    return expected
+
+
+def stage_of(label):
+    return "result" if label == "One day race" else "prologue" if label == "Prologue" else int(label.split()[1])
+
+
+def check_names():
+    """One page for every race of last season: is the race's ProCyclingStats
+    name right, and does the page read as the results sheet says?
+
+    Pages come through in bursts, so a page that fails goes to the back of the
+    queue. A page that keeps failing while others come through is probably a
+    wrong name rather than bad luck, and is reported as such."""
+    races = {r["race"]: r for r in load_json(RACES_FILE, {"races": []})["races"]}
+    expected = read_expected()
+    queue, lines, problems = [], [], []
+    for race_name, stages in expected.items():
+        race = races.get(race_name)
+        if not race:
+            problems.append(f"{race_name}: not in the race list")
+            continue
+        if ONLY and race["slug"] not in ONLY:
+            continue
+        label = next(iter(stages))   # the first row the sheet has for this race
+        queue.append({"race": race, "label": label, "fails": 0, "fails_beside_a_success": 0})
+    total = len(queue)
+    same = different = unread = 0
+    deadline = STARTED + PATIENT_MINUTES * 60
+    failed_in_a_row = 0
+    last_success = 0.0
+    stopped = None
+    suspects = []
+    while queue:
+        item = queue.pop(0)
+        race, label = item["race"], item["label"]
+        path = page_path(race, YEAR, stage_of(label))
+        try:
+            page = parse_page(fetch(path, tries=1))
+        except OutOfBudget as e:
+            queue.insert(0, item)
+            stopped = str(e)
+            break
+        except (FetchFailed, NotFound) as e:
+            item["fails"] += 1
+            if time.time() - last_success < 180:
+                item["fails_beside_a_success"] += 1
+            failed_in_a_row += 1
+            if item["fails_beside_a_success"] >= 3:
+                # Three failures right after other pages came through: this is
+                # not bad luck. Stop spending time on it.
+                suspects.append(item)
+                print(f"    giving up on {path}: it fails while other pages come through")
+                continue
+            queue.append(item)
+            clock = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+            print(f"    {clock} no luck with {path} (try {item['fails']}); {len(queue)} races still to check")
+            if not PATIENT_MINUTES or time.time() + WAIT_AFTER_FAILURE > deadline:
+                stopped = "no time left to wait"
+                break
+            # Right after a success, try the next race at once: the burst may
+            # still be on, and this page may simply have the wrong name.
+            if failed_in_a_row >= 2 or time.time() - last_success > 180:
+                time.sleep(WAIT_AFTER_FAILURE)
+            continue
+        failed_in_a_row = 0
+        last_success = time.time()
+        exp_date, exp_names = expected[race["race"]][label]
+        got = page["names"][:TOP]
+        if page["is_ttt"] or len(got) < TOP:
+            unread += 1
+            lines.append(f"UNREADABLE  {race['race']} {label}: title={page['title']!r} ttt={page['is_ttt']} tables={page['tables']} riders={len(page['names'])}  [{path}]")
+        elif [key(n) for n in got] == [key(n) for n in exp_names]:
+            same += 1
+            lines.append(f"same        {race['race']} {label}" + ("" if page["date"] == exp_date else f"  (dated {page['date']}, sheet says {exp_date})"))
+        else:
+            different += 1
+            diffs = [f"{i + 1}. {g!r} vs {e!r}" for i, (g, e) in enumerate(zip(got, exp_names)) if key(g) != key(e)]
+            lines.append(f"DIFFERENT   {race['race']} {label}: " + "; ".join(diffs[:10]) + f"  [{path}]")
+        print("  " + lines[-1])
+
+    print("\n===== ONE PAGE PER RACE, AGAINST", COMPARE_XLSX, "=====")
+    print(f"races checked: {same + different + unread} of {total}   same: {same}   different: {different}   unreadable: {unread}   probably a wrong name: {len(suspects)}   not fetched: {len(queue)}")
+    print(f"requests used: {requests_made} of {MAX_REQUESTS}   credits: {credits} of {MAX_CREDITS}   failed attempts: {failures}")
+    if stopped:
+        print(f"stopped: {stopped}")
+    for line in lines:
+        if not line.startswith("same"):
+            print("  " + line)
+    print("\n-- not fetched (most failures beside a success first: likeliest wrong names) --")
+    for item in sorted(suspects + queue, key=lambda i: (-i["fails_beside_a_success"], -i["fails"])):
+        print(f"  {item['race']['race']} {item['label']}: failed {item['fails']} times, {item['fails_beside_a_success']} of them right after another page came through  [{page_path(item['race'], YEAR, stage_of(item['label']))}]")
+    for line in problems:
+        print("  " + line)
+
+
+def compare():
+    races = {r["race"]: r for r in load_json(RACES_FILE, {"races": []})["races"]}
+    expected = read_expected()
 
     same = different = missing = 0
     problems = []
@@ -635,6 +734,8 @@ if __name__ == "__main__":
     try:
         if MODE in ("probe", "dump"):
             probe()
+        elif MODE == "names":
+            check_names()
         elif MODE == "compare":
             compare()
         else:

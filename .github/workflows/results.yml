@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = fetch new results; riders = build the 2027 rider list; compare = check against the 2026 spreadsheet; probe or dump = try the addresses listed below"
+        description: "daily = fetch new results; riders = build the 2027 rider list; compare = check races against the 2026 spreadsheet; names = one page per 2026 race; probe or dump = try the addresses listed below"
         default: "daily"
         required: true
       max_requests:
@@ -74,7 +74,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode)
+        if: contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode)
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -82,12 +82,13 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: contains(fromJSON('["compare","probe","dump"]'), github.event.inputs.mode)
+        if: contains(fromJSON('["compare","names","probe","dump"]'), github.event.inputs.mode)
         env:
           MODE: ${{ github.event.inputs.mode }}
           PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
           PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
-          PACE_SECONDS: ${{ github.event.inputs.patient_minutes && github.event.inputs.patient_minutes != '0' && '120' || '0' }}
+          WAIT_AFTER_FAILURE: "300"
+          PACE_SECONDS: ${{ github.event.inputs.patient_minutes && github.event.inputs.patient_minutes != '0' && '20' || '0' }}
           YEAR: "2026"
           RACES_FILE: scraper/annual-2026-races.json
           COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
@@ -127,14 +128,14 @@ jobs:
           fi
 
       - name: Keep fetched pages (comparison only)
-        if: always() && (contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
+        if: always() && (contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
           key: pcs-2026-${{ github.run_id }}
 
       - name: Fetch new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         env:
           MODE: daily
           YEAR: "2027"
@@ -145,7 +146,7 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Publish new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","probe","dump","riders"]'), github.event.inputs.mode))
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
