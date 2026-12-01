@@ -11,6 +11,20 @@ const SHORT_NAMES = {
   'vuelta-a-espana': 'La Vuelta',
   'world-championship': 'Worlds road race',
   'world-championship-itt': 'Worlds time trial',
+  'great-ocean-race': 'Cadel Evans Road Race',
+  'volta-ao-algarve': 'Volta ao Algarve',
+  'kuurne-brussel-kuurne': 'Kuurne-Brussel-Kuurne',
+  'volta-a-catalunya': 'Volta a Catalunya',
+  'gent-wevelgem': 'Gent-Wevelgem',
+  'dauphine': 'Tour Auvergne-Rhône-Alpes',
+  'san-sebastian': 'Clásica San Sebastián',
+  'bretagne-classic': 'Bretagne Classic',
+  'tour-of-britain': 'Tour of Britain',
+  'coppa-sabatini': 'Coppa Sabatini',
+  'gp-quebec': 'GP Québec',
+  'gp-montreal': 'GP Montréal',
+  'uec-road-european-championships-me': 'European Championships',
+  'paris-tours': 'Paris-Tours',
 };
 
 export const TIER_POINTS = { 'Tier 1': 30, 'Tier 2': 20, 'Tier 3': 10 };
@@ -20,8 +34,9 @@ const parse = (iso) => {
   return Date.UTC(y, m - 1, d);
 };
 
+// Display names use a typographic apostrophe: "Giro d’Italia".
 export function shortName(race) {
-  return SHORT_NAMES[race.slug] || race.race;
+  return (SHORT_NAMES[race.slug] || race.race).replace(/'/g, '’');
 }
 
 // "Mar 20", "May 8 – 30", "Aug 30 – Sep 5" (a no-break space keeps a month with its day)

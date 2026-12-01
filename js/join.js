@@ -12,7 +12,7 @@ const app = document.getElementById('app');
 const code = (new URLSearchParams(location.search).get('code') || '').trim();
 mountShell();
 
-const USED = 'This invite has already been used. A league only has two spots, so ask for a new league if you still want to play.';
+const USED = 'This invite has already been used: a league only has two spots. You can start your own league and send the invite link yourself.';
 
 let invitePromise = null;
 function loadInvite() {
@@ -55,8 +55,17 @@ function joinForm(invite, user, problems) {
       await joinLeague(user, { leagueId: invite.leagueId, inviteCode: invite.code, managerName: name });
       location.assign(`league.html?id=${encodeURIComponent(invite.leagueId)}&joined=1`);
     } catch (error) {
-      const message = error && error.code === 'permission-denied' ? USED : friendlyError(error);
-      render(problems, notice(message || 'Could not join the league.'));
+      if (error && error.code === 'permission-denied') {
+        // The spot is taken: nothing left to do with this form.
+        render(problems);
+        render(node,
+          notice(USED),
+          el('div', { class: 'form-actions' },
+            el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'),
+            el('a', { class: 'btn', href: 'index.html' }, 'Your leagues')));
+        return;
+      }
+      render(problems, notice(friendlyError(error) || 'Could not join the league.'));
       submit.disabled = false;
       submit.textContent = 'Join league';
     }

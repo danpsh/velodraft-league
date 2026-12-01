@@ -112,16 +112,13 @@ function welcome() {
   document.body.classList.add('home-dark');
   app.classList.add('page--bleed');
   setNav({
-    segments: [
-      { label: 'Annual', href: '#top', active: true },
-      { label: 'Grand Tours', href: '#grand-tours' },
-      { label: 'How it works', href: '#how' },
-    ],
+    segments: [],
     tabs: [
       { label: 'Overview', href: '#top', active: true },
       { label: 'Scoring', href: '#format' },
       { label: 'Big dates', href: '#dates' },
-      { label: 'Draft & transfers', href: '#how' },
+      { label: 'Grand Tours', href: '#grand-tours' },
+      { label: 'How it works', href: '#how' },
     ],
     matchup: { players: [{ name: 'You', slot: 0 }, { name: 'Your rival', slot: 1 }] },
   });
@@ -161,14 +158,14 @@ function welcome() {
         el('h2', { class: 'hype-h2' }, 'The big ten'),
         dates)),
     el('section', { id: 'how', class: 'hype-wrap hype-section how-steps' },
-      step('01', 'orange', 'Start a league', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
+      step('01', 'orange', 'Challenge a rival', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
       step('02', 'pink', 'Draft 30 riders', 'Flip a coin for first pick, then take turns. Draft live together or a pick at a time over a few days.'),
       step('03', 'red', 'Score all season', 'Every result moves the gap between you two. Three swaps before each Grand Tour keep a roster fresh.')),
     el('section', { class: 'hype-finale' },
       el('div', { class: 'hype-wrap hype-section' },
         el('h2', { class: 'hype-finale__title' }, 'Ride or', el('br'), 'get dropped.'),
         el('div', { class: 'hype-actions' },
-          signInButton({ label: 'Start a league', kind: 'btn--dark btn--big', onError }),
+          signInButton({ label: 'Challenge a rival', kind: 'btn--dark btn--big', onError }),
           finaleNote))),
   ];
 }
@@ -252,7 +249,8 @@ function datesCard(calendar) {
 async function showLeagues(user) {
   document.body.classList.remove('home-dark');
   app.classList.remove('page--bleed');
-  setNav({ tabs: [{ label: 'Your leagues', href: 'index.html', active: true }, { label: 'Create a league', href: 'create.html' }] });
+  setNav({ segments: [], matchup: null, tabs: [{ label: 'Your leagues', href: 'index.html', active: true }, { label: 'Challenge a rival', href: 'create.html' }] });
+  setHeaderAction(null);
 
   const countdown = el('div', { class: 'rival-band__count' });
   const band = el('section', { class: 'rival-band' },
@@ -264,9 +262,8 @@ async function showLeagues(user) {
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
   const datesSlot = el('div');
-  render(app, band, list,
-    el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival')),
-    datesSlot);
+  const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
+  render(app, band, list, actions, datesSlot);
 
   calendarOnce().then((calendar) => {
     if (!calendar) return;
@@ -286,8 +283,9 @@ async function showLeagues(user) {
     const leagues = await listMyLeagues(user.uid);
     if (!leagues.length) {
       render(list, el('div', { class: 'empty' },
-        el('p', {}, 'You are not in a league yet. Start one and send the invite link to your rival, or open an invite link someone sent you.'),
-        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Create a league')));
+        el('p', {}, 'You are not in a league yet. Challenge a rival and send them the invite link, or open an invite link someone sent you.'),
+        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival')));
+      actions.hidden = true;
       return;
     }
     const cards = leagues.map((league) => ({ league, ...leagueCard(league, user.uid) }));

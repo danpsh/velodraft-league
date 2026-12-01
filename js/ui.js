@@ -183,7 +183,7 @@ export function setNav(next = {}) {
     href: s.href,
     'aria-current': s.active ? 'page' : null,
     title: s.title || null,
-  }, s.label)));
+  }, s.label, s.soon ? el('span', { class: 'seg__soon' }, s.soon) : null)));
   segHost.hidden = !segments.length;
   render(tabsHost, tabs.map((t) => el('a', {
     class: 'site-tab' + (t.active ? ' site-tab--on' : ''),
@@ -204,6 +204,9 @@ export function setTabBadge(id, badge) {
   if (tabs.some((t, i) => t.badge !== navState.tabs[i].badge)) setNav({ tabs });
 }
 
+// When each Grand Tour's draft can open: once its start list is out.
+const GT_OPENS = { giro: 'Apr', tour: 'Jun', vuelta: 'Aug' };
+
 // The panel inside a league: its competitions in the switch, the matchup
 // chip, and the Annual League's pages as tabs. `current` is the page's tab id:
 // 'league', 'draft', 'dashboard' or 'transfers'.
@@ -213,7 +216,7 @@ export function leagueNav(league, uid, current, { note = '' } = {}) {
   const onAnnual = current !== 'league';
   const segments = view.games.map((g) => (g.id === 'annual'
     ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual }
-    : { label: g.short, href: `league.html?id=${id}`, quiet: true, title: 'Draft opens when the start list is published' }));
+    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_OPENS[g.id] || 'Soon', title: 'Draft opens when the start list is published' }));
   const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
   if (!view.isPending && league.games && league.games.annual) {
     tabs.push(

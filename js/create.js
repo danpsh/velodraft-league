@@ -15,7 +15,7 @@ function heading() {
   return el('div', { class: 'page-head' },
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
-      el('h1', { class: 'title' }, 'Create a league'),
+      el('h1', { class: 'title' }, 'Challenge a rival'),
       el('p', { class: 'lede' }, 'A league is you against one opponent. Create it here, then send them the invite link.')));
 }
 
@@ -95,7 +95,7 @@ function form(user) {
 
 watchUser((user) => {
   showUser(user);
-  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Create a league', href: 'create.html', active: true }] });
+  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Challenge a rival', href: 'create.html', active: true }] });
   if (user) render(app, heading(), form(user));
   else render(app, heading(), signInCard('Sign in with your Google account to create a league.'));
 });

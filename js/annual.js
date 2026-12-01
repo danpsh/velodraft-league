@@ -1,11 +1,14 @@
-// Annual League dashboard for one league: score, rosters, recent results,
-// best undrafted riders and the race calendar.
+// Annual League dashboard for one league: the score and the gap over the
+// season on top, then three tabs: race by race, rosters, and the calendar.
 import { watchUser } from './firebase.js';
 import { getLeague, getDraft, getTransfers } from './data.js';
-import { loadAnnualFeed } from './feed.js';
+import { loadAnnualFeed, loadRaceCalendar } from './feed.js';
 import { describeLeague, SEASON } from './league-model.js';
 import { entriesWithTransfers, transferLog } from './transfer-model.js';
-import { computeAnnual, TIER_GROUP_SIZE } from './annual-engine.js';
+import { computeAnnual, formatDay, TIER_GROUP_SIZE } from './annual-engine.js';
+import {
+  raceResults, racesWon, gapSeries, calendarRows, scheduleFromCalendar, raceLabel, isoDay,
+} from './dashboard-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav,
 } from './ui.js';
@@ -29,40 +32,129 @@ function heading(league) {
       el('h1', { class: 'title' }, 'Dashboard')));
 }
 
-function transfersCard(transfers, playerOf) {
-  const log = transferLog(transfers);
-  if (!log.length) return null;
-  return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'Transfers'),
-    el('ul', { class: 'result-list' }, log.map((move) => el('li', {},
-      el('span', { class: 'result-list__date' }, move.race.split(' ')[0]),
-      el('span', { class: 'result-list__main' },
-        el('span', { class: 'result-list__rider' }, dot(playerOf[move.uid] || { slot: 0 }), `${move.inName} in`),
-        el('span', { class: 'result-list__race' }, `${move.outName} out · before the ${move.race}`)),
-      el('span', { class: 'result-list__pts' }, '')))));
-}
-
 function dot(player) {
   return el('span', { class: `dot dot--${player.slot === 1 ? 1 : 0}`, 'aria-hidden': 'true' });
 }
 
-function scoreboard(data, players) {
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// ----- Score panel and the season's gap chart -----
+
+function scoreboard(data, players, extra) {
   const [a, b] = players;
   const leader = players.find((p) => p.uid === data.leader);
   let line;
   if (!data.races) line = 'No races scored yet. Points appear here after the first result of the season.';
-  else if (!leader) line = `Level after ${data.races} ${data.races === 1 ? 'race' : 'races'} · results through ${data.lastDate}`;
-  else line = `${leader.name} leads by ${data.lead} · ${data.races} ${data.races === 1 ? 'race' : 'races'} scored · results through ${data.lastDate}`;
+  else if (!leader) line = `Level after ${plural(data.races, 'race')} · results through ${data.lastDate}`;
+  else line = `${leader.name} leads by ${data.lead} · ${plural(data.races, 'race')} scored · results through ${data.lastDate}`;
   const side = (player) => el('div', { class: 'score__side' },
     el('div', { class: 'score__name' }, dot(player), player.name),
     el('div', { class: 'score__pts' }, String(data.totals[player.uid] || 0)),
     el('div', { class: 'score__stats' },
-      `${data.stats[player.uid].wins} wins · ${data.stats[player.uid].podiums} podiums · ${data.stats[player.uid].top10} top 10s`));
+      `${plural(extra.won[player.uid] || 0, 'race')} won · ${plural(data.stats[player.uid].wins, 'win')} · ${plural(data.stats[player.uid].podiums, 'podium')}`));
   return el('section', { class: 'hero score' },
     el('p', { class: 'hero__label' }, 'Score'),
     el('div', { class: 'score__row' }, side(a), el('span', { class: 'vs' }, 'vs'), side(b)),
-    el('p', { class: 'hero__note' }, line));
+    el('p', { class: 'hero__note' }, line),
+    gapChart(extra.gap, players, extra.range));
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// The gap between the two players over the season: above the middle line the
+// first player is ahead, below it the second.
+function gapChart(gap, players, range) {
+  const points = gap.points;
+  if (points.length < 2) return null;
+  const [a, b] = players;
+  const W = 1000;
+  const H = 160;
+  const last = points[points.length - 1];
+  const from = range && range.from <= points[0].date + 86400000 && range.to >= last.date ? range.from : points[0].date;
+  const to = range && range.from <= points[0].date + 86400000 && range.to >= last.date ? range.to : last.date;
+  const max = Math.max(10, ...points.map((p) => Math.abs(p.gap)));
+  const x = (d) => ((d - from) / Math.max(1, to - from)) * W;
+  const y = (g) => H / 2 - (g / max) * (H / 2 - 6);
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(p.gap).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(last.date).toFixed(1)} ${H / 2} L${x(points[0].date).toFixed(1)} ${H / 2} Z`;
+  const svg = `<svg class="gap__svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><clipPath id="gap-top"><rect x="0" y="0" width="${W}" height="${H / 2}"/></clipPath>
+    <clipPath id="gap-bottom"><rect x="0" y="${H / 2}" width="${W}" height="${H / 2}"/></clipPath></defs>
+    <path class="gap__area gap__area--0" d="${area}" clip-path="url(#gap-top)"/>
+    <path class="gap__area gap__area--1" d="${area}" clip-path="url(#gap-bottom)"/>
+    <line class="gap__zero" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" vector-effect="non-scaling-stroke"/>
+    <path class="gap__line" d="${line}" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+  const plot = el('div', { class: 'gap__plot' });
+  plot.innerHTML = svg;
+  const endTop = (y(last.gap) / H) * 100;
+  plot.append(
+    el('span', { class: 'gap__side gap__side--top' }, `${a.name} ahead`),
+    el('span', { class: 'gap__side gap__side--bottom' }, `${b.name} ahead`),
+    el('span', {
+      class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}`,
+      style: `left:${(x(last.date) / W) * 100}%;top:${endTop}%`,
+    }, last.gap === 0 ? 'Level' : `+${Math.abs(last.gap)}`));
+
+  // Month marks along the bottom.
+  const ticks = [];
+  const start = new Date(from);
+  for (let m = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1); m <= to; m = Date.UTC(new Date(m).getUTCFullYear(), new Date(m).getUTCMonth() + 1, 1)) {
+    ticks.push(el('span', { class: 'gap__tick', style: `left:${(x(m) / W) * 100}%` }, MONTHS[new Date(m).getUTCMonth()]));
+  }
+  const ahead = (g) => players[g > 0 ? 0 : 1].name;
+  const facts = [
+    gap.leadChanges ? `The lead has changed hands ${plural(gap.leadChanges, 'time')}` : 'The lead has not changed hands',
+    gap.biggest && gap.biggest.gap ? `biggest lead: ${ahead(gap.biggest.gap)} by ${Math.abs(gap.biggest.gap)} (${formatDay(gap.biggest.date)})` : null,
+  ].filter(Boolean).join(' · ');
+  return el('figure', { class: 'gap' },
+    el('figcaption', { class: 'gap__label' }, 'The gap, race by race'),
+    plot,
+    el('div', { class: 'gap__ticks', 'aria-hidden': 'true' }, ticks),
+    el('p', { class: 'gap__facts' }, facts));
+}
+
+// ----- Races tab: every scored race and who won the day -----
+
+function racePts(result, player, winner) {
+  return el('span', { class: 'race-row__pts' + (winner === player.uid ? ' race-row__pts--won' : '') },
+    dot(player), `+${result.pts[player.uid] || 0}`);
+}
+
+function racesPanel(results, players, races) {
+  if (!results.length) {
+    return el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Race by race'),
+      el('p', { class: 'field__hint' }, 'Nothing yet. After each race you will see who won the day, and every top-10 finish behind it.'));
+  }
+  const [a, b] = players;
+  const nameOf = Object.fromEntries(players.map((p) => [p.uid, p.name]));
+  return el('section', { class: 'card' },
+    el('div', { class: 'race-head' },
+      el('p', { class: 'card__label' }, 'Race by race'),
+      el('p', { class: 'race-head__hint' }, 'Tap a race for the finishes')),
+    el('ul', { class: 'race-list' }, results.map((r) => {
+      const when = r.first === r.last ? formatDay(r.last) : `${formatDay(r.first)} – ${formatDay(r.last)}`;
+      const verdict = r.winner ? `${nameOf[r.winner]} by ${r.margin}` : 'Level';
+      return el('li', { class: `race-row race-row--${r.winner ? (r.winner === a.uid ? 0 : 1) : 'level'}` },
+        el('details', {},
+          el('summary', { class: 'race-row__sum' },
+            el('span', { class: 'race-row__when' }, when),
+            el('span', { class: 'race-row__main' },
+              el('span', { class: 'race-row__name' }, raceLabel(r.race, races)),
+              el('span', { class: 'race-row__verdict' }, verdict)),
+            el('span', { class: 'chip race-row__tier' }, r.tier || ''),
+            racePts(r, a, r.winner),
+            racePts(r, b, r.winner)),
+          el('ul', { class: 'finish-list' }, r.finishes.map((f) => el('li', {},
+            el('span', { class: 'finish-list__stage' }, f.stage ? `${formatDay(f.date)} · ${f.stage}` : formatDay(f.date)),
+            el('span', { class: 'finish-list__rider' }, dot(players.find((p) => p.uid === f.owner) || a), f.rider),
+            el('span', { class: 'finish-list__place' }, ordinal(f.place)),
+            el('span', { class: 'finish-list__pts' }, `+${f.pts}`))))));
+    })));
+}
+
+// ----- Rosters tab -----
 
 function rosterCard(data, player) {
   const rows = data.rosters[player.uid] || [];
@@ -83,20 +175,6 @@ function rosterCard(data, player) {
     rows.length ? el('ul', { class: 'roster__table' }, items) : el('p', { class: 'field__hint' }, 'No riders yet.'));
 }
 
-function resultsCard(data, playerOf) {
-  const recent = data.history.slice(0, 30);
-  return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'Latest scoring results'),
-    recent.length
-      ? el('ul', { class: 'result-list' }, recent.map((r) => el('li', {},
-        el('span', { class: 'result-list__date' }, r.label),
-        el('span', { class: 'result-list__main' },
-          el('span', { class: 'result-list__rider' }, dot(playerOf[r.owner]), r.rider),
-          el('span', { class: 'result-list__race' }, `${ordinal(r.place)} · ${r.race}${r.stage ? ` · ${r.stage}` : ''}`)),
-        el('span', { class: 'result-list__pts' }, `+${r.pts}`))))
-      : el('p', { class: 'field__hint' }, 'Nothing yet. Every top-10 finish by one of your riders will show up here.'));
-}
-
 function freeAgentsCard(data) {
   const top = data.freeAgents.slice(0, 10);
   return el('section', { class: 'card' },
@@ -109,16 +187,86 @@ function freeAgentsCard(data) {
       : el('p', { class: 'field__hint' }, 'This fills in once races have been scored.'));
 }
 
-function calendarCard(data) {
+function transfersCard(transfers, playerOf) {
+  const log = transferLog(transfers);
+  if (!log.length) return null;
   return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'Race calendar'),
-    data.calendar.length
-      ? el('ul', { class: 'calendar' }, data.calendar.map((race) => el('li', { class: race.scored ? 'calendar__done' : null },
-        el('span', { class: 'calendar__date' }, race.date),
-        el('span', { class: 'calendar__race' }, race.race),
-        el('span', { class: 'chip' }, race.tier),
-        el('span', { class: 'calendar__state' }, race.scored ? 'Scored' : 'Upcoming'))))
-      : el('p', { class: 'field__hint' }, 'The calendar is not available yet.'));
+    el('p', { class: 'card__label' }, 'Transfers'),
+    el('ul', { class: 'result-list' }, log.map((move) => el('li', {},
+      el('span', { class: 'result-list__date' }, move.race.split(' ')[0]),
+      el('span', { class: 'result-list__main' },
+        el('span', { class: 'result-list__rider' }, dot(playerOf[move.uid] || { slot: 0 }), `${move.inName} in`),
+        el('span', { class: 'result-list__race' }, `${move.outName} out · before the ${move.race}`)),
+      el('span', { class: 'result-list__pts' }, '')))));
+}
+
+// ----- Calendar tab -----
+
+const STATE_LABEL = { live: 'Racing now', next: 'Next up', later: '' };
+
+function calendarPanel(rows, players) {
+  if (!rows.length) {
+    return el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Race calendar'),
+      el('p', { class: 'field__hint' }, 'The calendar is not available right now.'));
+  }
+  const [a, b] = players;
+  const groups = [];
+  for (const row of rows) {
+    if (!groups.length || groups[groups.length - 1].month !== row.month) groups.push({ month: row.month, rows: [] });
+    groups[groups.length - 1].rows.push(row);
+  }
+  const outcome = (row) => {
+    if (!row.result) return el('span', { class: 'cal-row__state' }, STATE_LABEL[row.state]);
+    const r = row.result;
+    return el('span', { class: 'cal-row__result' },
+      racePts(r, a, r.winner), racePts(r, b, r.winner));
+  };
+  return el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, `Race calendar · ${rows.length} races`),
+    groups.map((g) => el('div', { class: 'cal-month' },
+      el('h3', { class: 'cal-month__name' }, MONTHS[g.month]),
+      el('ul', { class: 'cal-list' }, g.rows.map((row) => el('li', {
+        class: `cal-row cal-row--${row.state}`,
+        id: row.state === 'next' || row.state === 'live' ? 'cal-now' : null,
+      },
+      el('span', { class: 'cal-row__when' }, row.when),
+      el('span', { class: 'cal-row__name' }, row.name),
+      el('span', { class: 'chip' }, row.tier),
+      outcome(row)))))));
+}
+
+// ----- Tabs -----
+
+const TABS = [
+  { id: 'races', label: 'Race by race' },
+  { id: 'rosters', label: 'Rosters' },
+  { id: 'calendar', label: 'Calendar' },
+];
+
+function tabbed(panels) {
+  const wanted = (location.hash || '').slice(1);
+  let current = TABS.some((t) => t.id === wanted) ? wanted : 'races';
+  const buttons = {};
+  const bar = el('div', { class: 'dash-tabs', role: 'tablist', 'aria-label': 'Dashboard views' },
+    TABS.map((t) => {
+      buttons[t.id] = el('button', {
+        class: 'dash-tabs__tab', type: 'button', role: 'tab', id: `tab-${t.id}`, 'aria-controls': `panel-${t.id}`,
+      }, t.label);
+      buttons[t.id].addEventListener('click', () => show(t.id, true));
+      return buttons[t.id];
+    }));
+  const wrapped = TABS.map((t) => el('div', { class: 'dash-panel', role: 'tabpanel', id: `panel-${t.id}`, 'aria-labelledby': `tab-${t.id}` }, panels[t.id]));
+  function show(id, fromClick) {
+    current = id;
+    TABS.forEach((t, i) => {
+      buttons[t.id].setAttribute('aria-selected', String(t.id === id));
+      wrapped[i].hidden = t.id !== id;
+    });
+    if (fromClick && history.replaceState) history.replaceState(null, '', `#${id}`);
+  }
+  show(current, false);
+  return [bar, ...wrapped];
 }
 
 async function open(user) {
@@ -158,32 +306,49 @@ async function open(user) {
 
     let feed = { schedule: [], results: [], year: SEASON };
     let feedProblem = null;
-    try {
-      feed = await loadAnnualFeed();
-    } catch (error) {
-      console.error(error);
+    const [feedResult, calendar] = await Promise.all([
+      loadAnnualFeed().then((f) => ({ ok: f }), (error) => ({ error })),
+      loadRaceCalendar().catch((error) => { console.error(error); return null; }),
+    ]);
+    if (feedResult.ok) {
+      feed = feedResult.ok;
+    } else {
+      console.error(feedResult.error);
       feedProblem = notice('Race results could not be loaded right now, so scores are not shown. Rosters are below.',
         { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => open(user) }, 'Retry') });
     }
+    const races = calendar ? calendar.races : [];
 
+    const owners = players.map((p) => p.uid);
     const data = computeAnnual({
-      owners: players.map((p) => p.uid),
+      owners,
       entries: entriesWithTransfers(draft, transfers),
-      schedule: feed.schedule,
+      // Tiers come from the results spreadsheet's schedule; the race calendar
+      // has the same races and tiers, and is used if the sheet has none.
+      schedule: feed.schedule && feed.schedule.length ? feed.schedule : scheduleFromCalendar(races),
       results: feed.results,
       defaultYear: feed.year,
     });
+    const results = raceResults(data.history, owners);
+    const range = races.length
+      ? { from: Math.min(...races.map((r) => isoDay(r.start))) - 86400000, to: Math.max(...races.map((r) => isoDay(r.end))) }
+      : null;
+    const extra = { won: racesWon(results, owners), gap: gapSeries(data.timeline, owners), range };
     const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
     if (data.races) leagueNav(league, user.uid, 'dashboard', { note: `Results through ${data.lastDate}` });
 
     render(app,
       feedProblem,
       heading(league),
-      scoreboard(data, players),
-      el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
-      el('div', { class: 'dash-grid' }, resultsCard(data, playerOf),
-        el('div', { class: 'stack' }, freeAgentsCard(data), transfersCard(transfers, playerOf))),
-      calendarCard(data));
+      scoreboard(data, players, extra),
+      tabbed({
+        races: racesPanel(results, players, races),
+        rosters: [
+          el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
+          el('div', { class: 'dash-grid' }, freeAgentsCard(data), transfersCard(transfers, playerOf)),
+        ],
+        calendar: calendarPanel(calendarRows(races, results), players),
+      }));
   } catch (error) {
     render(app, notice(friendlyError(error) || 'Could not load the dashboard.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => open(user) }, 'Retry') }));
