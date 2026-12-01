@@ -8,6 +8,7 @@ import {
 import { loadRiderPool } from './feed.js';
 import { describeLeague, excludedRiders, SEASON } from './league-model.js';
 import { describeDraft, riderKey, pickerFor, PICKS_EACH } from './draft-model.js';
+import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
   riderRow, riderListHead, leagueNav, setTabBadge,
@@ -36,6 +37,7 @@ const state = {
   ptsByKey: new Map(), // rider key -> last season's points
   poolYear: '',        // the season those points are from, e.g. '2026'
   statusInView: true,  // whether the big pick banner is on screen
+  copiedUntil: 0,      // the nudge button says "Copied" until then
 };
 let stopWatching = null;
 let ui = null;
@@ -138,6 +140,38 @@ function nextTurns(v, count = 3) {
   return out.join(' · ');
 }
 
+// "Nudge Tanner": on a phone it opens the messages app with a note and the
+// draft link; on a computer it copies the note to paste wherever you talk.
+const onPhone = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const draftUrl = () => `${location.origin}${location.pathname}?league=${encodeURIComponent(leagueId)}`;
+
+function nudgeButton(kind, v) {
+  const rival = nameOf(otherUid());
+  const label = `Nudge ${rival}`;
+  const body = nudgeMessage({
+    kind, rival, me: nameOf(state.user.uid), pick: v.made + 1, total: v.total, url: draftUrl(),
+  });
+  if (onPhone()) {
+    return el('a', { class: 'btn btn--small nudge', href: smsHref(body), title: `Text ${rival} a link to the draft` }, label);
+  }
+  // The page repaints on every change, so "Copied" is kept in state.
+  const copied = Date.now() < state.copiedUntil;
+  const button = el('button', { class: 'btn btn--small nudge', type: 'button', title: `Copies a message for ${rival} with the draft link` },
+    copied ? `Copied: send it to ${rival}` : label);
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(body);
+    } catch (error) {
+      say(`Send this to ${rival}: ${body}`);
+      return;
+    }
+    state.copiedUntil = Date.now() + 5000;
+    paint();
+    setTimeout(() => { if (Date.now() >= state.copiedUntil) paint(); }, 5100);
+  });
+  return button;
+}
+
 function turnText(v) {
   if (v.undo) return 'Paused · undo requested';
   return v.myTurn ? 'Your pick' : `Waiting for ${nameOf(v.onClock)}`;
@@ -170,7 +204,8 @@ function paintStatus(v) {
           ? el('span', { class: 'draft-status__waiting' }, 'Paused · undo requested')
           : (v.myTurn
             ? el('span', { class: 'status status--pending' }, 'Your pick')
-            : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`))),
+            : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`)),
+        !v.undo && !v.myTurn ? nudgeButton('pick', v) : null),
       el('div', { class: 'draft-status__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(v.total), 'aria-valuenow': String(v.made) },
         el('span', { style: `width:${(v.made / v.total) * 100}%` })),
       v.made + 1 < v.total ? el('p', { class: 'draft-status__next' }, `Next: ${nextTurns(v)}`) : null));
@@ -197,6 +232,7 @@ function paintUndo(v) {
   if (v.undo.mine) {
     render(ui.undo, el('div', { class: 'notice notice--ask', role: 'status' },
       el('span', { class: 'notice__text' }, `You asked to undo ${what}. Waiting for ${nameOf(otherUid())} to answer. No picks can be made until then.`),
+      nudgeButton('undo', v),
       el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: cancelUndo }, 'Cancel request')));
     return;
   }
@@ -241,7 +277,9 @@ function paintLobby(v) {
     : el('div', {},
       el('p', { class: 'card__text' },
         `Waiting for ${opponent ? opponent.name : 'your opponent'} to start the draft. They can also flip again.`),
-      el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again'));
+      el('div', { class: 'form-actions' },
+        nudgeButton('start', v),
+        el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again')));
   render(ui.lobby, el('section', { class: 'card' },
     el('p', { class: 'card__label' }, `Coin flip by ${nameOf(v.flippedBy)}`),
     result, order, actions));

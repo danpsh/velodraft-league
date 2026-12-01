@@ -1,0 +1,119 @@
+// What the Annual dashboard shows, worked out from the scoring engine's output
+// and the race calendar. Pure functions, no Firebase or page code, so they are
+// tested on their own (tests/dashboard.test.mjs).
+import { shortName, dateRange } from './season-model.js';
+
+const DAY = 86400000;
+
+// UTC midnight of an ISO date ("2027-05-08").
+export function isoDay(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+// One entry per race, newest first: what each player scored there and who
+// won the day. `history` is computeAnnual's list of scoring finishes.
+//   { race, tier, first, last, pts: { uid: n }, winner, margin, finishes }
+// finishes are in race order (stage by stage, best place first); winner is
+// null when level.
+export function raceResults(history, owners) {
+  const byRace = new Map();
+  for (const f of history || []) {
+    let r = byRace.get(f.race);
+    if (!r) {
+      r = { race: f.race, tier: f.tier, first: f.date, last: f.date, pts: Object.fromEntries(owners.map((o) => [o, 0])), finishes: [] };
+      byRace.set(f.race, r);
+    }
+    if (f.date < r.first) r.first = f.date;
+    if (f.date > r.last) r.last = f.date;
+    if (r.pts[f.owner] != null) r.pts[f.owner] += f.pts;
+    r.finishes.push(f);
+  }
+  const [a, b] = owners;
+  return [...byRace.values()].map((r) => {
+    r.finishes.sort((x, y) => x.date - y.date || x.place - y.place);
+    const winner = r.pts[a] === r.pts[b] ? null : (r.pts[a] > r.pts[b] ? a : b);
+    return { ...r, winner, margin: Math.abs(r.pts[a] - r.pts[b]) };
+  }).sort((x, y) => y.last - x.last || x.race.localeCompare(y.race));
+}
+
+// Races won by each player (a level race counts for nobody).
+export function racesWon(results, owners) {
+  const won = Object.fromEntries(owners.map((o) => [o, 0]));
+  for (const r of results) if (r.winner && won[r.winner] != null) won[r.winner] += 1;
+  return won;
+}
+
+// The gap between the two players after each scoring day: first player's
+// total minus the second's (positive = first player ahead). Starts at 0 on the
+// day before the first result. Also counts how often the lead changed hands.
+export function gapSeries(timeline, owners) {
+  const [a, b] = owners;
+  if (!timeline || !timeline.length) return { points: [], leadChanges: 0, biggest: null };
+  const points = [{ date: timeline[0].date - DAY, gap: 0 }];
+  let leadChanges = 0;
+  let lastSign = 0;
+  let biggest = null;
+  for (const t of timeline) {
+    const gap = (t.totals[a] || 0) - (t.totals[b] || 0);
+    points.push({ date: t.date, gap });
+    const sign = Math.sign(gap);
+    if (sign !== 0) {
+      if (lastSign !== 0 && sign !== lastSign) leadChanges += 1;
+      lastSign = sign;
+    }
+    if (!biggest || Math.abs(gap) > Math.abs(biggest.gap)) biggest = { date: t.date, gap };
+  }
+  return { points, leadChanges, biggest };
+}
+
+// The calendar tab: every race of the season in date order, with its result
+// between the two players once it has been scored.
+//   races    data/annual-2027-races.json's `races`
+//   results  raceResults() output
+//   now      ms
+// Each row: { race, name, when, tier, kind, state, result }, where state is
+// 'scored' (has results), 'live' (on today, nothing scored yet), 'next' (the
+// first race still to come) or 'later'.
+export function calendarRows(races, results, now = Date.now()) {
+  const scored = new Map((results || []).map((r) => [r.race, r]));
+  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  let nextFound = false;
+  return (races || []).slice()
+    .sort((x, y) => x.start.localeCompare(y.start) || x.race.localeCompare(y.race))
+    .map((race) => {
+      const result = scored.get(race.race) || null;
+      let state = 'later';
+      if (result) state = 'scored';
+      else if (isoDay(race.start) <= today && today <= isoDay(race.end)) state = 'live';
+      else if (!nextFound && isoDay(race.start) > today) { state = 'next'; nextFound = true; }
+      return {
+        race: race.race,
+        name: shortName(race),
+        when: dateRange(race.start, race.end),
+        month: Number(race.start.slice(5, 7)) - 1,
+        tier: race.tier,
+        kind: race.kind,
+        state,
+        result,
+      };
+    });
+}
+
+// The schedule rows the scoring engine expects, built from the race calendar.
+// Used when the results spreadsheet has no Schedule tab to read.
+export function scheduleFromCalendar(races) {
+  return (races || []).map((r) => ({
+    race_name: r.race,
+    date: r.start === r.end ? r.start : `${r.start} – ${r.end}`,
+    tier: r.tier,
+    race_type: r.type || '',
+  }));
+}
+
+// A race's display name for result lists: the calendar's short name when the
+// race is on it, otherwise the name as it appears in the results.
+export function raceLabel(raceName, races) {
+  const race = (races || []).find((r) => r.race === raceName);
+  return race ? shortName(race) : raceName;
+}
