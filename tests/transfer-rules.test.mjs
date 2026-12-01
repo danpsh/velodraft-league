@@ -20,10 +20,10 @@ let env;
 function rulesWithGiroWindowOpen() {
   const rules = readFileSync('firestore.rules', 'utf8');
   const swaps = [
-    ['timestamp.date(2027, 5, 3)', 'timestamp.date(2020, 1, 1)'],  // Giro opened long ago
-    ['timestamp.date(2027, 5, 7)', 'timestamp.date(2100, 1, 1)'],  // and closes far in the future
-    ['timestamp.date(2027, 8, 17)', 'timestamp.date(2020, 1, 1)'], // Vuelta opened
-    ['timestamp.date(2027, 8, 21)', 'timestamp.date(2020, 1, 2)'], // and closed in the past
+    ['timestamp.date(2027, 5, 4)', 'timestamp.date(2020, 1, 1)'],  // Giro opened long ago
+    ['timestamp.date(2027, 5, 8)', 'timestamp.date(2100, 1, 1)'],  // and closes far in the future
+    ['timestamp.date(2027, 8, 31)', 'timestamp.date(2020, 1, 1)'], // Vuelta opened
+    ['timestamp.date(2027, 9, 4)', 'timestamp.date(2020, 1, 2)'], // and closed in the past
   ];
   let out = rules;
   for (const [from, to] of swaps) {

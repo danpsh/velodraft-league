@@ -285,8 +285,8 @@
   {
    "race": "Eschborn-Frankfurt",
    "slug": "eschborn-frankfurt",
-   "start": "2027-04-30",
-   "end": "2027-04-30",
+   "start": "2027-05-01",
+   "end": "2027-05-01",
    "tier": "Tier 2",
    "type": "Classic (One-day)",
    "kind": "oneday"
@@ -294,7 +294,7 @@
   {
    "race": "Giro d'Italia",
    "slug": "giro-d-italia",
-   "start": "2027-05-07",
+   "start": "2027-05-08",
    "end": "2027-05-30",
    "tier": "Tier 1",
    "type": "Grand Tour (3 Weeks)",
@@ -339,7 +339,7 @@
   {
    "race": "Tour de France",
    "slug": "tour-de-france",
-   "start": "2027-07-03",
+   "start": "2027-07-02",
    "end": "2027-07-25",
    "tier": "Tier 1",
    "type": "Grand Tour (3 Weeks)",
@@ -391,21 +391,21 @@
    "kind": "stage"
   },
   {
-   "race": "La Vuelta Ciclista a España",
-   "slug": "vuelta-a-espana",
-   "start": "2027-08-21",
-   "end": "2027-09-12",
-   "tier": "Tier 1",
-   "type": "Grand Tour (3 Weeks)",
-   "kind": "stage"
-  },
-  {
    "race": "Bretagne Classic - Ouest-France",
    "slug": "bretagne-classic",
-   "start": "2027-08-29",
-   "end": "2027-08-29",
+   "start": "2027-08-22",
+   "end": "2027-08-22",
    "tier": "Tier 2",
    "type": "Classic (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "World Championships - Road Race",
+   "slug": "world-championship",
+   "start": "2027-08-29",
+   "end": "2027-08-29",
+   "tier": "Tier 1",
+   "type": "Championship (One-day)",
    "kind": "oneday"
   },
   {
@@ -415,6 +415,24 @@
    "end": "2027-09-05",
    "tier": "Tier 3",
    "type": "Stage Race (Week-long)",
+   "kind": "stage"
+  },
+  {
+   "race": "World Championship - Time Trial",
+   "slug": "world-championship-itt",
+   "start": "2027-09-01",
+   "end": "2027-09-01",
+   "tier": "Tier 1",
+   "type": "Championship (One-day)",
+   "kind": "oneday"
+  },
+  {
+   "race": "La Vuelta Ciclista a España",
+   "slug": "vuelta-a-espana",
+   "start": "2027-09-04",
+   "end": "2027-09-26",
+   "tier": "Tier 1",
+   "type": "Grand Tour (3 Weeks)",
    "kind": "stage"
   },
   {
@@ -456,26 +474,8 @@
    "kind": "oneday"
   },
   {
-   "race": "World Championship - Time Trial",
-   "slug": "world-championship-itt",
-   "start": "2027-09-19",
-   "end": "2027-09-19",
-   "tier": "Tier 1",
-   "type": "Championship (One-day)",
-   "kind": "oneday"
-  },
-  {
-   "race": "World Championships - Road Race",
-   "slug": "world-championship",
-   "start": "2027-09-26",
-   "end": "2027-09-26",
-   "tier": "Tier 1",
-   "type": "Championship (One-day)",
-   "kind": "oneday"
-  },
-  {
-   "race": "Sparkassen Münsterland Giro",
-   "slug": "sparkassen-munsterland-giro",
+   "race": "Giro dell'Emilia",
+   "slug": "giro-dell-emilia",
    "start": "2027-10-02",
    "end": "2027-10-02",
    "tier": "Tier 3",
@@ -483,8 +483,8 @@
    "kind": "oneday"
   },
   {
-   "race": "Giro dell'Emilia",
-   "slug": "giro-dell-emilia",
+   "race": "Sparkassen Münsterland Giro",
+   "slug": "sparkassen-munsterland-giro",
    "start": "2027-10-02",
    "end": "2027-10-02",
    "tier": "Tier 3",

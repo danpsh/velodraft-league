@@ -70,7 +70,7 @@ The Annual draft's rider list is `data/annual-2027-riders.json`: every rider who
 
 ## Transfer windows
 
-Each window opens four days before a Grand Tour and closes when its first day begins (00:00 UTC). For 2027: Giro May 3 to May 7, Tour June 29 to July 3, Vuelta August 17 to August 21. The dates live in two places that must match: `js/transfer-model.js` and `firestore.rules`. A test checks that they agree with each other and with the race schedule.
+Each window opens four days before a Grand Tour and closes when its first day begins (00:00 UTC). For 2027: Giro May 4 to May 8, Tour June 28 to July 2, Vuelta August 31 to September 4. The dates live in two places that must match: `js/transfer-model.js` and `firestore.rules`. A test checks that they agree with each other and with the race schedule.
 
 ## Access rules in short
 

@@ -17,9 +17,9 @@ const DAY = 86400000;
 export const SWAPS_PER_WINDOW = 3;
 
 export const TRANSFER_WINDOWS = [
-  { id: 'giro', race: "Giro d'Italia", opens: Date.UTC(2027, 4, 3), closes: Date.UTC(2027, 4, 7) },
-  { id: 'tour', race: 'Tour de France', opens: Date.UTC(2027, 5, 29), closes: Date.UTC(2027, 6, 3) },
-  { id: 'vuelta', race: 'Vuelta a España', opens: Date.UTC(2027, 7, 17), closes: Date.UTC(2027, 7, 21) },
+  { id: 'giro', race: "Giro d'Italia", opens: Date.UTC(2027, 4, 4), closes: Date.UTC(2027, 4, 8) },
+  { id: 'tour', race: 'Tour de France', opens: Date.UTC(2027, 5, 28), closes: Date.UTC(2027, 6, 2) },
+  { id: 'vuelta', race: 'Vuelta a España', opens: Date.UTC(2027, 7, 31), closes: Date.UTC(2027, 8, 4) },
 ];
 
 export function windowById(id) {

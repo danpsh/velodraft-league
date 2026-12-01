@@ -220,13 +220,20 @@ const inGiroWindow = giro.opens + DAY;
 test('each window opens four days before its Grand Tour and closes when it starts', () => {
   assert.equal(SWAPS_PER_WINDOW, 3);
   assert.deepEqual(TRANSFER_WINDOWS.map((w) => w.id), ['giro', 'tour', 'vuelta']);
-  const grandTours = schedule2027.filter((r) => /Grand Tour/.test(r.race_type));
-  assert.equal(grandTours.length, 3);
+  // The race calendar is the source of the dates (the original 2027 schedule
+  // spreadsheet had the Grand Tours on the wrong days).
+  const grandTours = JSON.parse(readFileSync('data/annual-2027-races.json', 'utf8')).races
+    .filter((r) => /Grand Tour/.test(r.type))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  assert.deepEqual(grandTours.map((r) => r.slug), ['giro-d-italia', 'tour-de-france', 'vuelta-a-espana']);
   TRANSFER_WINDOWS.forEach((window, i) => {
-    const start = parseDate(grandTours[i].date.split('–')[0].trim(), 2027);
-    assert.equal(window.closes, start, `${window.id} closes when ${grandTours[i].race_name} starts`);
+    const [y, m, d] = grandTours[i].start.split('-').map(Number);
+    const start = Date.UTC(y, m - 1, d);
+    assert.equal(window.closes, start, `${window.id} closes when ${grandTours[i].race} starts`);
     assert.equal(window.opens, start - 4 * DAY, `${window.id} opens four days earlier`);
   });
+  assert.equal(giro.opens, Date.UTC(2027, 4, 4));
+  assert.equal(TRANSFER_WINDOWS[2].closes, Date.UTC(2027, 8, 4));
   assert.equal(openWindow(giro.opens - 1), null);
   assert.equal(openWindow(giro.opens).id, 'giro');
   assert.equal(openWindow(giro.closes - 1).id, 'giro');
@@ -302,8 +309,8 @@ test('a swap takes effect when the race starts, and banked points are kept', () 
   const sched = [{ race_name: 'Race', tier: 'Tier 1' }];
   const res = [
     { Date: '4/20/2027', 'Race Name': 'Race', Stage: 'A', '1st': 'Old Rider', '2nd': 'New Rider' }, // before the window
-    { Date: '5/6/2027', 'Race Name': 'Race', Stage: 'B', '1st': 'Old Rider', '2nd': 'New Rider' },  // day before the Giro
-    { Date: '5/7/2027', 'Race Name': 'Race', Stage: 'C', '1st': 'Old Rider', '2nd': 'New Rider' },  // Giro day one
+    { Date: '5/7/2027', 'Race Name': 'Race', Stage: 'B', '1st': 'Old Rider', '2nd': 'New Rider' },  // day before the Giro
+    { Date: '5/8/2027', 'Race Name': 'Race', Stage: 'C', '1st': 'Old Rider', '2nd': 'New Rider' },  // Giro day one
   ];
   const data = computeAnnual({ owners: ['dan', 'tan'], entries, schedule: sched, results: res, defaultYear: 2027 });
   assert.equal(data.totals.dan, 30 + 30 + 27);
@@ -311,7 +318,21 @@ test('a swap takes effect when the race starts, and banked points are kept', () 
     [[1, 'Old Rider', 60, false, true], [1, 'New Rider', 27, true, false]]);
 });
 
-test('the scraper calendar is the 2027 schedule: same races, dates and tiers', async () => {
+// Where the race calendar corrects the original 2027 schedule spreadsheet.
+// Checked on Dec 1, 2026 against the UCI's 2027 WorldTour calendar and the
+// 2027 World Championships programme (men's road race Aug 29, elite time
+// trials Sep 1). Eschborn-Frankfurt: May 1, its traditional date.
+const CORRECTED_2027 = {
+  'eschborn-frankfurt': ['2027-05-01', '2027-05-01'],
+  'giro-d-italia': ['2027-05-08', '2027-05-30'],
+  'tour-de-france': ['2027-07-02', '2027-07-25'],
+  'bretagne-classic': ['2027-08-22', '2027-08-22'],
+  'world-championship': ['2027-08-29', '2027-08-29'],
+  'world-championship-itt': ['2027-09-01', '2027-09-01'],
+  'vuelta-a-espana': ['2027-09-04', '2027-09-26'],
+};
+
+test('the race calendar is the 2027 schedule: same races and tiers, dates corrected where they were wrong', async () => {
   const calendar = JSON.parse(readFileSync('data/annual-2027-races.json', 'utf8'));
   const rows = rowsToObjects((await readSheets(buffer('tests/fixtures/annual-2027-config.xlsx'))).Schedule);
   const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -327,8 +348,9 @@ test('the scraper calendar is the 2027 schedule: same races, dates and tiers', a
     assert.ok(race, `missing from the calendar: ${row.race_name}`);
     const [first, last] = row.date.split(/\s*[\u2013-]\s*/);
     assert.equal(race.tier, row.tier, row.race_name);
-    assert.equal(race.start, iso(first), `${row.race_name} start`);
-    assert.equal(race.end, iso(last || first), `${row.race_name} end`);
+    const [start, end] = CORRECTED_2027[race.slug] || [iso(first), iso(last || first)];
+    assert.equal(race.start, start, `${row.race_name} start`);
+    assert.equal(race.end, end, `${row.race_name} end`);
     assert.equal(race.kind, race.end > race.start ? 'stage' : 'oneday', row.race_name);
     assert.match(race.slug, /^[a-z0-9-]+$/);
     assert.ok(!slugs.has(race.slug), `two races share ${race.slug}`);
