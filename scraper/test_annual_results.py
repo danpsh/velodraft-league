@@ -46,6 +46,12 @@ def test_names():
     assert ar.key("Tadej Pogačar") == "tadej pogacar"
     assert ar.key("Jean-Luc  Élan") == "jean luc elan"
     assert ar.rider_name("team/uae", "UAE") == ""
+    # Surnames in capitals, as on team pages.
+    assert ar.rider_name("rider/brandon-mcnulty", "MCNULTY Brandon") == "Brandon McNulty"
+    assert ar.rider_name("rider/wout-van-aert", "VAN AERT Wout") == "Wout van Aert"
+    assert ar.rider_name("rider/isaac-del-toro", "DEL TORO Isaac") == "Isaac Del Toro"
+    assert ar.rider_name("rider/felix-grossschartner", "GROßSCHARTNER Felix") == "Felix Großschartner"
+    assert ar.rider_name("rider/abel-balderstone-roumens", "BALDERSTONE Abel") == "Abel Balderstone"
     # A namesake's digit in the address is not part of the name.
     assert ar.rider_name("rider/matthew-fox2", "Fox Matthew") == "Matthew Fox"
     assert ar.rider_name("rider/matthew-fox2", "") == "Matthew Fox"
@@ -70,6 +76,35 @@ def test_date_skips_lookalikes():
     assert ar.parse_page(html)["date"] == "2026-01-21"
 
 
+def test_rider_list_pages():
+    """The teams page and a team page, shaped like the real ones."""
+    import rider_list as rl
+    index = (
+        '<html><body><ul class="topnav"><li><ul><li><a href="team/old-team-2026">Old Team</a></li></ul></li></ul>'
+        '<h3>UCI WorldTeams</h3><div class="mt20"><ul class="list lh18 fs14 columns2 mob_columns1">'
+        '<li><div><a href="team/alpha-2027">Alpha</a></div></li><li><div><a href="team/beta-2027">Beta</a></div></li></ul></div>'
+        '<h3>UCI ProTeams</h3><div class="mt20"><ul class="list lh18  fs14 columns2 mob_columns1">'
+        '<li><div><a href="team/gamma-2027">Gamma</a></div></li></ul></div>'
+        '<div class="mt20"><ul class="list horizontal"><li><div><a href="team/delta-2027"></a></div></li>'
+        '<li><div><a href="team/alpha-2027"></a></div></li></ul></div></body></html>')
+    assert rl.team_links(index, 2027) == [
+        ("team/alpha-2027", "Alpha", "WorldTeam"), ("team/beta-2027", "Beta", "WorldTeam"),
+        ("team/gamma-2027", "Gamma", "ProTeam"), ("team/delta-2027", "", None)]
+    row = lambda slug, text: f'<tr><td><a href="rider/{slug}">{text}</a></td></tr>'
+    li = lambda slug, text: f'<li><div class="w73"><div class="mr5"><a href="rider/{slug}">{text}</a></div></div></li>'
+    team = (
+        '<html><head><title>Alpha Team - XRG 2027</title></head><body><h1>Alpha Team - XRG(WT)</h1>'
+        '<div class="stab name riderlistcont"><ul class="teamlist list lineh18">'
+        + li("joao-almeida", "ALMEIDA João") + li("brandon-mcnulty", "MCNULTY Brandon") + li("tadej-pogacar", "POGAČAR Tadej") +
+        '</ul></div><div class="stab age hide riderlistcont"><table class="teamlist"><tbody>'
+        + row("tadej-pogacar", "POGAČAR Tadej") + row("joao-almeida", "ALMEIDA João") + row("brandon-mcnulty", "MCNULTY Brandon") +
+        '</tbody></table></div>'
+        '<ul class="ftr-list"><li class="group"><ul><li><a href="rider/remco-evenepoel">Remco Evenepoel</a></li></ul></li></ul>'
+        '</body></html>')
+    assert rl.read_team(team) == {"name": "Alpha Team - XRG", "level": "WorldTeam",
+                                  "riders": ["João Almeida", "Brandon McNulty", "Tadej Pogačar"]}
+
+
 def test_paths_and_labels():
     race = {"slug": "paris-nice"}
     assert ar.page_path(race, 2027, "result") == "race/paris-nice/2027/result"
@@ -78,67 +113,123 @@ def test_paths_and_labels():
     assert [ar.stage_label(s) for s in ("result", "prologue", 7)] == ["One day race", "Prologue", "Stage 7"]
 
 
-def test_daily_run_with_canned_pages(tmp="/tmp/vd-scraper-test"):
-    """A whole daily run against canned pages: a one-day race, and a stage race
-    with a prologue, a team time trial and a stage still to come."""
-    import json, shutil
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
-    races = {"races": [
-        {"race": "One Day Classic", "slug": "one-day", "start": "2027-03-06", "end": "2027-03-06", "kind": "oneday"},
-        {"race": "Week Race", "slug": "week-race", "start": "2027-03-04", "end": "2027-03-09", "kind": "stage"},
-        {"race": "Later Race", "slug": "later", "start": "2027-05-01", "end": "2027-05-01", "kind": "oneday"},
-    ]}
-    json.dump(races, open(f"{tmp}/races.json", "w"))
-    pages = {
-        "race/one-day/2027/result": page("One Day Classic 2027 One day race results", RIDERS),
-        "race/week-race/2027/prologue": page("Week Race 2027 Prologue results", RIDERS),
-        "race/week-race/2027/stage-1": page("Week Race 2027 Stage 1 results", list(reversed(RIDERS))),
-        "race/week-race/2027/stage-2": page("Week Race 2027 Stage 2 (TTT) results", RIDERS),
-        "race/week-race/2027/stage-3": "<html><head><title>Week Race 2027 Stage 3</title></head><body></body></html>",
-    }
+def dated(title, riders, day):
+    """A results page for a given day ("2027-03-05")."""
+    import datetime
+    d = datetime.date.fromisoformat(day)
+    return page(title, riders).replace("09 June 2026", f"{d.day:02d} {d.strftime('%B')} {d.year}")
+
+
+EMPTY = "<html><head><title>Not raced yet</title></head><body></body></html>"
+
+
+def run_days(ar, tmp, races, pages, runs, broken=()):
+    """Runs the daily job at each (day, hour) and returns (results, calls made).
+    pages: path -> (day, hour from which the result is up, html). Before that
+    moment the page exists but is empty, as on ProCyclingStats."""
+    import datetime, json
+    json.dump({"races": races}, open(f"{tmp}/races.json", "w"))
     calls = []
+    now = {}
 
     def fake_fetch(path):
-        calls.append(path)
+        calls.append((now["day"], now["hour"], path))
+        if path in broken:
+            raise ar.FetchFailed(f"could not fetch {path}: HTTP 500")
         if path not in pages:
             raise ar.NotFound(path)
-        return pages[path]
+        day, hour, html = pages[path]
+        return html if (now["day"], now["hour"]) >= (day, hour) else EMPTY
 
     ar.fetch = fake_fetch
     ar.RACES_FILE, ar.RESULTS_FILE, ar.YEAR = f"{tmp}/races.json", f"{tmp}/results.json", 2027
-    ar.TODAY = __import__("datetime").date(2027, 3, 6)
-    ar.daily()
-    data = json.load(open(f"{tmp}/results.json"))
-    got = [(r["race"], r["stage"], r["top10"][0], len(r["top10"])) for r in data["rows"]]
-    assert ("One Day Classic", "One day race", "Tadej Pogačar", 10) in got, got
-    assert ("Week Race", "Prologue", "Tadej Pogačar", 10) in got, got
-    assert ("Week Race", "Stage 1", "Someone Else", 10) in got, got
-    assert len(got) == 3, got
-    assert {"race": "Week Race", "stage": "Stage 2", "why": "team time trial"} in data["skipped"]
-    assert data["complete"] == ["One Day Classic"]
-    assert "race/later/2027/result" not in calls            # not on yet: no request spent
-    # A second run the same day asks only for what is still open.
-    calls.clear()
-    ar.daily()
-    assert calls == ["race/week-race/2027/stage-3"], calls
-    # A page that cannot be fetched is left for the next run; nothing is lost
-    # and the run does not stop.
-    pages["race/week-race/2027/stage-3"] = page("Week Race 2027 Stage 3 results", RIDERS)
-    broken = {"race/week-race/2027/stage-3"}
+    for day, hour in runs:
+        now.update(day=day, hour=hour)
+        ar.TODAY, ar.HOUR = datetime.date.fromisoformat(day), hour
+        ar.daily()
+    return json.load(open(f"{tmp}/results.json")), calls
 
-    def flaky_fetch(path):
-        if path in broken:
-            raise ar.FetchFailed(f"could not fetch {path}: HTTP 500")
-        return fake_fetch(path)
 
-    ar.fetch = flaky_fetch
-    ar.daily()
-    assert len(json.load(open(f"{tmp}/results.json"))["rows"]) == 3
-    broken.clear()
-    ar.daily()
-    rows = json.load(open(f"{tmp}/results.json"))["rows"]
-    assert ("Week Race", "Stage 3") in [(r["race"], r["stage"]) for r in rows], rows
+def fresh(tmp="/tmp/vd-scraper-test"):
+    import shutil
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    return tmp
+
+
+RUNS = [(f"2027-03-{d:02d}", h) for d in range(4, 11) for h in (5, 18)]   # the two scheduled runs, 4 to 10 March
+
+
+def test_daily_runs_spend_one_request_per_result():
+    """A week of scheduled runs: a stage race with a prologue and a team time
+    trial, one without a prologue, and one-day races that finish early, on
+    time and late. Every result is filed and almost nothing is asked twice."""
+    tmp = fresh()
+    races = [
+        {"race": "Week Race", "slug": "week", "start": "2027-03-04", "end": "2027-03-09", "kind": "stage"},
+        {"race": "Plain Race", "slug": "plain", "start": "2027-03-05", "end": "2027-03-06", "kind": "stage"},
+        {"race": "One Day Classic", "slug": "classic", "start": "2027-03-06", "end": "2027-03-06", "kind": "oneday"},
+        {"race": "Early Race", "slug": "early", "start": "2027-03-06", "end": "2027-03-06", "kind": "oneday", "finish": "early"},
+        {"race": "Late Race", "slug": "late", "start": "2027-03-06", "end": "2027-03-06", "kind": "oneday", "finish": "late"},
+        {"race": "Later Race", "slug": "later", "start": "2027-05-01", "end": "2027-05-01", "kind": "oneday"},
+    ]
+    up = lambda day, hour, title, riders=RIDERS: (day, hour, dated(title, riders, day))
+    pages = {
+        "race/week/2027/prologue": up("2027-03-04", 16, "Week Race 2027 Prologue results"),
+        "race/week/2027/stage-1": up("2027-03-05", 16, "Week Race 2027 Stage 1 results", list(reversed(RIDERS))),
+        "race/week/2027/stage-2": up("2027-03-06", 16, "Week Race 2027 Stage 2 (TTT) results"),
+        "race/week/2027/stage-3": up("2027-03-07", 16, "Week Race 2027 Stage 3 results"),
+        "race/week/2027/stage-4": up("2027-03-08", 16, "Week Race 2027 Stage 4 results"),
+        "race/week/2027/stage-5": up("2027-03-09", 16, "Week Race 2027 Stage 5 results"),
+        "race/plain/2027/stage-1": up("2027-03-05", 16, "Plain Race 2027 Stage 1 results"),
+        "race/plain/2027/stage-2": up("2027-03-06", 16, "Plain Race 2027 Stage 2 results"),
+        "race/classic/2027/result": up("2027-03-06", 16, "One Day Classic 2027 One day race results"),
+        "race/early/2027/result": up("2027-03-06", 4, "Early Race 2027 One day race results"),
+        "race/late/2027/result": up("2027-03-06", 21, "Late Race 2027 One day race results"),
+    }
+    data, calls = run_days(ar, tmp, races, pages, RUNS)
+    got = {(r["race"], r["stage"]): r["date"] for r in data["rows"]}
+    assert got == {
+        ("Week Race", "Prologue"): "2027-03-04", ("Week Race", "Stage 1"): "2027-03-05",
+        ("Week Race", "Stage 3"): "2027-03-07", ("Week Race", "Stage 4"): "2027-03-08",
+        ("Week Race", "Stage 5"): "2027-03-09",
+        ("Plain Race", "Stage 1"): "2027-03-05", ("Plain Race", "Stage 2"): "2027-03-06",
+        ("One Day Classic", "One day race"): "2027-03-06", ("Early Race", "One day race"): "2027-03-06",
+        ("Late Race", "One day race"): "2027-03-06",
+    }, got
+    assert all(len(r["top10"]) == 10 for r in data["rows"])
+    assert {"race": "Week Race", "stage": "Stage 2", "why": "team time trial", "date": "2027-03-06"} in data["skipped"]
+    assert sorted(data["complete"]) == ["Early Race", "Late Race", "One Day Classic", "Plain Race", "Week Race"]
+    # 11 pages hold a result or a team time trial. The only extra request is
+    # the look at stage 1 on the day of the prologue.
+    assert len(calls) == 12, calls
+    assert ("2027-03-04", 18, "race/week/2027/stage-1") in calls
+    assert not [c for c in calls if "later" in c[2]]                       # not on yet
+    assert ("2027-03-06", 5, "race/early/2027/result") in calls            # Australia: asked in the morning
+    assert ("2027-03-07", 5, "race/late/2027/result") in calls             # Canada: asked the morning after
+    assert not [c for c in calls if c[1] == 5 and "week" in c[2]]          # no morning look at an afternoon stage
+
+
+def test_late_results_and_failed_pages_are_picked_up_next_run():
+    tmp = fresh()
+    races = [{"race": "One Day Classic", "slug": "classic", "start": "2027-03-06", "end": "2027-03-06", "kind": "oneday"},
+             {"race": "Plain Race", "slug": "plain", "start": "2027-03-05", "end": "2027-03-06", "kind": "stage"}]
+    pages = {
+        "race/classic/2027/result": ("2027-03-06", 20, dated("One Day Classic 2027 results", RIDERS, "2027-03-06")),  # posted late
+        "race/plain/2027/stage-1": ("2027-03-05", 16, dated("Plain Race 2027 Stage 1 results", RIDERS, "2027-03-05")),
+        "race/plain/2027/stage-2": ("2027-03-06", 16, dated("Plain Race 2027 Stage 2 results", RIDERS, "2027-03-06")),
+    }
+    # Evening of 6 March: the classic is not posted yet and stage 2 cannot be fetched.
+    data, calls = run_days(ar, tmp, races, pages, [("2027-03-05", 18), ("2027-03-06", 18)], broken={"race/plain/2027/stage-2"})
+    assert [(r["race"], r["stage"]) for r in data["rows"]] == [("Plain Race", "Stage 1")], data["rows"]
+    assert data["complete"] == []
+    # Next morning both are there.
+    data, calls = run_days(ar, tmp, races, pages, [("2027-03-07", 5)])
+    assert len(data["rows"]) == 3 and sorted(data["complete"]) == ["One Day Classic", "Plain Race"], data
+    assert len(calls) == 2, calls
+    # And after that nothing more is asked.
+    data, calls = run_days(ar, tmp, races, pages, [("2027-03-07", 18), ("2027-03-08", 5)])
+    assert calls == [], calls
 
 
 if __name__ == "__main__":

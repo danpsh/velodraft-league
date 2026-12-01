@@ -167,3 +167,58 @@ export function describeDraft(draft, league, uid) {
 export function entriesFromDraft(draft) {
   return (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid }));
 }
+
+// The riders offered in a draft: everyone on next season's WorldTeams and
+// ProTeams, plus last season's scorers, best first. `scorers` is the riders
+// file ({riders: [{name, pts, wins}]}); `teams` is the teams file ({teams:
+// [{name, riders: [names]}]}) and may be missing.
+//
+// A rider on both lists is written the way ProCyclingStats writes the name,
+// because that is how the name will appear in next season's results. Last
+// season's sheet sometimes used a longer or shorter form of a name ("Derek
+// Gee-West" for "Derek Gee"); those are matched when exactly one team rider
+// has the same first name and one name's words all appear in the other.
+export function mergeRiderPool(scorers, teams) {
+  const onTeam = new Map();   // key -> { name, team }
+  for (const team of (teams && teams.teams) || []) {
+    for (const name of team.riders || []) {
+      const key = riderKey(name);
+      if (key && !onTeam.has(key)) onTeam.set(key, { name, team: team.name });
+    }
+  }
+  const sameRider = (key) => {
+    const want = key.split(' ');
+    let found = null;
+    for (const [other, rider] of onTeam) {
+      const have = other.split(' ');
+      if (have[0] !== want[0]) continue;
+      const [small, big] = have.length <= want.length ? [have, want] : [want, have];
+      if (small.length < 2 || small.length === big.length || !small.every((word) => big.includes(word))) continue;
+      if (found) return null;   // two candidates: do not guess
+      found = other;
+    }
+    return found;
+  };
+  const pool = new Map();     // key -> { name, pts, wins, team }
+  const waiting = [];
+  for (const rider of (scorers && scorers.riders) || []) {
+    const key = riderKey(rider.name);
+    if (!key || pool.has(key)) continue;
+    const listed = onTeam.get(key);
+    if (listed) pool.set(key, { name: listed.name, pts: rider.pts || 0, wins: rider.wins || 0, team: listed.team });
+    else waiting.push([key, rider]);
+  }
+  for (const [key, rider] of waiting) {
+    const other = sameRider(key);
+    if (other && !pool.has(other)) {
+      const listed = onTeam.get(other);
+      pool.set(other, { name: listed.name, pts: rider.pts || 0, wins: rider.wins || 0, team: listed.team });
+    } else if (!pool.has(key)) {
+      pool.set(key, { name: rider.name, pts: rider.pts || 0, wins: rider.wins || 0, team: '' });
+    }
+  }
+  for (const [key, listed] of onTeam) {
+    if (!pool.has(key)) pool.set(key, { name: listed.name, pts: 0, wins: 0, team: listed.team });
+  }
+  return [...pool.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.name.localeCompare(b.name));
+}

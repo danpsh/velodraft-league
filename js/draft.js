@@ -213,18 +213,28 @@ function paintLobby(v) {
     result, order, actions));
 }
 
+// "621 pts · 19 wins last season · UAE Team Emirates - XRG"
+function riderMeta(rider) {
+  const parts = [];
+  if (rider.pts) parts.push(`${rider.pts} pts${rider.wins ? ` · ${rider.wins} ${rider.wins === 1 ? 'win' : 'wins'}` : ''} last season`);
+  else parts.push('No points last season');
+  if (rider.team) parts.push(rider.team);
+  return parts.join(' · ');
+}
+
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
   const query = riderKey(state.search);
   const leftOut = new Set(state.league.excluded || []);
   const open = state.pool.filter((r) => !v.taken.has(r.key));
-  const matches = query ? open.filter((r) => r.key.includes(query)) : open;
+  // A search finds riders by name, or a whole team by its name.
+  const matches = query ? open.filter((r) => r.key.includes(query) || r.teamKey.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
   const rows = matches.slice(0, limit).map((rider) => el('li', { class: 'rider-row' },
     el('span', { class: 'rider-row__rank' }, String(rider.rank)),
     el('span', { class: 'rider-row__main' },
       el('span', { class: 'rider-row__name' }, rider.name),
-      el('span', { class: 'rider-row__meta' }, `${rider.pts} pts${rider.wins ? ` · ${rider.wins} ${rider.wins === 1 ? 'win' : 'wins'}` : ''} last season`)),
+      el('span', { class: 'rider-row__meta' }, riderMeta(rider))),
     draftButton(rider, v)));
 
   const extras = [];
@@ -235,9 +245,10 @@ function paintRiders(v) {
   // A rider who is not on the list can still be drafted by name.
   const typed = state.search.replace(/\s+/g, ' ').trim();
   const known = state.pool.some((r) => r.key === query);
+  const isTeam = Boolean(query) && state.pool.some((r) => r.teamKey && r.teamKey.includes(query));
   if (leftOut.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
-  } else if (typed.length >= 3 && !known) {
+  } else if (typed.length >= 3 && !known && !isTeam) {
     if (v.taken.has(query)) {
       extras.push(el('p', { class: 'field__hint' }, `${typed} has already been drafted.`));
     } else {
@@ -322,7 +333,7 @@ function build() {
   const undo = el('div');
   const lobby = el('div');
   const search = el('input', {
-    class: 'input', type: 'search', placeholder: 'Search or add a rider',
+    class: 'input', type: 'search', placeholder: 'Search a rider or team',
     'aria-label': 'Search riders', autocomplete: 'off',
   });
   search.addEventListener('input', () => { state.search = search.value; state.armed = null; paintRiders(view()); });
@@ -383,7 +394,7 @@ async function open(user) {
         // Riders the league left out are dropped before ranking.
         const leftOut = new Set(league.excluded || []);
         state.pool = pool.riders
-          .map((r) => ({ ...r, key: riderKey(r.name) }))
+          .map((r) => ({ ...r, key: riderKey(r.name), teamKey: riderKey(r.team || '') }))
           .filter((r) => !leftOut.has(r.key))
           .map((r, i) => ({ ...r, rank: i + 1 }));
         paint();

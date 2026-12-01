@@ -61,9 +61,10 @@ The replacement is a scraper that reads results from ProCyclingStats, and it is 
 
 - `data/annual-2027-races.json` is the 2027 calendar: each race's name, dates, tier and its ProCyclingStats name.
 - `scraper/annual_results.py` fetches the top ten of each one-day race and each stage, and writes `data/annual-2027-results.json`. Team time trials are skipped, as in the original league.
-- `.github/workflows/results.yml` runs it three times a day from January to October and commits new results straight to `main`. It only asks for races that are on, and each run has a request cap.
+- `.github/workflows/results.yml` runs it twice a day from January to October (18:23 and 05:41 UTC) and commits new results straight to `main`. It only asks for a page once a result should be there: a race in the calendar can be marked `"finish": "early"` (Australia, asked the same morning) or `"late"` (Canada, asked the next morning).
 - ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI. That needs a repository secret named `SCRAPER_API_KEY` (Settings > Secrets and variables > Actions). Without it the workflow stops without fetching anything.
-- To check the scraper, run the workflow by hand with mode `compare`. It re-fetches 2026 races and compares every top ten with `tests/fixtures/annual-2026-results.xlsx`; `only` limits it to a sample of races. Fetched pages are kept between runs on the same branch, so repeating the check after a fix costs no further requests.
+- Cost: ScraperAPI charges 10 credits for each ProCyclingStats page, and the free plan gives 1,000 a month. A season is about 200 pages, so about 2,000 credits over ten months, with the busiest month near 300. Each run is capped at 12 pages, prints what it was charged, and prints how much of the month's allowance is left.
+- To check the scraper, run the workflow by hand with mode `compare` and a short list of races in `only`. It fetches those 2026 races and compares every top ten with `tests/fixtures/annual-2026-results.xlsx`. Do not run it for the whole season: about 200 pages is twice the monthly allowance. Fetched pages are kept between runs on the same branch.
 
 The Annual draft's rider list is `data/annual-2027-riders.json`: every rider who scored last season, best first. It is built by `tools/build-rider-pool.mjs`. Players can also draft a rider who is not listed by typing the name.
 

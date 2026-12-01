@@ -5,32 +5,42 @@ name: Annual results
 #
 # ProCyclingStats blocks GitHub's servers, so requests go through ScraperAPI.
 # This needs a repository secret named SCRAPER_API_KEY
-# (Settings > Secrets and variables > Actions). The free tier allows about
-# 1,000 requests a month; a full season is roughly 200 to 400, and every run
-# is capped (MAX_REQUESTS) so a mistake cannot drain the allowance.
+# (Settings > Secrets and variables > Actions). ScraperAPI charges 10 credits
+# for each ProCyclingStats page, and the free plan gives 1,000 credits a month.
+# A season is about 200 pages (2,000 credits) spread over ten months; the
+# busiest month is about 300 credits. Every run is capped, and the scraper only
+# asks for a page once a result should be there.
 #
-# - Scheduled runs: three times a day, January to October. A run asks only for
+# - Scheduled runs: twice a day, January to October. A run asks only for
 #   races that are on, and commits straight to main if there is a new result.
 # - Manual runs ("Run workflow"): the same, or a comparison against the 2026
 #   season to check the scraper (mode "compare"; "only" limits it to a sample).
 
 on:
   schedule:
-    - cron: "23 17,20 * 1-10 *"   # 17:23 and 20:23 UTC: after most finishes in Europe
-    - cron: "41 5 * 1-10 *"       # 05:41 UTC: catches late finishes and races in the Americas
+    - cron: "23 18 * 1-10 *"   # 18:23 UTC: after the day's finishes in Europe
+    - cron: "41 5 * 1-10 *"    # 05:41 UTC: Australia, Canada, and anything posted late
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = fetch new results; compare = check against the 2026 spreadsheet"
+        description: "daily = fetch new results; riders = build the 2027 rider list; compare = check races against the 2026 spreadsheet; names = one page per 2026 race; probe or dump = try the addresses listed below"
         default: "daily"
         required: true
       max_requests:
-        description: "Most requests this run may make"
+        description: "Most pages this run may fetch (10 credits each)"
         default: "12"
         required: true
       premium:
         description: "ScraperAPI premium proxies (10 credits a page): off, fallback (only when an ordinary request fails) or always"
         default: "off"
+        required: false
+      patient_minutes:
+        description: "For riders and compare: keep waiting out failed requests for up to this many minutes (0 = give up quickly; at most 330)"
+        default: "0"
+        required: false
+      probe_paths:
+        description: "For mode probe: ProCyclingStats addresses to try, comma separated (e.g. race/paris-nice/2026/stage-1)"
+        default: ""
         required: false
       only:
         description: "Optional: only these races (PCS names, comma separated, e.g. paris-nice)"
@@ -47,7 +57,7 @@ concurrency:
 jobs:
   results:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +74,7 @@ jobs:
       # The comparison keeps every page it has fetched, so re-running it after a
       # fix costs no further requests.
       - name: Restore fetched pages (comparison only)
-        if: github.event.inputs.mode == 'compare'
+        if: contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode)
         uses: actions/cache/restore@v4
         with:
           path: .pcs-cache
@@ -72,9 +82,13 @@ jobs:
           restore-keys: pcs-2026-
 
       - name: Compare with the 2026 season
-        if: github.event.inputs.mode == 'compare'
+        if: contains(fromJSON('["compare","names","probe","dump"]'), github.event.inputs.mode)
         env:
-          MODE: compare
+          MODE: ${{ github.event.inputs.mode }}
+          PROBE_PATHS: ${{ github.event.inputs.probe_paths }}
+          PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
+          WAIT_AFTER_FAILURE: "300"
+          PACE_SECONDS: ${{ github.event.inputs.patient_minutes && github.event.inputs.patient_minutes != '0' && '20' || '0' }}
           YEAR: "2026"
           RACES_FILE: scraper/annual-2026-races.json
           COMPARE_XLSX: tests/fixtures/annual-2026-results.xlsx
@@ -85,15 +99,43 @@ jobs:
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: python scraper/annual_results.py
 
+      - name: Build the rider list
+        if: github.event.inputs.mode == 'riders'
+        env:
+          RIDERS_YEAR: "2027"
+          PATIENT_MINUTES: ${{ github.event.inputs.patient_minutes || '0' }}
+          WAIT_AFTER_FAILURE: "300"
+          PACE_SECONDS: "20"
+          CACHE_DIR: .pcs-cache
+          MAX_REQUESTS: ${{ github.event.inputs.max_requests || '12' }}
+          PREMIUM: ${{ github.event.inputs.premium || 'off' }}
+          SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
+        run: python scraper/rider_list.py
+
+      # The rider list is committed to the branch the run was started on, so
+      # it reaches main through a pull request like any other change.
+      - name: Save the rider list to this branch
+        if: always() && github.event.inputs.mode == 'riders'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/annual-2027-teams.json || true
+          if git diff --staged --quiet; then
+            echo "No change to the rider list."
+          else
+            git commit -m "Rider list from ProCyclingStats $(date -u +%F)"
+            git push
+          fi
+
       - name: Keep fetched pages (comparison only)
-        if: always() && (github.event.inputs.mode == 'compare')
+        if: always() && (contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         uses: actions/cache/save@v4
         with:
           path: .pcs-cache
           key: pcs-2026-${{ github.run_id }}
 
       - name: Fetch new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         env:
           MODE: daily
           YEAR: "2027"
@@ -104,7 +146,7 @@ jobs:
         run: python scraper/annual_results.py
 
       - name: Publish new results
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'compare')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !contains(fromJSON('["compare","names","probe","dump","riders"]'), github.event.inputs.mode))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
