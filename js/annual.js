@@ -7,15 +7,13 @@ import { describeLeague, SEASON } from './league-model.js';
 import { entriesWithTransfers, transferLog } from './transfer-model.js';
 import { computeAnnual, TIER_GROUP_SIZE } from './annual-engine.js';
 import {
-  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav,
 } from './ui.js';
 
 const GAME = 'annual';
 const app = document.getElementById('app');
 const leagueId = new URLSearchParams(location.search).get('league');
-const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
 const draftHref = `draft.html?league=${encodeURIComponent(leagueId || '')}`;
-const transfersHref = `transfers.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
 function ordinal(n) {
@@ -24,14 +22,11 @@ function ordinal(n) {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 }
 
-function heading(league, withTransfers = false) {
+function heading(league) {
   return el('div', { class: 'page-head' },
     el('div', {},
       el('p', { class: 'eyebrow' }, `${league.season || SEASON} Annual League · ${league.name}`),
-      el('h1', { class: 'title' }, 'Dashboard')),
-    el('div', { class: 'form-actions' },
-      withTransfers ? el('a', { class: 'btn btn--small', href: transfersHref }, 'Transfers') : null,
-      el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league')));
+      el('h1', { class: 'title' }, 'Dashboard')));
 }
 
 function transfersCard(transfers, playerOf) {
@@ -137,6 +132,7 @@ async function open(user) {
       return;
     }
     document.title = `${league.name} · Annual dashboard · VeloDraft League`;
+    leagueNav(league, user.uid, 'dashboard');
     const players = describeLeague(league, user.uid).players;
     const draft = league.memberIds.length === 2 ? await getDraft(league.id, GAME) : null;
 
@@ -178,10 +174,11 @@ async function open(user) {
       defaultYear: feed.year,
     });
     const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
+    if (data.races) leagueNav(league, user.uid, 'dashboard', { note: `Results through ${data.lastDate}` });
 
     render(app,
       feedProblem,
-      heading(league, true),
+      heading(league),
       scoreboard(data, players),
       el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
       el('div', { class: 'dash-grid' }, resultsCard(data, playerOf),

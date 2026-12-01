@@ -1,5 +1,5 @@
 // The shared results feed and rider pool: the same for every league.
-import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL } from './config.js';
+import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL } from './config.js';
 import { mergeRiderPool } from './draft-model.js';
 import { readSheets, readFirstSheet, rowsToObjects } from './xlsx.js';
 
@@ -57,4 +57,18 @@ export function loadRiderPool() {
     poolPromise.catch(() => { poolPromise = null; });
   }
   return poolPromise;
+}
+
+let calendarPromise = null;
+
+// The season's races: { year, races: [{ race, slug, start, end, tier, type, kind }] }.
+export function loadRaceCalendar() {
+  if (!calendarPromise) {
+    calendarPromise = fetch(RACE_CALENDAR_URL, { cache: 'no-cache' }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${RACE_CALENDAR_URL}`);
+      return response.json();
+    });
+    calendarPromise.catch(() => { calendarPromise = null; });
+  }
+  return calendarPromise;
 }

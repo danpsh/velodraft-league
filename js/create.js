@@ -5,7 +5,7 @@ import {
   GAMES, LIMITS, SEASON, EXCLUDABLE_RIDERS, cleanName, validateLeagueInput,
 } from './league-model.js';
 import {
-  el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName,
+  el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -95,6 +95,7 @@ function form(user) {
 
 watchUser((user) => {
   showUser(user);
+  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Create a league', href: 'create.html', active: true }] });
   if (user) render(app, heading(), form(user));
   else render(app, heading(), signInCard('Sign in with your Google account to create a league.'));
 });

@@ -4,7 +4,7 @@ import { watchUser } from './firebase.js';
 import { getLeague, deleteLeague, getDraft } from './data.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import {
-  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard,
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
   matchup, statusBadge, copyText,
 } from './ui.js';
 
@@ -94,6 +94,7 @@ function gameRow(game, league, view, annualDraft) {
 function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
   document.title = `${league.name} · VeloDraft League`;
+  leagueNav(league, user.uid, 'league');
 
   const banners = [];
   if (params.get('created')) banners.push(notice('League created. Send the invite link below to your opponent.', { good: true }));

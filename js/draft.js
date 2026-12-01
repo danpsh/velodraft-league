@@ -7,9 +7,10 @@ import {
 } from './data.js';
 import { loadRiderPool } from './feed.js';
 import { describeLeague, excludedRiders, SEASON } from './league-model.js';
-import { describeDraft, riderKey, PICKS_EACH } from './draft-model.js';
+import { describeDraft, riderKey, pickerFor, PICKS_EACH } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
+  riderRow, riderListHead, leagueNav, setTabBadge,
 } from './ui.js';
 
 const GAME = 'annual';
@@ -32,6 +33,9 @@ const state = {
   armed: null,      // key of the rider whose Draft button was tapped once
   busy: false,
   showAll: false,
+  ptsByKey: new Map(), // rider key -> last season's points
+  poolYear: '',        // the season those points are from, e.g. '2026'
+  statusInView: true,  // whether the big pick banner is on screen
 };
 let stopWatching = null;
 let ui = null;
@@ -124,6 +128,35 @@ function draftButton(rider, v) {
 
 // ----- Painting -----
 
+// "#9 You · #10 Tanner · #11 You": who picks after the current pick.
+function nextTurns(v, count = 3) {
+  const out = [];
+  for (let n = v.made + 1; n < v.total && out.length < count; n += 1) {
+    const uid = pickerFor(n, v.firstUid, state.league.memberIds);
+    out.push(`#${n + 1} ${uid === state.user.uid ? 'You' : nameOf(uid)}`);
+  }
+  return out.join(' · ');
+}
+
+function turnText(v) {
+  if (v.undo) return 'Paused · undo requested';
+  return v.myTurn ? 'Your pick' : `Waiting for ${nameOf(v.onClock)}`;
+}
+
+// The slim bar pinned under the header once the big banner scrolls away, so
+// whose turn it is stays in view while browsing the rider list.
+function paintTurnbar(v) {
+  const live = v.status === 'live';
+  ui.turnbar.classList.toggle('turnbar--shown', live && !state.statusInView);
+  ui.turnbar.classList.toggle('turnbar--mine', live && v.canPick);
+  if (!live) { render(ui.turnbar); return; }
+  const next = nextTurns(v, 2);
+  render(ui.turnbar, el('div', { class: 'turnbar__row' },
+    el('span', { class: 'turnbar__pick' }, `Pick ${v.made + 1}/${v.total}`),
+    el('span', { class: 'turnbar__state' }, turnText(v)),
+    next ? el('span', { class: 'turnbar__next' }, `Then ${next}`) : null));
+}
+
 function paintStatus(v) {
   if (v.status === 'live') {
     const pickNumber = v.made + 1;
@@ -139,7 +172,8 @@ function paintStatus(v) {
             ? el('span', { class: 'status status--pending' }, 'Your pick')
             : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`))),
       el('div', { class: 'draft-status__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(v.total), 'aria-valuenow': String(v.made) },
-        el('span', { style: `width:${(v.made / v.total) * 100}%` }))));
+        el('span', { style: `width:${(v.made / v.total) * 100}%` })),
+      v.made + 1 < v.total ? el('p', { class: 'draft-status__next' }, `Next: ${nextTurns(v)}`) : null));
     return;
   }
   document.title = baseTitle;
@@ -213,14 +247,7 @@ function paintLobby(v) {
     result, order, actions));
 }
 
-// "621 pts · 19 wins last season · UAE Team Emirates - XRG"
-function riderMeta(rider) {
-  const parts = [];
-  if (rider.pts) parts.push(`${rider.pts} pts${rider.wins ? ` · ${rider.wins} ${rider.wins === 1 ? 'win' : 'wins'}` : ''} last season`);
-  else parts.push('No points last season');
-  if (rider.team) parts.push(rider.team);
-  return parts.join(' · ');
-}
+const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
 
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
@@ -230,12 +257,10 @@ function paintRiders(v) {
   // A search finds riders by name, or a whole team by its name.
   const matches = query ? open.filter((r) => r.key.includes(query) || r.teamKey.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
-  const rows = matches.slice(0, limit).map((rider) => el('li', { class: 'rider-row' },
-    el('span', { class: 'rider-row__rank' }, String(rider.rank)),
-    el('span', { class: 'rider-row__main' },
-      el('span', { class: 'rider-row__name' }, rider.name),
-      el('span', { class: 'rider-row__meta' }, riderMeta(rider))),
-    draftButton(rider, v)));
+  const rows = matches.slice(0, limit).map((rider) => riderRow({
+    rank: rider.rank, name: rider.name, team: rider.team, pts: rider.pts, note: winsNote(rider.wins),
+    action: draftButton(rider, v),
+  }));
 
   const extras = [];
   if (matches.length > limit) {
@@ -272,20 +297,38 @@ function paintRiders(v) {
     el('p', { class: 'draft-panel__note' }, v.undo
       ? 'Picks are paused until the undo request is answered.'
       : (v.myTurn ? 'Tap Draft, then Confirm.' : `You can browse while ${nameOf(v.onClock)} picks.`)),
+    rows.length ? riderListHead(state.poolYear ? `${state.poolYear} pts` : 'Points') : null,
     el('ol', { class: 'rider-list' }, rows),
-    extras);
+    extras.length ? el('div', { class: 'rider-extras' }, extras) : null);
 }
 
 function paintRosters(v) {
   if (v.status !== 'live' && v.status !== 'done') { render(ui.rosters); return; }
   const each = PICKS_EACH[GAME];
+  // Last season's points, so both players can see how their rosters compare.
+  const ptsOf = (pick) => state.ptsByKey.get(riderKey(pick.name)) || 0;
+  const year = state.poolYear || 'last season';
   const columns = Object.values(state.players).sort((a, b) => a.slot - b.slot).map((player) => {
     const picks = v.rosters[player.uid] || [];
+    const total = picks.reduce((sum, pick) => sum + ptsOf(pick), 0);
+    const items = [];
+    picks.forEach((pick) => {
+      if (pick.slot % 5 === 1) {
+        const group = picks.slice(pick.slot - 1, pick.slot + 4);
+        items.push(el('li', { class: 'roster__group' },
+          el('span', {}, `Picks ${pick.slot}–${pick.slot + 4}`),
+          el('span', {}, String(group.reduce((sum, p) => sum + ptsOf(p), 0)))));
+      }
+      items.push(el('li', {},
+        el('span', { class: 'roster__slot' }, String(pick.slot)),
+        el('span', { class: 'roster__name' }, pick.name),
+        el('span', { class: 'roster__pts' }, ptsOf(pick) ? String(ptsOf(pick)) : '–')));
+    });
     return el('div', { class: 'roster' },
       el('div', { class: 'roster__head' }, managerTag(player), el('span', { class: 'roster__count' }, `${picks.length}/${each}`)),
+      el('p', { class: 'roster__total' }, el('strong', {}, String(total)), ` pts in ${year}`),
       picks.length
-        ? el('ol', { class: 'roster__list' }, picks.map((pick) => el('li', { class: pick.slot % 5 === 1 && pick.slot > 1 ? 'roster__break' : null },
-          el('span', { class: 'roster__slot' }, String(pick.slot)), pick.name)))
+        ? el('ol', { class: 'roster__list' }, items)
         : el('p', { class: 'field__hint' }, 'No picks yet.'));
   });
   render(ui.rosters, el('div', { class: 'roster-grid' }, columns));
@@ -318,6 +361,8 @@ function paint() {
     button.hidden = tab === 'riders' && v.status === 'done';
   }
   paintStatus(v);
+  paintTurnbar(v);
+  setTabBadge('draft', v.status === 'live' && (v.canPick || (v.undo && !v.undo.mine)) ? (v.canPick ? 'Your pick' : 'Undo?') : null);
   paintUndo(v);
   paintLobby(v);
   paintRiders(v);
@@ -357,16 +402,26 @@ function build() {
         el('p', { class: 'card__label' }, 'Rosters'), rosters),
       el('section', { class: 'card draft-panel draft-panel--log' },
         el('p', { class: 'card__label' }, 'Picks so far'), log)));
-  ui = { problems, status, undo, lobby, search, riders, rosters, log, board, tabs };
+  const turnbar = el('div', { class: 'turnbar', 'aria-hidden': 'true' });
+  ui = { problems, status, undo, lobby, search, riders, rosters, log, board, tabs, turnbar };
 
   render(app,
     problems,
     el('div', { class: 'page-head' },
       el('div', {},
         el('p', { class: 'eyebrow' }, `${state.league.season || SEASON} ${GAME_NAME} · ${state.league.name}`),
-        el('h1', { class: 'title' }, 'Draft room')),
-      el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league')),
-    status, undo, lobby, board);
+        el('h1', { class: 'title' }, 'Draft room'))),
+    status, undo, lobby, board, turnbar);
+
+  // Show the pinned bar only once the big banner has scrolled out of view.
+  if (typeof IntersectionObserver === 'function') {
+    const headerHeight = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h'), 10) || 60;
+    const watcher = new IntersectionObserver(([entry]) => {
+      state.statusInView = entry.isIntersecting;
+      if (state.draft !== undefined) paintTurnbar(view());
+    }, { rootMargin: `-${headerHeight()}px 0px 0px 0px` });
+    watcher.observe(status);
+  }
 }
 
 async function open(user) {
@@ -385,6 +440,7 @@ async function open(user) {
     }
     state.user = user;
     state.league = league;
+    leagueNav(league, user.uid, 'draft');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
     build();
@@ -397,6 +453,8 @@ async function open(user) {
           .map((r) => ({ ...r, key: riderKey(r.name), teamKey: riderKey(r.team || '') }))
           .filter((r) => !leftOut.has(r.key))
           .map((r, i) => ({ ...r, rank: i + 1 }));
+        state.ptsByKey = new Map(state.pool.map((r) => [r.key, r.pts || 0]));
+        state.poolYear = ((pool.basedOn || '').match(/\d{4}/) || [''])[0];
         paint();
       })
       .catch((error) => { console.error(error); state.poolError = true; paint(); });

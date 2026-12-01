@@ -1,0 +1,67 @@
+// The home page's status lines and season countdown.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { leagueGlance } from '../js/glance-model.js';
+import { seasonMoment, bigDates, tierCounts, dateRange } from '../js/season-model.js';
+
+const league = {
+  id: 'L1',
+  memberIds: ['dan', 'tan'],
+  members: { dan: { name: 'Daniel', slot: 0 }, tan: { name: 'Tanner', slot: 1 } },
+  games: { annual: true, giro: false, tour: false, vuelta: false },
+  status: 'active',
+};
+const draftAt = (made, extra = {}) => ({
+  status: 'live', firstUid: 'dan', flippedBy: 'tan', total: 60,
+  picks: Array.from({ length: made }, (_, i) => ({ key: `r${i}`, name: `Rider ${i}`, uid: i === 0 || i % 2 === 1 && i > 2 ? 'dan' : 'tan' })),
+  keys: [], ...extra,
+});
+
+test('a league card says whose move it is', () => {
+  assert.equal(leagueGlance({ league: { ...league, memberIds: ['dan'] }, uid: 'dan', draft: null }), null);
+  assert.equal(leagueGlance({ league: { ...league, games: { annual: false, giro: true } }, uid: 'dan', draft: null }), null);
+  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: null }),
+    { tone: 'mine', target: 'draft', text: 'Annual draft: flip a coin for first pick' });
+  const lobby = { status: 'lobby', firstUid: 'tan', flippedBy: 'tan', picks: [], keys: [], total: 60 };
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: lobby }).text, 'Annual draft: Tanner picks first. Your turn to start it');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: lobby }).text, 'Annual draft: you pick first. Waiting for Daniel to start');
+  // Pick 1 is Daniel's, picks 2 and 3 Tanner's.
+  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: draftAt(0) }),
+    { tone: 'mine', target: 'draft', text: 'Annual draft: your pick (pick 1 of 60)' });
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1) }).text, "Annual draft: Tanner's pick (pick 2 of 60)");
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1) }).tone, 'wait');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: draftAt(2, { undo: { by: 'dan' } }) }).text, 'Annual draft: Daniel asked to undo a pick');
+});
+
+test('after the draft: transfer window, then the score', () => {
+  const done = { ...draftAt(60), status: 'done' };
+  const inGiroWindow = Date.UTC(2027, 4, 5, 12);
+  const w = leagueGlance({ league, uid: 'dan', draft: done, transfers: { counts: { dan_giro: 1 } }, now: inGiroWindow });
+  assert.equal(w.target, 'transfers');
+  assert.match(w.text, /^Transfer window open until May \d+: 2 of 3 swaps left$/);
+  const before = Date.UTC(2026, 11, 1);
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: done, now: before, score: { firstRace: 'Tour Down Under, Jan 19' } }).text,
+    'Rosters set. First points: Tour Down Under, Jan 19');
+  const score = { races: 9, totals: { dan: 1214, tan: 1127 }, leader: 'dan', lead: 87 };
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: done, now: before, score }).text, 'You lead by 87 (1214–1127)');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: done, now: before, score }).text, 'Daniel leads by 87 (1214–1127)');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: done, now: before, score: { ...score, leader: null, totals: { dan: 50, tan: 50 } } }).text, 'Level at 50 points');
+});
+
+test('season countdown, big dates and tiers from the calendar', () => {
+  const races = JSON.parse(readFileSync('data/annual-2027-races.json', 'utf8')).races;
+  const before = seasonMoment(races, Date.UTC(2026, 11, 1, 18));
+  assert.equal(before.phase, 'before');
+  assert.equal(before.race.slug, 'tour-down-under');
+  assert.equal(before.days, 49);
+  const on = seasonMoment(races, Date.UTC(2027, 0, 20, 9));
+  assert.equal(on.phase, 'on');
+  assert.deepEqual(on.races.map((r) => r.slug), ['tour-down-under']);
+  assert.equal(seasonMoment(races, Date.UTC(2027, 11, 1)).phase, 'after');
+  assert.equal(bigDates(races).length, 10);
+  assert.deepEqual(tierCounts(races), { 'Tier 1': 10, 'Tier 2': 20, 'Tier 3': 30 });
+  assert.equal(dateRange('2027-05-08', '2027-05-30'), 'May\u00a08 – 30');
+  assert.equal(dateRange('2027-08-24', '2027-09-05'), 'Aug\u00a024 – Sep\u00a05');
+  assert.equal(dateRange('2027-03-20', '2027-03-20'), 'Mar\u00a020');
+});
