@@ -4,7 +4,7 @@
   "description": "VeloDraft League: multi-user fantasy cycling with 1-on-1 leagues. The site itself has no build step; these packages are only for the automated tests.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/model.test.mjs tests/annual.test.mjs",
+    "test": "node --test tests/model.test.mjs tests/annual.test.mjs tests/home.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-velodraft \"node --test --test-concurrency=1 tests/rules.test.mjs tests/draft-rules.test.mjs tests/transfer-rules.test.mjs\""
   },
   "devDependencies": {

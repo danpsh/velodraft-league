@@ -2,7 +2,7 @@
 // Everything is built with textContent, never innerHTML, so names typed by
 // players can't inject markup.
 import { signIn, signOutUser } from './firebase.js';
-import { SEASON } from './league-model.js';
+import { SEASON, describeLeague } from './league-model.js';
 
 // el('a', { class: 'btn', href: '#' }, 'Text', childNode)
 export function el(tag, attrs = {}, ...children) {
@@ -119,30 +119,121 @@ export function statusBadge(isPending) {
 }
 
 let chipHost = null;
+let actionHost = null;
+let segHost = null;
+let matchHost = null;
+let tabsRow = null;
+let tabsHost = null;
+let noteHost = null;
+let navState = { segments: [], tabs: [], note: '', matchup: null };
 
 // Draws the header and footer. Call once per page.
+//
+// The header is a two-row panel, like the original VeloDraft site:
+//   row 1: logo | competition switch | matchup chip | account
+//   row 2: page tabs, with a short note at the right
+// Pages fill the switch, chip and tabs with setNav() once they know what to show.
 export function mountShell() {
   const header = document.getElementById('site-header');
   header.className = 'site-header';
   chipHost = el('div', { class: 'user-chip' });
-  render(header, el('div', { class: 'site-header__row' },
-    el('a', { class: 'brand', href: 'index.html', 'aria-label': 'VeloDraft home' },
-      el('div', { class: 'brand__name' },
-        el('img', { src: 'assets/velo-logo.png', alt: 'V' }),
-        el('span', {}, 'eloDraft')),
-      el('div', { class: 'brand__sub' }, `${SEASON} League`)),
-    el('div', { class: 'site-header__spacer' }),
-    chipHost));
+  actionHost = el('div', { class: 'site-header__action' });
+  segHost = el('nav', { class: 'seg', 'aria-label': 'Competitions', hidden: true });
+  matchHost = el('div', { class: 'site-header__match' });
+  tabsHost = el('nav', { class: 'site-tabs__list', 'aria-label': 'Pages' });
+  noteHost = el('span', { class: 'site-tabs__note' });
+  tabsRow = el('div', { class: 'site-tabs', hidden: true },
+    el('div', { class: 'site-tabs__row' }, tabsHost, noteHost));
+  render(header,
+    el('div', { class: 'site-header__row' },
+      el('a', { class: 'brand', href: 'index.html', 'aria-label': 'VeloDraft home' },
+        el('div', { class: 'brand__name' },
+          el('img', { src: 'assets/velo-logo.png', alt: 'V' }),
+          el('span', {}, 'eloDraft')),
+        el('div', { class: 'brand__sub' }, `${SEASON} League`)),
+      segHost,
+      el('div', { class: 'site-header__spacer' }),
+      matchHost,
+      chipHost,
+      actionHost),
+    tabsRow);
+
+  // Bars pinned under the header need to know how tall it is.
+  const measure = () => document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  measure();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(header);
 
   const footer = document.getElementById('site-footer');
   footer.className = 'site-footer';
   render(footer, el('div', { class: 'site-footer__row' }, `VeloDraft League · ${SEASON} season`));
 }
 
+// Fills the header's competition switch, matchup chip and page tabs. Each
+// argument left out keeps what was there.
+//   segments: [{ label, href, active, quiet }]  quiet = not playable yet
+//   tabs:     [{ id, label, href, active, badge }]
+//   note:     short text at the right of the tabs
+//   matchup:  { players, href } for the "● Daniel vs ● Tanner" chip
+export function setNav(next = {}) {
+  if (!segHost) return;
+  navState = { ...navState, ...next };
+  const { segments, tabs, note, matchup: chip } = navState;
+  render(segHost, segments.map((s) => el('a', {
+    class: 'seg__item' + (s.active ? ' seg__item--on' : '') + (s.quiet ? ' seg__item--quiet' : ''),
+    href: s.href,
+    'aria-current': s.active ? 'page' : null,
+    title: s.title || null,
+  }, s.label)));
+  segHost.hidden = !segments.length;
+  render(tabsHost, tabs.map((t) => el('a', {
+    class: 'site-tab' + (t.active ? ' site-tab--on' : ''),
+    href: t.href,
+    'aria-current': t.active ? 'page' : null,
+  }, t.label, t.badge ? el('span', { class: 'site-tab__badge' }, t.badge) : null)));
+  render(noteHost, note || null);
+  tabsRow.hidden = !tabs.length;
+  render(matchHost, chip
+    ? el(chip.href ? 'a' : 'span', { class: 'match-chip', href: chip.href || null, title: chip.href ? 'Your leagues' : null },
+      matchup(chip.players))
+    : null);
+}
+
+// Puts a badge on one tab (e.g. "Your pick" on the draft room), or clears it.
+export function setTabBadge(id, badge) {
+  const tabs = navState.tabs.map((t) => (t.id === id ? { ...t, badge } : t));
+  if (tabs.some((t, i) => t.badge !== navState.tabs[i].badge)) setNav({ tabs });
+}
+
+// The panel inside a league: its competitions in the switch, the matchup
+// chip, and the Annual League's pages as tabs. `current` is the page's tab id:
+// 'league', 'draft', 'dashboard' or 'transfers'.
+export function leagueNav(league, uid, current, { note = '' } = {}) {
+  const view = describeLeague(league, uid);
+  const id = encodeURIComponent(league.id);
+  const onAnnual = current !== 'league';
+  const segments = view.games.map((g) => (g.id === 'annual'
+    ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual }
+    : { label: g.short, href: `league.html?id=${id}`, quiet: true, title: 'Draft opens when the start list is published' }));
+  const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
+  if (!view.isPending && league.games && league.games.annual) {
+    tabs.push(
+      { id: 'draft', label: 'Draft room', href: `draft.html?league=${id}`, active: current === 'draft' },
+      { id: 'dashboard', label: 'Dashboard', href: `annual.html?league=${id}`, active: current === 'dashboard' },
+      { id: 'transfers', label: 'Transfers', href: `transfers.html?league=${id}`, active: current === 'transfers' },
+    );
+  }
+  setNav({ segments, tabs, note, matchup: { players: view.players, href: 'index.html' } });
+}
+
 // Updates the header for the signed-in user (or nobody).
 export function showUser(user) {
   if (!chipHost) return;
-  if (!user) { render(chipHost); return; }
+  render(actionHost);
+  if (!user) {
+    render(chipHost);
+    setNav({ segments: [], tabs: [], note: '', matchup: null });
+    return;
+  }
   render(chipHost,
     el('span', { class: 'user-chip__name', title: user.email || '' }, user.displayName || user.email || 'Signed in'),
     el('button', { class: 'btn btn--small', type: 'button', onclick: () => signOutUser() }, 'Sign out'));
@@ -157,4 +248,29 @@ export function signInCard(text) {
       el('p', { class: 'card__label' }, 'Sign in'),
       el('p', { class: 'card__text' }, text),
       signInButton({ onError: (message) => render(problems, notice(message)) })));
+}
+
+// One rider in a list to pick from (draft room, transfers):
+//   rank | name, with the team under it | points, with a note under them | button
+export function riderRow({ rank = '', name, team = '', pts = 0, note = '', action }) {
+  return el('li', { class: 'rider-row' },
+    el('span', { class: 'rider-row__rank' }, rank === '' ? '' : String(rank)),
+    el('span', { class: 'rider-row__main' },
+      el('span', { class: 'rider-row__name' }, name),
+      el('span', { class: 'rider-row__team' + (team ? '' : ' rider-row__team--none') }, team || 'No 2027 team listed')),
+    el('span', { class: 'rider-row__pts' },
+      el('span', { class: 'rider-row__num' }, pts ? String(pts) : '–'),
+      note ? el('span', { class: 'rider-row__note' }, note) : null),
+    action);
+}
+
+// The column labels above a riderRow list.
+export function riderListHead(pointsLabel) {
+  return el('div', { class: 'rider-head', 'aria-hidden': 'true' },
+    el('span', {}, ''), el('span', {}, 'Rider'), el('span', { class: 'rider-head__pts' }, pointsLabel), el('span', {}, ''));
+}
+
+// A button at the right of the header, e.g. Sign in on the welcome page.
+export function setHeaderAction(node) {
+  if (actionHost) render(actionHost, node || null);
 }

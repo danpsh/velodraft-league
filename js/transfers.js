@@ -11,13 +11,12 @@ import {
 } from './transfer-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
+  riderRow, riderListHead, leagueNav,
 } from './ui.js';
 
 const GAME = 'annual';
 const app = document.getElementById('app');
 const leagueId = new URLSearchParams(location.search).get('league');
-const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
-const dashboardHref = `annual.html?league=${encodeURIComponent(leagueId || '')}`;
 const draftHref = `draft.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
@@ -150,20 +149,21 @@ function paintIncoming(v) {
   const leftOut = new Set(state.league.excluded || []);
   const query = riderKey(state.search);
   const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key));
-  const matches = query ? free.filter((r) => r.key.includes(query)) : free;
-  const rows = matches.slice(0, query ? matches.length : 40).map((rider) => el('li', { class: 'rider-row' },
-    el('span', { class: 'rider-row__rank' }, ''),
-    el('span', { class: 'rider-row__main' },
-      el('span', { class: 'rider-row__name' }, rider.name),
-      el('span', { class: 'rider-row__meta' }, `${rider.season} pts this season · ${rider.last} last season`)),
-    swapInButton(rider)));
+  // A search finds riders by name, or a whole team by its name.
+  const matches = query ? free.filter((r) => r.key.includes(query) || (r.teamKey && r.teamKey.includes(query))) : free;
+  const lastYear = state.lastYear || 'last season';
+  const rows = matches.slice(0, query ? matches.length : 40).map((rider) => riderRow({
+    name: rider.name, team: rider.team, pts: rider.season,
+    note: rider.last ? `${rider.last} in ${lastYear}` : '',
+    action: swapInButton(rider),
+  }));
   const extras = [];
   const typed = state.search.replace(/\s+/g, ' ').trim();
   if (leftOut.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, 'That rider is left out of this league.'));
   } else if (v.holders.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, `${v.holders.get(query).name} is already on a roster.`));
-  } else if (typed.length >= 3 && !state.riders.some((r) => r.key === query)) {
+  } else if (typed.length >= 3 && !state.riders.some((r) => r.key === query || (r.teamKey && r.teamKey.includes(query)))) {
     extras.push(el('div', { class: 'rider-row rider-row--custom' },
       el('span', { class: 'rider-row__main' },
         el('span', { class: 'rider-row__name' }, typed),
@@ -171,7 +171,10 @@ function paintIncoming(v) {
       swapInButton({ name: typed })));
   }
   if (!rows.length && !extras.length) extras.push(el('p', { class: 'field__hint' }, 'No riders match that search.'));
-  render(ui.incomingList, el('ol', { class: 'rider-list' }, rows), extras);
+  render(ui.incomingList,
+    rows.length ? riderListHead(`${state.league.season || SEASON} pts`) : null,
+    el('ol', { class: 'rider-list' }, rows),
+    extras.length ? el('div', { class: 'rider-extras' }, extras) : null);
 }
 
 function paintLog() {
@@ -203,7 +206,7 @@ function build() {
   const mine = el('div');
   const theirs = el('div');
   const log = el('div');
-  const search = el('input', { class: 'input', type: 'search', placeholder: 'Search or add a rider', 'aria-label': 'Search riders', autocomplete: 'off' });
+  const search = el('input', { class: 'input', type: 'search', placeholder: 'Search a rider or team', 'aria-label': 'Search riders', autocomplete: 'off' });
   search.addEventListener('input', () => { state.search = search.value; state.armed = null; paintIncoming(view()); });
   const incomingTitle = el('p', { class: 'card__label' });
   const incomingList = el('div');
@@ -214,10 +217,7 @@ function build() {
     el('div', { class: 'page-head' },
       el('div', {},
         el('p', { class: 'eyebrow' }, `${state.league.season || SEASON} Annual League · ${state.league.name}`),
-        el('h1', { class: 'title' }, 'Transfers')),
-      el('div', { class: 'form-actions' },
-        el('a', { class: 'btn btn--small', href: dashboardHref }, 'Dashboard'),
-        el('a', { class: 'btn btn--small', href: leagueHref }, 'Back to league'))),
+        el('h1', { class: 'title' }, 'Transfers'))),
     windowHost,
     el('div', { class: 'dash-grid' },
       el('div', { class: 'stack' }, incoming, mine),
@@ -230,7 +230,10 @@ async function loadRiders() {
   const byKey = new Map();
   try {
     const pool = await loadRiderPool();
-    for (const r of pool.riders) byKey.set(riderKey(r.name), { name: r.name, key: riderKey(r.name), season: 0, last: r.pts });
+    state.lastYear = ((pool.basedOn || '').match(/\d{4}/) || [''])[0];
+    for (const r of pool.riders) {
+      byKey.set(riderKey(r.name), { name: r.name, key: riderKey(r.name), team: r.team || '', teamKey: riderKey(r.team || ''), season: 0, last: r.pts });
+    }
   } catch (error) { console.error(error); }
   try {
     const feed = await loadAnnualFeed();
@@ -238,7 +241,7 @@ async function loadRiders() {
       state.points[row.match] = row.pts;
       const known = byKey.get(row.match);
       if (known) known.season = row.pts;
-      else byKey.set(row.match, { name: row.rider, key: row.match, season: row.pts, last: 0 });
+      else byKey.set(row.match, { name: row.rider, key: row.match, team: '', teamKey: '', season: row.pts, last: 0 });
     }
   } catch (error) { console.error(error); }
   state.riders = [...byKey.values()].sort((a, b) => b.season - a.season || b.last - a.last);
@@ -269,6 +272,7 @@ async function open(user) {
     }
     state.user = user;
     state.league = league;
+    leagueNav(league, user.uid, 'transfers');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = draft;
     state.transfers = undefined;

@@ -25,3 +25,5 @@ export const ANNUAL_FEED = {
 export const RIDER_POOL_URL = 'data/annual-2027-riders.json';
 // Who rides for each 2027 WorldTeam and ProTeam (from ProCyclingStats).
 export const RIDER_TEAMS_URL = 'data/annual-2027-teams.json';
+// The season's races with dates and tiers (also what the results scraper reads).
+export const RACE_CALENDAR_URL = 'data/annual-2027-races.json';
