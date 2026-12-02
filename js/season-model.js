@@ -23,7 +23,11 @@ const SHORT_NAMES = {
   'coppa-sabatini': 'Coppa Sabatini',
   'gp-quebec': 'GP Québec',
   'gp-montreal': 'GP Montréal',
-  'uec-road-european-championships-me': 'European Championships',
+  'uec-road-european-championships-me': 'Europeans',
+  'deutschland-tour': 'Deutschland Tour',
+  'sparkassen-munsterland-giro': 'Münsterland Giro',
+  'cyclassics-hamburg': 'Hamburg Cyclassics',
+  'brabantse-pijl': 'Brabantse Pijl',
   'paris-tours': 'Paris-Tours',
 };
 
