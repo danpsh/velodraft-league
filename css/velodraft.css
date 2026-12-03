@@ -1482,10 +1482,6 @@ body.home-dark .site-footer__row { color: var(--soft-on-dark); }
 .big-dates li { display: flex; align-items: baseline; gap: 22px; padding: 15px 0; border-top: 2px solid #ddd3b8; }
 .big-dates__when { width: 156px; flex: none; font-family: var(--mono); font-size: 13.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
 .big-dates__name { font-family: var(--display); font-size: 28px; font-weight: 600; text-transform: uppercase; line-height: 1.1; }
-.big-dates--compact { margin-top: 6px; column-gap: 40px; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
-.big-dates--compact li { padding: 9px 0; border-top: 1px solid var(--line-2); }
-.big-dates--compact .big-dates__name { font-size: 19px; }
-.big-dates--compact .big-dates__when { width: 120px; font-size: 12px; }
 
 .how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 36px; }
 .how-step { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--night-line); padding-top: 22px; }
@@ -1510,7 +1506,10 @@ body.home-dark .site-footer__row { color: var(--soft-on-dark); }
 .rival-band__text { display: flex; flex-direction: column; gap: 3px; }
 .rival-band .stripe { height: 8px; }
 .rival-actions { margin: 16px 0 24px; }
-.big-dates-card { margin-top: 8px; }
+/* Signed-in home: your leagues on top, then the season guide on a dark band. */
+.home-top { padding-top: 32px; padding-bottom: 56px; }
+.home-guide { background: var(--night); color: var(--on-night); }
+html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
 
 .league-card__glance:empty { display: none; }
 .league-card__glance { margin-top: 12px; }
