@@ -52,8 +52,8 @@ function stat(label, value, num) {
 // ----- Signed out: the pitch -----
 
 // The season guide: scoring, Grand Tours, the big dates and how it works.
-// Shown on the cover and, under your leagues, once you are signed in, so the
-// header's tabs lead to the same sections either way.
+// The cover shows it all, one section after another; signed in, each section
+// is one of the homepage's tabs.
 function seasonGuide() {
   const tiers = el('div', { class: 'tiers' });
   const grandTours = el('div', { class: 'gt-cards' });
@@ -120,8 +120,7 @@ function seasonGuide() {
   return { sections, fill };
 }
 
-// The header tabs for the guide's sections. `first` is the tab for the top of
-// the page: the cover's overview, or your leagues.
+// The cover's header tabs: each scrolls to its section.
 function guideTabs(first) {
   return [
     { label: first, href: '#top', active: true },
@@ -257,14 +256,29 @@ async function fillGlance(league, uid, slot) {
   }
 }
 
+// Signed in, the header tabs switch views instead of scrolling: your leagues,
+// or one section of the season guide at a time. The address keeps the view
+// (#scoring, #dates…), so back and forward work and a link can open a tab.
+const HOME_VIEWS = [
+  { id: 'leagues', label: 'Your leagues' },
+  { id: 'scoring', label: 'Scoring' },
+  { id: 'dates', label: 'Big dates' },
+  { id: 'grand-tours', label: 'Grand Tours' },
+  { id: 'how', label: 'How it works' },
+];
+let homeViewListener = null;
+
+function homeTabs(current) {
+  return [
+    ...HOME_VIEWS.map((v) => ({ label: v.label, href: `#${v.id}`, active: v.id === current })),
+    { label: 'Challenge a rival', href: 'create.html' },
+  ];
+}
+
 async function showLeagues(user) {
   document.body.classList.remove('home-dark');
   app.classList.add('page--bleed');
-  setNav({
-    segments: [],
-    matchup: null,
-    tabs: [...guideTabs('Your leagues'), { label: 'Challenge a rival', href: 'create.html' }],
-  });
+  setNav({ segments: [], matchup: null, tabs: homeTabs('leagues') });
   setHeaderAction(null);
   const guide = seasonGuide();
 
@@ -278,9 +292,28 @@ async function showLeagues(user) {
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
   const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
-  render(app,
-    el('div', { id: 'top', class: 'hype-wrap home-top' }, band, list, actions),
-    el('div', { class: 'home-guide' }, guide.sections));
+  const [scoring, grandTours, dates, how] = guide.sections;
+  const views = {
+    leagues: el('div', { class: 'hype-wrap home-top' }, band, list, actions),
+    scoring: el('div', { class: 'home-guide' }, scoring),
+    dates: el('div', { class: 'home-guide' }, dates),
+    'grand-tours': el('div', { class: 'home-guide' }, grandTours),
+    how: el('div', { class: 'home-guide' }, how),
+  };
+  render(app, Object.values(views));
+  const showView = () => {
+    const wanted = location.hash.slice(1);
+    const current = views[wanted] ? wanted : 'leagues';
+    Object.entries(views).forEach(([id, node]) => { node.hidden = id !== current; });
+    // The guide's sections are dark: the page around them goes dark too.
+    document.body.classList.toggle('home-dark', current !== 'leagues');
+    setNav({ tabs: homeTabs(current) });
+    window.scrollTo(0, 0);
+  };
+  if (homeViewListener) window.removeEventListener('hashchange', homeViewListener);
+  homeViewListener = showView;
+  window.addEventListener('hashchange', showView);
+  showView();
 
   calendarOnce().then((calendar) => {
     if (!calendar) return;
@@ -316,6 +349,10 @@ async function showLeagues(user) {
 
 watchUser((user) => {
   showUser(user);
+  if (homeViewListener) {
+    window.removeEventListener('hashchange', homeViewListener);
+    homeViewListener = null;
+  }
   if (user) showLeagues(user);
   else render(app, welcome());
 });

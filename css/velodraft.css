@@ -1506,9 +1506,11 @@ body.home-dark .site-footer__row { color: var(--soft-on-dark); }
 .rival-band__text { display: flex; flex-direction: column; gap: 3px; }
 .rival-band .stripe { height: 8px; }
 .rival-actions { margin: 16px 0 24px; }
-/* Signed-in home: your leagues on top, then the season guide on a dark band. */
+/* Signed-in home: the header tabs switch between your leagues and one section
+   of the season guide at a time, each section on its own dark band. */
 .home-top { padding-top: 32px; padding-bottom: 56px; }
 .home-guide { background: var(--night); color: var(--on-night); }
+.home-guide[hidden], .home-top[hidden] { display: none; }
 html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
 
 .league-card__glance:empty { display: none; }
