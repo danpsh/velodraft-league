@@ -99,7 +99,10 @@ function seasonGuide() {
       text: 'Same rival, separate drafts. Once a start list is out, you each draft 20 riders. Stage results, GC and the jerseys all score.',
     },
     dates: { eyebrow: `${SEASON} · Circle these dates`, title: 'The big ten', body: dates },
-    how: { eyebrow: 'How it works', title: 'Challenge, draft, score', body: steps },
+    how: {
+      eyebrow: 'How it works', title: 'Challenge, draft, score', body: steps,
+      link: { label: 'See an example league', href: 'annual.html?example' },
+    },
   };
 
   const coverSections = () => [
@@ -194,6 +197,7 @@ function welcome() {
         'No standings table, no strangers. You and one rival split the peloton in a draft, then every top-10 finish from January to October swings the lead between you.'),
       el('div', { class: 'hype-actions' },
         signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
+        el('a', { class: 'btn btn--big', href: 'annual.html?example' }, 'See an example league'),
         el('span', { class: 'hype-note' }, 'Sign in with Google. Strictly one on one.')),
       stats,
       stripe()),
@@ -320,7 +324,8 @@ async function showLeagues(user) {
           el('h1', { class: 'rival-band__title' }, part.title)),
         part.text ? el('p', { class: 'rival-band__intro' }, part.text) : null,
         stripe()),
-      el('div', { class: `home-pane__body home-pane__body--${id}` }, part.body));
+      el('div', { class: `home-pane__body home-pane__body--${id}` }, part.body),
+      part.link ? el('p', { class: 'home-pane__link' }, el('a', { class: 'btn', href: part.link.href }, part.link.label)) : null);
   };
   const views = {
     leagues: el('div', { class: 'hype-wrap home-top', id: 'pane-leagues' }, band, list, actions),

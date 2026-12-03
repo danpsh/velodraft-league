@@ -96,3 +96,19 @@ test('the season board snakes: left to right, then back', async () => {
   assert.deepEqual([4, 5, 9, 10].map((i) => boardPlace(i, 5)),
     [{ row: 1, col: 5 }, { row: 2, col: 5 }, { row: 2, col: 1 }, { row: 3, col: 1 }]);
 });
+
+test('the example league: made-up players, a legal draft, real results', () => {
+  const ex = JSON.parse(readFileSync('data/example-league.json', 'utf8'));
+  assert.deepEqual(ex.players.map((p) => p.name), ['You', 'Rival']);
+  assert.equal(ex.picks.length, 60);
+  ex.picks.forEach((p, n) => {
+    const first = n === 0 || (n >= 3 && n % 2 === 1);
+    assert.equal(p.uid, first ? 'you' : 'rival', `pick ${n + 1} follows the draft order`);
+  });
+  assert.equal(new Set(ex.picks.map((p) => p.key)).size, 60, 'no rider twice');
+  assert.ok(!ex.picks.some((p) => p.key === 'tadej pogacar'), 'Pogačar left out, as in a default league');
+  assert.equal(ex.races.length, 60);
+  assert.equal(ex.schedule.length, 60);
+  assert.ok(ex.results.length > 150);
+  assert.doesNotMatch(JSON.stringify({ players: ex.players, about: ex.about }), /Daniel|Tanner/);
+});

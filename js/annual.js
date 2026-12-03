@@ -10,12 +10,15 @@ import {
   raceResults, racesWon, gapSeries, calendarRows, scheduleFromCalendar, raceLabel, isoDay, boardPlace,
 } from './dashboard-model.js';
 import {
-  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav,
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav, setNav,
 } from './ui.js';
 
 const GAME = 'annual';
 const app = document.getElementById('app');
 const leagueId = new URLSearchParams(location.search).get('league');
+// annual.html?example: the example league, open to anyone (see openExample).
+const EXAMPLE = new URLSearchParams(location.search).has('example');
+const EXAMPLE_URL = 'data/example-league.json';
 const draftHref = `draft.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
@@ -287,6 +290,40 @@ function tabbed(panels) {
   return [bar, ...wrapped];
 }
 
+// The score panel and the three tabs, worked out from a league's draft,
+// transfers and the results. Shared by real leagues and the example league.
+function dashboardView({ players, draft, transfers, feed, races }) {
+  const owners = players.map((p) => p.uid);
+  const data = computeAnnual({
+    owners,
+    entries: entriesWithTransfers(draft, transfers),
+    // Tiers come from the results spreadsheet's schedule; the race calendar
+    // has the same races and tiers, and is used if the sheet has none.
+    schedule: feed.schedule && feed.schedule.length ? feed.schedule : scheduleFromCalendar(races),
+    results: feed.results,
+    defaultYear: feed.year,
+  });
+  const results = raceResults(data.history, owners);
+  const range = races.length
+    ? { from: Math.min(...races.map((r) => isoDay(r.start))) - 86400000, to: Math.max(...races.map((r) => isoDay(r.end))) }
+    : null;
+  const extra = { won: racesWon(results, owners), gap: gapSeries(data.timeline, owners), range };
+  const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
+
+  const view = [
+    scoreboard(data, players, extra),
+    ...tabbed({
+      races: racesPanel(results, players, races),
+      rosters: [
+        el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
+        el('div', { class: 'dash-grid' }, freeAgentsCard(data), transfersCard(transfers, playerOf)),
+      ],
+      calendar: calendarPanel(calendarRows(races, results), players),
+    }),
+  ];
+  return { data, view };
+}
+
 async function open(user) {
   render(app, loading('Loading the dashboard'));
   try {
@@ -337,45 +374,68 @@ async function open(user) {
     }
     const races = calendar ? calendar.races : [];
 
-    const owners = players.map((p) => p.uid);
-    const data = computeAnnual({
-      owners,
-      entries: entriesWithTransfers(draft, transfers),
-      // Tiers come from the results spreadsheet's schedule; the race calendar
-      // has the same races and tiers, and is used if the sheet has none.
-      schedule: feed.schedule && feed.schedule.length ? feed.schedule : scheduleFromCalendar(races),
-      results: feed.results,
-      defaultYear: feed.year,
-    });
-    const results = raceResults(data.history, owners);
-    const range = races.length
-      ? { from: Math.min(...races.map((r) => isoDay(r.start))) - 86400000, to: Math.max(...races.map((r) => isoDay(r.end))) }
-      : null;
-    const extra = { won: racesWon(results, owners), gap: gapSeries(data.timeline, owners), range };
-    const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
+    const { data, view } = dashboardView({ players, draft, transfers, feed, races });
     if (data.races) leagueNav(league, user.uid, 'dashboard', { note: `Results through ${data.lastDate}` });
-
-    render(app,
-      feedProblem,
-      heading(league),
-      scoreboard(data, players, extra),
-      tabbed({
-        races: racesPanel(results, players, races),
-        rosters: [
-          el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
-          el('div', { class: 'dash-grid' }, freeAgentsCard(data), transfersCard(transfers, playerOf)),
-        ],
-        calendar: calendarPanel(calendarRows(races, results), players),
-      }));
+    render(app, feedProblem, heading(league), view);
   } catch (error) {
     render(app, notice(friendlyError(error) || 'Could not load the dashboard.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => open(user) }, 'Retry') }));
   }
 }
 
+// The example league: two made-up players and a made-up draft, scored on a
+// finished season's real results (built by tools/build-example.mjs). Read
+// from a file; it never touches the database, and needs no sign-in.
+async function openExample() {
+  render(app, loading('Loading the example league'));
+  try {
+    const response = await fetch(EXAMPLE_URL);
+    if (!response.ok) throw new Error(`Example league: ${response.status}`);
+    const example = await response.json();
+    document.title = 'Example league · VeloDraft League';
+    const { data, view } = dashboardView({
+      players: example.players,
+      draft: { picks: example.picks },
+      transfers: null,
+      feed: { schedule: example.schedule, results: example.results, year: example.season },
+      races: example.races,
+    });
+    setNav({
+      segments: [],
+      tabs: [
+        { label: 'Example dashboard', href: 'annual.html?example', active: true },
+        { label: 'Challenge a rival', href: 'create.html' },
+      ],
+      matchup: { players: example.players },
+      note: `Example · real ${example.season} results`,
+    });
+    render(app,
+      el('section', { class: 'example-banner' },
+        el('div', {},
+          el('p', { class: 'example-banner__title' }, 'This is an example league'),
+          el('p', { class: 'example-banner__text' },
+            `“You” and “Rival” are made up, and so is their draft. The race results are real, from the ${example.season} season, so you can see how a whole year plays out: ${data.races} races, scored head to head.`)),
+        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival')),
+      el('div', { class: 'page-head' },
+        el('div', {},
+          el('p', { class: 'eyebrow' }, `${example.season} season · Example league`),
+          el('h1', { class: 'title' }, 'Dashboard'))),
+      view);
+  } catch (error) {
+    console.error(error);
+    render(app, notice('The example league could not be loaded right now.',
+      { action: el('button', { class: 'btn btn--small', type: 'button', onclick: openExample }, 'Retry') }));
+  }
+}
+
 watchUser((user) => {
   showUser(user);
-  if (!leagueId) {
+  if (EXAMPLE) {
+    if (!app.dataset.example) {
+      app.dataset.example = 'shown';
+      openExample();
+    }
+  } else if (!leagueId) {
     render(app, notice('That link is missing its league.'), el('a', { class: 'btn', href: 'index.html' }, 'Home'));
   } else if (user) {
     open(user);

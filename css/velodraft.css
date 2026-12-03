@@ -1287,6 +1287,23 @@ a.match-chip:hover { border-color: var(--ink); }
   .draft-status__turn { justify-content: flex-start; }
 }
 
+/* The example league's banner (annual.html?example). */
+.example-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin: 0 0 22px;
+  padding: 18px 22px;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+.example-banner__title { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 700; text-transform: uppercase; }
+.example-banner__text { margin: 4px 0 0; max-width: 680px; font-size: 15px; line-height: 1.5; }
+.example-banner .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
 /* ---------- Footer ---------- */
 
 .site-footer {
@@ -1512,6 +1529,7 @@ a.match-chip:hover { border-color: var(--ink); }
 .rival-band__intro { margin: 0; max-width: 640px; font-size: 16px; line-height: 1.5; color: var(--muted-2); }
 .home-pane .tiers, .home-pane .gt-cards, .home-pane .big-dates { margin-top: 0; }
 .home-pane .gt-card { background: var(--card); }
+.home-pane__link { margin: 18px 0 0; }
 .home-pane__body--dates { background: var(--card); border: 2px solid var(--ink); border-radius: 6px; padding: 6px 24px 12px; }
 .home-pane .big-dates li:first-child, .home-pane .big-dates li:nth-child(2) { border-top: 0; }
 @media (max-width: 720px) {
