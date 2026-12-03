@@ -7,7 +7,7 @@ import { describeLeague, SEASON } from './league-model.js';
 import { entriesWithTransfers, transferLog } from './transfer-model.js';
 import { computeAnnual, formatDay, TIER_GROUP_SIZE } from './annual-engine.js';
 import {
-  raceResults, racesWon, gapSeries, calendarRows, scheduleFromCalendar, raceLabel, isoDay,
+  raceResults, racesWon, gapSeries, calendarRows, scheduleFromCalendar, raceLabel, isoDay, boardPlace,
 } from './dashboard-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav,
@@ -203,7 +203,10 @@ function transfersCard(transfers, playerOf) {
 // ----- Calendar tab -----
 
 const STATE_LABEL = { live: 'Racing now', next: 'Next up', later: '' };
+const STAR = '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15"><path d="M12 2l2.9 6.5 7.1.7-5.4 4.8 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.7z" fill="currentColor"/></svg>';
 
+// The season as a board: one square per race in date order, snaking left to
+// right then back. A scored square takes the colour of whoever won the race.
 function calendarPanel(rows, players) {
   if (!rows.length) {
     return el('section', { class: 'card' },
@@ -211,29 +214,44 @@ function calendarPanel(rows, players) {
       el('p', { class: 'field__hint' }, 'The calendar is not available right now.'));
   }
   const [a, b] = players;
-  const groups = [];
-  for (const row of rows) {
-    if (!groups.length || groups[groups.length - 1].month !== row.month) groups.push({ month: row.month, rows: [] });
-    groups[groups.length - 1].rows.push(row);
-  }
-  const outcome = (row) => {
-    if (!row.result) return el('span', { class: 'cal-row__state' }, STATE_LABEL[row.state]);
+  const nameOf = Object.fromEntries(players.map((p) => [p.uid, p.name]));
+  const square = (row, i) => {
     const r = row.result;
-    return el('span', { class: 'cal-row__result' },
-      racePts(r, a, r.winner), racePts(r, b, r.winner));
+    const won = r ? (r.winner ? (r.winner === a.uid ? 'won-0' : 'won-1') : 'level') : null;
+    const wide = boardPlace(i, 10);
+    const mid = boardPlace(i, 5);
+    const mark = row.tier === 'Tier 1' ? el('span', { class: 'board-sq__star', title: 'Tier 1' }) : el('span', { class: 'board-sq__tier' }, row.tier.replace('Tier ', 'T'));
+    if (row.tier === 'Tier 1') mark.innerHTML = STAR;
+    const said = r
+      ? `${nameOf[a.uid]} ${r.pts[a.uid] || 0}, ${nameOf[b.uid]} ${r.pts[b.uid] || 0}${r.winner ? `, won by ${nameOf[r.winner]}` : ', level'}`
+      : STATE_LABEL[row.state] || 'still to come';
+    return el('li', {
+      class: ['board-sq', `board-sq--${row.state}`, row.tier === 'Tier 1' ? 'board-sq--t1' : '', won ? `board-sq--${won}` : ''].filter(Boolean).join(' '),
+      style: `--r10:${wide.row};--c10:${wide.col};--r5:${mid.row};--c5:${mid.col}`,
+      'aria-label': `Race ${i + 1}: ${row.name}, ${row.when}, ${row.tier}. ${said}.`,
+      id: row.state === 'next' || row.state === 'live' ? 'cal-now' : null,
+    },
+    el('span', { class: 'board-sq__top', 'aria-hidden': 'true' }, el('span', { class: 'board-sq__num' }, String(i + 1)), mark),
+    el('span', { class: 'board-sq__name', 'aria-hidden': 'true' }, row.name),
+    el('span', { class: 'board-sq__when', 'aria-hidden': 'true' }, row.when),
+    r
+      ? el('span', { class: 'board-sq__pts', 'aria-hidden': 'true' },
+        el('span', { class: 'board-sq__p0' + (r.winner === a.uid ? ' board-sq__p--won' : '') }, `+${r.pts[a.uid] || 0}`),
+        el('span', { class: 'board-sq__p1' + (r.winner === b.uid ? ' board-sq__p--won' : '') }, `+${r.pts[b.uid] || 0}`))
+      : (STATE_LABEL[row.state] ? el('span', { class: 'board-sq__state', 'aria-hidden': 'true' }, STATE_LABEL[row.state]) : null));
   };
+  const key = (cls, label) => el('span', { class: 'board-key__item' }, el('span', { class: `board-key__swatch ${cls}` }), label);
+  const starKey = el('span', { class: 'board-key__item' }, el('span', { class: 'board-sq__star' }), 'Tier 1');
+  starKey.firstChild.innerHTML = STAR;
+  const scored = rows.filter((r) => r.result).length;
   return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, `Race calendar · ${rows.length} races`),
-    groups.map((g) => el('div', { class: 'cal-month' },
-      el('h3', { class: 'cal-month__name' }, MONTHS[g.month]),
-      el('ul', { class: 'cal-list' }, g.rows.map((row) => el('li', {
-        class: `cal-row cal-row--${row.state}`,
-        id: row.state === 'next' || row.state === 'live' ? 'cal-now' : null,
-      },
-      el('span', { class: 'cal-row__when' }, row.when),
-      el('span', { class: 'cal-row__name' }, row.name),
-      el('span', { class: 'chip' }, row.tier),
-      outcome(row)))))));
+    el('div', { class: 'race-head' },
+      el('p', { class: 'card__label' }, `The season board · ${rows.length} races`),
+      el('p', { class: 'race-head__hint' }, scored ? `${scored} scored, ${rows.length - scored} to go` : 'Read left to right, then back')),
+    el('div', { class: 'board-key' },
+      key('board-key__swatch--0', `${a.name} won`), key('board-key__swatch--1', `${b.name} won`),
+      key('board-key__swatch--level', 'Level'), key('board-key__swatch--next', 'Next up'), starKey),
+    el('ol', { class: 'board' }, rows.map(square)));
 }
 
 // ----- Tabs -----

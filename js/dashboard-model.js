@@ -117,3 +117,12 @@ export function raceLabel(raceName, races) {
   const race = (races || []).find((r) => r.race === raceName);
   return race ? shortName(race) : raceName;
 }
+
+// Where race number i (from 0) sits on a board `cols` squares wide that
+// snakes: the first row left to right, the next right to left, and so on.
+// Returns 1-based CSS grid row and column.
+export function boardPlace(i, cols) {
+  const row = Math.floor(i / cols);
+  const pos = i % cols;
+  return { row: row + 1, col: (row % 2 ? cols - 1 - pos : pos) + 1 };
+}

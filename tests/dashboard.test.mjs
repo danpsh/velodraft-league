@@ -88,3 +88,11 @@ test('the nudge message names the rival, the pick and the link, and opens the me
   assert.ok(href.startsWith('sms:?&body=Tanner%2C%20you'));
   assert.equal(decodeURIComponent(href.slice('sms:?&body='.length)), pick);
 });
+
+test('the season board snakes: left to right, then back', async () => {
+  const { boardPlace } = await import('../js/dashboard-model.js');
+  assert.deepEqual([0, 9, 10, 19, 20, 59].map((i) => boardPlace(i, 10)),
+    [{ row: 1, col: 1 }, { row: 1, col: 10 }, { row: 2, col: 10 }, { row: 2, col: 1 }, { row: 3, col: 1 }, { row: 6, col: 1 }]);
+  assert.deepEqual([4, 5, 9, 10].map((i) => boardPlace(i, 5)),
+    [{ row: 1, col: 5 }, { row: 2, col: 5 }, { row: 2, col: 1 }, { row: 3, col: 1 }]);
+});
