@@ -23,8 +23,10 @@ RIDERS = [
     ("someone-else", "Completely Different"),
 ]
 EXPECTED = [
-    "Tadej Pogačar", "Mathieu van der Poel", "Søren Wærenskjold", "Juan Ayuso",
-    "Tobias Halland Johannessen", "Jhonatan Narváez", "Ben O'Connor", "Magnus Cort",
+    # The address has a second surname the page does not show: it is kept,
+    # and scoring matches "Juan Ayuso Pesquera" to a drafted "Juan Ayuso".
+    "Tadej Pogačar", "Mathieu van der Poel", "Søren Wærenskjold", "Juan Ayuso Pesquera",
+    "Tobias Halland Johannessen", "Jhonatan Narváez", "Ben O'Connor", "Magnus Cort Nielsen",
     "Tim Torn Teutenberg", "Lukáš Kubiš", "Someone Else",
 ]
 
@@ -51,7 +53,17 @@ def test_names():
     assert ar.rider_name("rider/wout-van-aert", "VAN AERT Wout") == "Wout van Aert"
     assert ar.rider_name("rider/isaac-del-toro", "DEL TORO Isaac") == "Isaac Del Toro"
     assert ar.rider_name("rider/felix-grossschartner", "GROßSCHARTNER Felix") == "Felix Großschartner"
-    assert ar.rider_name("rider/abel-balderstone-roumens", "BALDERSTONE Abel") == "Abel Balderstone"
+    # A part of the name in the address but not shown is kept (Ivo Oliveira
+    # was once read as "Ivo Emanuel Alves"); scoring matches longer and shorter forms.
+    assert ar.rider_name("rider/abel-balderstone-roumens", "BALDERSTONE Abel") == "Abel Balderstone Roumens"
+    assert ar.rider_name("rider/ivo-emanuel-alves-oliveira", "ALVES Ivo Emanuel") == "Ivo Emanuel Alves Oliveira"
+    assert ar.rider_name("rider/ivo-emanuel-alves-oliveira", "OLIVEIRA Ivo Emanuel Alves") == "Ivo Emanuel Alves Oliveira"
+    assert ar.same_rider("Ivo Emanuel Alves Oliveira", "Ivo Oliveira")
+    assert ar.same_rider("Abel Balderstone Roumens", "Abel Balderstone")
+    assert ar.same_rider("Jefferson Alveiro Cepeda", "Jefferson Cepeda Hernandez") is False
+    assert ar.same_rider("Jefferson Alveiro Cepeda Hernandez", "Jefferson Cepeda")
+    assert not ar.same_rider("Rui Oliveira", "Ivo Oliveira")
+    assert not ar.same_rider("Oliveira", "Ivo Oliveira")
     # A namesake's digit in the address is not part of the name.
     assert ar.rider_name("rider/matthew-fox2", "Fox Matthew") == "Matthew Fox"
     assert ar.rider_name("rider/matthew-fox2", "") == "Matthew Fox"

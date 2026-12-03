@@ -113,6 +113,22 @@ def key(name):
     return re.sub(r"\s+", " ", re.sub(r"[-'\u2019`]", " ", s.lower())).strip()
 
 
+def same_rider(a, b):
+    """Whether two spellings name the same rider: the same key, or a longer and
+    a shorter form of one name ("Ivo Oliveira", "Ivo Emanuel Alves Oliveira"):
+    same first name, and every word of the shorter, at least two, in the longer.
+    The same rule as sameRider() in js/annual-engine.js."""
+    ka, kb = key(a).split(" "), key(b).split(" ")
+    if ka == kb:
+        return True
+    small, big = (ka, kb) if len(ka) <= len(kb) else (kb, ka)
+    return ka[0] == kb[0] and 2 <= len(small) < len(big) and all(w in big for w in small)
+
+
+def same_top(got, expected):
+    return len(got) == len(expected) and all(same_rider(g, e) for g, e in zip(got, expected))
+
+
 LOWER_PARTICLES = {"van", "der", "den", "ten", "ter", "von"}
 
 
@@ -153,9 +169,15 @@ def rider_name(href, text):
             positions = None
             break
     if positions and shown:
-        ordered = [t for _, _, t in sorted(zip(positions, range(len(shown)), shown))]
-        # PCS writes surnames in capitals.
-        return " ".join(nice_case(t) for t in ordered)
+        # PCS writes surnames in capitals. A part of the name that is in the
+        # address but not shown ("Oliveira" for "ivo-emanuel-alves-oliveira")
+        # is kept, spelled as in the address: dropping it once turned Ivo
+        # Oliveira into "Ivo Emanuel Alves". Scoring matches the longer form
+        # to a shorter one (same_rider below).
+        words = [(p, i, nice_case(t)) for i, (p, t) in enumerate(zip(positions, shown))]
+        covered = {slug_tokens.index(part) for t in shown for part in key(t).split(" ") if part in slug_tokens}
+        words += [(p, len(shown) + p, t.capitalize()) for p, t in enumerate(slug_tokens) if p not in covered]
+        return " ".join(t for _, _, t in sorted(words))
     return " ".join(t.capitalize() for t in slug_tokens)
 
 
@@ -282,7 +304,7 @@ def parse_page(html):
             link = row.css_first('a[href*="rider/"]')
             if not link:
                 continue
-            name = rider_name(link.attributes.get("href", ""), link.text(strip=True))
+            name = rider_name(link.attributes.get("href", ""), link.text(separator=" ", strip=True))
             if name and key(name) not in seen:
                 seen.add(key(name))
                 found.append(name)
@@ -618,12 +640,12 @@ def check_names():
         if page["is_ttt"] or len(got) < TOP:
             unread += 1
             lines.append(f"UNREADABLE  {race['race']} {label}: title={page['title']!r} ttt={page['is_ttt']} tables={page['tables']} riders={len(page['names'])}  [{path}]")
-        elif [key(n) for n in got] == [key(n) for n in exp_names]:
+        elif same_top(got, exp_names):
             same += 1
             lines.append(f"same        {race['race']} {label}" + ("" if page["date"] == exp_date else f"  (dated {page['date']}, sheet says {exp_date})"))
         else:
             different += 1
-            diffs = [f"{i + 1}. {g!r} vs {e!r}" for i, (g, e) in enumerate(zip(got, exp_names)) if key(g) != key(e)]
+            diffs = [f"{i + 1}. {g!r} vs {e!r}" for i, (g, e) in enumerate(zip(got, exp_names)) if not same_rider(g, e)]
             lines.append(f"DIFFERENT   {race['race']} {label}: " + "; ".join(diffs[:10]) + f"  [{path}]")
         print("  " + lines[-1])
 
@@ -681,13 +703,13 @@ def compare():
                 for g, e in zip(got, exp_names):
                     if key(g) == key(e) and g != e:
                         name_notes[e] = g
-                if [key(n) for n in got] == [key(n) for n in exp_names] :
+                if same_top(got, exp_names):
                     same += 1
                     if page["date"] != exp_date:
                         problems.append(f"{race_name} {label}: same top 10, but dated {page['date']} (spreadsheet says {exp_date})")
                 else:
                     different += 1
-                    diffs = [f"{i + 1}. {g!r} vs {e!r}" for i, (g, e) in enumerate(zip(got, exp_names)) if key(g) != key(e)]
+                    diffs = [f"{i + 1}. {g!r} vs {e!r}" for i, (g, e) in enumerate(zip(got, exp_names)) if not same_rider(g, e)]
                     problems.append(f"{race_name} {label}: top 10 differs: " + "; ".join(diffs[:10]))
             for n in gaps:
                 status, page = get_stage(race, YEAR, n)

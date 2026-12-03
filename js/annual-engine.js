@@ -41,6 +41,43 @@ export function norm(value) {
     .replace(/[-'’`]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+// Whether two matched names (see norm) are a longer and a shorter form of one
+// rider's name: "ivo oliveira" and "ivo emanuel alves oliveira". Same first
+// name, and every word of the shorter (at least two) in the longer. The
+// scraper's same_rider() uses the same rule.
+export function sameRider(a, b) {
+  const x = a.split(' ');
+  const y = b.split(' ');
+  if (a === b) return true;
+  const [small, big] = x.length <= y.length ? [x, y] : [y, x];
+  return x[0] === y[0] && small.length >= 2 && small.length < big.length && small.every((w) => big.includes(w));
+}
+
+// Finishes recorded under a longer or shorter form of a drafted rider's name
+// ("Juan Ayuso Pesquera" for "Juan Ayuso") count for that rider, but only
+// when there is no doubt: exactly one roster name fits, no finish uses that
+// roster name as it is (that would be a different rider with the shorter
+// name), and no other form of the name fits it too. They are then shown
+// under the roster's spelling.
+export function linkNameForms(finishes, roster) {
+  const rosterMatch = new Map();
+  for (const r of roster) if (!rosterMatch.has(r.match)) rosterMatch.set(r.match, r.name);
+  const seen = new Set(finishes.map((f) => f.match));
+  const claims = new Map();
+  for (const m of seen) {
+    if (rosterMatch.has(m)) continue;
+    const fits = [...rosterMatch.keys()].filter((r) => sameRider(r, m));
+    if (fits.length !== 1 || seen.has(fits[0])) continue;
+    claims.set(fits[0], [...(claims.get(fits[0]) || []), m]);
+  }
+  const alias = new Map();
+  for (const [r, forms] of claims) if (forms.length === 1) alias.set(forms[0], r);
+  if (!alias.size) return finishes;
+  return finishes.map((f) => (alias.has(f.match)
+    ? { ...f, match: alias.get(f.match), rider: rosterMatch.get(alias.get(f.match)) }
+    : f));
+}
+
 // UTC-midnight time in ms for an Excel serial, an ISO date, M/D/YYYY, or
 // "Mon D" / "Mon D YYYY". Returns null when there is no date.
 export function parseDate(value, defaultYear = new Date().getUTCFullYear()) {
@@ -155,7 +192,7 @@ export function computeAnnual({ owners, entries, schedule, results, defaultYear 
     activeOwner[r.match] = r.owner;
   }
 
-  const finishes = scoreResults(schedule, results, defaultYear);
+  const finishes = linkNameForms(scoreResults(schedule, results, defaultYear), riders);
 
   // Give each finish to whoever held the rider that day. If two roster rows
   // match, the earlier row wins.
