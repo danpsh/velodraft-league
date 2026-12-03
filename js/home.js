@@ -177,7 +177,6 @@ function welcome() {
     setNav({ note: countdownNote(moment) });
   });
 
-  document.body.classList.add('home-dark');
   app.classList.add('page--bleed');
   setNav({
     segments: [],
@@ -201,9 +200,9 @@ function welcome() {
     ...guide.coverSections(),
     el('section', { class: 'hype-finale' },
       el('div', { class: 'hype-wrap hype-section' },
-        el('h2', { class: 'hype-finale__title' }, 'Ride or', el('br'), 'get dropped.'),
+        el('h2', { class: 'hype-finale__title' }, 'Ready when your rival is.'),
         el('div', { class: 'hype-actions' },
-          signInButton({ label: 'Challenge a rival', kind: 'btn--dark btn--big', onError }),
+          signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
           finaleNote))),
   ];
 }
