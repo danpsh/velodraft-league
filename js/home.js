@@ -51,18 +51,13 @@ function stat(label, value, num) {
 
 // ----- Signed out: the pitch -----
 
-function welcome() {
-  const problems = el('div', { class: 'hype-wrap' });
-  const onError = (message) => render(problems, notice(message));
-  const stats = el('div', { class: 'hype-stats' },
-    stat('Format', 'One on one · 30 riders each'),
-    stat('First points', 'Tour Down Under · Jan 19'),
-    stat('Final points', 'Il Lombardia · Oct 9'));
+// The season guide: scoring, Grand Tours, the big dates and how it works.
+// Shown on the cover and, under your leagues, once you are signed in, so the
+// header's tabs lead to the same sections either way.
+function seasonGuide() {
   const tiers = el('div', { class: 'tiers' });
   const grandTours = el('div', { class: 'gt-cards' });
   const dates = el('ol', { class: 'big-dates' });
-  const finaleNote = el('span', { class: 'hype-finale__note' }, `${SEASON} season`);
-
   const tierAbout = {
     'Tier 1': 'Grand Tours, Monuments, Worlds',
     'Tier 2': 'Paris-Nice, Strade Bianche, Amstel, Québec',
@@ -81,66 +76,12 @@ function welcome() {
     'vuelta-a-espana': { name: 'La Vuelta', route: 'Santiago de Compostela to Madrid', tone: 'red' },
   };
 
-  calendarOnce().then((calendar) => {
-    if (!calendar) return;
-    const races = calendar.races;
-    const moment = seasonMoment(races);
-    const sorted = [...races].sort((a, b) => a.start.localeCompare(b.start));
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-    render(stats,
-      moment.phase === 'before'
-        ? stat('Days to first points', `${shortName(first)} · ${dateRange(first.start)}`, moment.days)
-        : stat('The season', countdownNote(moment)),
-      stat('Format', 'One on one · 30 riders each'),
-      stat('Final points', `${shortName(last)} · ${dateRange(last.start)}`));
-    fillTiers(tierCounts(races));
-    render(grandTours, Object.entries(routes).map(([slug, gt]) => {
-      const race = races.find((r) => r.slug === slug);
-      return el('div', { class: `gt-card gt-card--${gt.tone}` },
-        el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
-        el('span', { class: 'gt-card__name' }, gt.name),
-        el('span', { class: 'gt-card__route' }, gt.route));
-    }));
-    render(dates, bigDates(races).map((d) => el('li', {},
-      el('span', { class: 'big-dates__when' }, d.when),
-      el('span', { class: 'big-dates__name' }, d.name))));
-    render(finaleNote, moment.phase === 'before' ? `First points ${dateRange(first.start)}` : `${SEASON} season`);
-    setNav({ note: countdownNote(moment) });
-  });
-
-  document.body.classList.add('home-dark');
-  app.classList.add('page--bleed');
-  setNav({
-    segments: [],
-    tabs: [
-      { label: 'Overview', href: '#top', active: true },
-      { label: 'Scoring', href: '#format' },
-      { label: 'Big dates', href: '#dates' },
-      { label: 'Grand Tours', href: '#grand-tours' },
-      { label: 'How it works', href: '#how' },
-    ],
-    matchup: { players: [{ name: 'You', slot: 0 }, { name: 'Your rival', slot: 1 }] },
-  });
-  setHeaderAction(signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
-
   const step = (n, tone, title, text) => el('div', { class: `how-step how-step--${tone}` },
     el('span', { class: 'how-step__num' }, n),
     el('h3', { class: 'how-step__title' }, title),
     el('p', { class: 'how-step__text' }, text));
 
-  return [
-    problems,
-    el('section', { id: 'top', class: 'hype-wrap hype-hero' },
-      el('p', { class: 'hype-eyebrow' }, `${SEASON} season · Head-to-head fantasy cycling`),
-      el('h1', { class: 'hype-title' }, 'One rival.', el('br'), '60 races.', el('br'), el('span', { class: 'hype-accent' }, 'One title.')),
-      el('p', { class: 'hype-text' },
-        'No standings table, no strangers. You and one rival split the peloton in a draft, then every top-10 finish from January to October swings the lead between you.'),
-      el('div', { class: 'hype-actions' },
-        signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
-        el('span', { class: 'hype-note' }, 'Sign in with Google. Strictly one on one.')),
-      stats,
-      stripe()),
+  const sections = [
     el('section', { id: 'format', class: 'hype-wrap hype-section' },
       el('p', { class: 'hype-eyebrow' }, 'The format'),
       el('h2', { class: 'hype-h2' }, 'Three tiers. Top 10 scores.'),
@@ -161,6 +102,86 @@ function welcome() {
       step('01', 'orange', 'Challenge a rival', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
       step('02', 'pink', 'Draft 30 riders', 'Flip a coin for first pick, then take turns. Draft live together or a pick at a time over a few days.'),
       step('03', 'red', 'Score all season', 'Every result moves the gap between you two. Three swaps before each Grand Tour keep a roster fresh.')),
+  ];
+
+  function fill(races) {
+    fillTiers(tierCounts(races));
+    render(grandTours, Object.entries(routes).map(([slug, gt]) => {
+      const race = races.find((r) => r.slug === slug);
+      return el('div', { class: `gt-card gt-card--${gt.tone}` },
+        el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
+        el('span', { class: 'gt-card__name' }, gt.name),
+        el('span', { class: 'gt-card__route' }, gt.route));
+    }));
+    render(dates, bigDates(races).map((d) => el('li', {},
+      el('span', { class: 'big-dates__when' }, d.when),
+      el('span', { class: 'big-dates__name' }, d.name))));
+  }
+  return { sections, fill };
+}
+
+// The header tabs for the guide's sections. `first` is the tab for the top of
+// the page: the cover's overview, or your leagues.
+function guideTabs(first) {
+  return [
+    { label: first, href: '#top', active: true },
+    { label: 'Scoring', href: '#format' },
+    { label: 'Big dates', href: '#dates' },
+    { label: 'Grand Tours', href: '#grand-tours' },
+    { label: 'How it works', href: '#how' },
+  ];
+}
+
+function welcome() {
+  const problems = el('div', { class: 'hype-wrap' });
+  const onError = (message) => render(problems, notice(message));
+  const stats = el('div', { class: 'hype-stats' },
+    stat('Format', 'One on one · 30 riders each'),
+    stat('First points', 'Tour Down Under · Jan 19'),
+    stat('Final points', 'Il Lombardia · Oct 9'));
+  const guide = seasonGuide();
+  const finaleNote = el('span', { class: 'hype-finale__note' }, `${SEASON} season`);
+
+  calendarOnce().then((calendar) => {
+    if (!calendar) return;
+    const races = calendar.races;
+    const moment = seasonMoment(races);
+    const sorted = [...races].sort((a, b) => a.start.localeCompare(b.start));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    render(stats,
+      moment.phase === 'before'
+        ? stat('Days to first points', `${shortName(first)} · ${dateRange(first.start)}`, moment.days)
+        : stat('The season', countdownNote(moment)),
+      stat('Format', 'One on one · 30 riders each'),
+      stat('Final points', `${shortName(last)} · ${dateRange(last.start)}`));
+    guide.fill(races);
+    render(finaleNote, moment.phase === 'before' ? `First points ${dateRange(first.start)}` : `${SEASON} season`);
+    setNav({ note: countdownNote(moment) });
+  });
+
+  document.body.classList.add('home-dark');
+  app.classList.add('page--bleed');
+  setNav({
+    segments: [],
+    tabs: guideTabs('Overview'),
+    matchup: { players: [{ name: 'You', slot: 0 }, { name: 'Your rival', slot: 1 }] },
+  });
+  setHeaderAction(signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
+
+  return [
+    problems,
+    el('section', { id: 'top', class: 'hype-wrap hype-hero' },
+      el('p', { class: 'hype-eyebrow' }, `${SEASON} season · Head-to-head fantasy cycling`),
+      el('h1', { class: 'hype-title' }, 'One rival.', el('br'), '60 races.', el('br'), el('span', { class: 'hype-accent' }, 'One title.')),
+      el('p', { class: 'hype-text' },
+        'No standings table, no strangers. You and one rival split the peloton in a draft, then every top-10 finish from January to October swings the lead between you.'),
+      el('div', { class: 'hype-actions' },
+        signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
+        el('span', { class: 'hype-note' }, 'Sign in with Google. Strictly one on one.')),
+      stats,
+      stripe()),
+    ...guide.sections,
     el('section', { class: 'hype-finale' },
       el('div', { class: 'hype-wrap hype-section' },
         el('h2', { class: 'hype-finale__title' }, 'Ride or', el('br'), 'get dropped.'),
@@ -236,21 +257,16 @@ async function fillGlance(league, uid, slot) {
   }
 }
 
-function datesCard(calendar) {
-  const list = bigDates(calendar.races);
-  if (!list.length) return null;
-  return el('section', { class: 'card big-dates-card' },
-    el('p', { class: 'card__label' }, `${SEASON} · Circle these dates`),
-    el('ol', { class: 'big-dates big-dates--compact' }, list.map((d) => el('li', {},
-      el('span', { class: 'big-dates__when' }, d.when),
-      el('span', { class: 'big-dates__name' }, d.name)))));
-}
-
 async function showLeagues(user) {
   document.body.classList.remove('home-dark');
-  app.classList.remove('page--bleed');
-  setNav({ segments: [], matchup: null, tabs: [{ label: 'Your leagues', href: 'index.html', active: true }, { label: 'Challenge a rival', href: 'create.html' }] });
+  app.classList.add('page--bleed');
+  setNav({
+    segments: [],
+    matchup: null,
+    tabs: [...guideTabs('Your leagues'), { label: 'Challenge a rival', href: 'create.html' }],
+  });
   setHeaderAction(null);
+  const guide = seasonGuide();
 
   const countdown = el('div', { class: 'rival-band__count' });
   const band = el('section', { class: 'rival-band' },
@@ -261,9 +277,10 @@ async function showLeagues(user) {
       countdown),
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
-  const datesSlot = el('div');
   const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
-  render(app, band, list, actions, datesSlot);
+  render(app,
+    el('div', { id: 'top', class: 'hype-wrap home-top' }, band, list, actions),
+    el('div', { class: 'home-guide' }, guide.sections));
 
   calendarOnce().then((calendar) => {
     if (!calendar) return;
@@ -276,7 +293,7 @@ async function showLeagues(user) {
           el('span', { class: 'hype-stat__label' }, moment.phase === 'before' ? 'Days to first points' : 'Days to the next race'),
           el('span', { class: 'hype-stat__value' }, `${shortName(moment.race)} · ${dateRange(moment.race.start)}`)));
     }
-    render(datesSlot, datesCard(calendar));
+    guide.fill(calendar.races);
   });
 
   try {
