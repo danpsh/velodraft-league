@@ -1383,128 +1383,125 @@ a.match-chip:hover { border-color: var(--ink); }
   .pick-log { max-height: none; }
 }
 
-/* ---------- Home: the head-to-head pitch (design A) ---------- */
-
-body.home-dark { background: var(--night); color: var(--on-night); }
-body.home-dark .site-footer { background: var(--night); border-top-color: #2e2a20; color: var(--soft-on-dark); }
-body.home-dark .site-footer__row { color: var(--soft-on-dark); }
+/* ---------- Home: the head-to-head pitch ----------
+   Calm and light: the app's cream paper, ink outlines and its own accents
+   (yellow, and red and blue for the two players). No dark slides. */
 .page--bleed { max-width: none; padding: 0; }
 
-.hype-wrap { max-width: 1128px; margin: 0 auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
-.hype-hero { padding-top: 88px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 26px; }
-.hype-section { padding-top: 88px; padding-bottom: 88px; display: flex; flex-direction: column; gap: 18px; }
-.hype-band { background: var(--night-2); border-top: 2px solid var(--night-line); border-bottom: 2px solid var(--night-line); }
-.hype-light { background: #fbf6e9; color: var(--night); }
+.hype-wrap { max-width: 1080px; margin: 0 auto; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
+.hype-hero { padding-top: 56px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 20px; }
+.hype-section { padding-top: 56px; padding-bottom: 56px; display: flex; flex-direction: column; gap: 16px; }
+.hype-band { background: var(--card); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+.hype-light { background: var(--paper); }
 
 .hype-eyebrow {
   margin: 0;
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--orange);
+  color: var(--muted);
 }
-.hype-eyebrow--rust { color: var(--rust); }
+.hype-eyebrow--rust { color: var(--muted); }
 
 .hype-title {
   margin: 0;
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(60px, 10vw, 148px);
-  line-height: 0.92;
+  font-size: clamp(42px, 5.5vw, 72px);
+  line-height: 1;
   text-transform: uppercase;
 }
-.hype-accent { color: var(--orange); }
+.hype-accent { color: var(--red); }
 .hype-h2 {
   margin: 0;
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(42px, 6vw, 84px);
-  line-height: 0.95;
+  font-size: clamp(30px, 3.6vw, 44px);
+  line-height: 1.05;
   text-transform: uppercase;
 }
-.hype-text { margin: 0; max-width: 660px; font-size: 20px; line-height: 1.5; color: #d8cfb8; }
-.hype-text--small { font-size: 17px; color: var(--soft-on-dark); }
-.hype-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.hype-note { font-family: var(--mono); font-size: 13px; color: var(--soft-on-dark); }
-.btn--big { min-height: 54px; padding: 0 28px; font-size: 17px; }
-.home-dark .btn--primary { border-color: var(--yellow); }
+.hype-text { margin: 0; max-width: 640px; font-size: 18px; line-height: 1.55; color: var(--muted-2); }
+.hype-text--small { font-size: 16px; color: var(--soft); }
+.hype-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.hype-note { font-family: var(--mono); font-size: 13px; color: var(--soft); }
+.btn--big { min-height: 50px; padding: 0 24px; font-size: 16px; }
 
-.stripe { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #e8447c 0%, #f2a417 45%, #e2382a 100%); }
+/* A thin rule split between the two players' colours. */
+.stripe { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--red) 0 50%, var(--blue) 50% 100%); }
 
 .hype-stats {
-  margin-top: 24px;
+  margin-top: 8px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 2px;
-  background: var(--night-line);
-  border: 2px solid var(--night-line);
-  border-radius: 8px;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
   overflow: hidden;
 }
-.hype-stat { background: var(--night-2); padding: 22px 26px; display: flex; align-items: center; gap: 16px; }
-.hype-stat__num { font-family: var(--display); font-weight: 700; font-size: 68px; line-height: 0.9; color: var(--on-night); }
+.hype-stat { background: var(--card); padding: 18px 22px; display: flex; align-items: center; gap: 14px; }
+.hype-stat__num { font-family: var(--display); font-weight: 700; font-size: 48px; line-height: 0.9; color: var(--ink); }
 .hype-stat__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.hype-stat__label { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--orange); }
-.hype-stat__value { font-family: var(--display); font-size: 21px; font-weight: 600; text-transform: uppercase; line-height: 1.15; }
+.hype-stat__label { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.hype-stat__value { font-family: var(--display); font-size: 19px; font-weight: 600; text-transform: uppercase; line-height: 1.15; }
 
-.tiers, .gt-cards { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px; }
+/* Tier and Grand Tour cards: light, ink outline, a coloured bar on top. */
+.tiers, .gt-cards { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .tier, .gt-card {
-  background: var(--night-2);
-  border: 2px solid var(--night-line);
-  border-top: 8px solid var(--orange);
-  border-radius: 8px;
-  padding: 30px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-top: 6px solid var(--yellow);
+  border-radius: 6px;
+  padding: 22px 24px;
 }
-.hype-band .gt-card { background: var(--night); display: flex; flex-direction: column; gap: 8px; }
-.tier--2, .gt-card--pink { border-top-color: var(--pink); }
-.tier--3, .gt-card--red { border-top-color: var(--hot); }
-.gt-card--yellow { border-top-color: var(--yellow); }
-.tier__label, .gt-card__when { margin: 0; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--orange); }
-.tier--2 .tier__label, .gt-card--pink .gt-card__when { color: #ff7fa5; }
-.tier--3 .tier__label, .gt-card--red .gt-card__when { color: #ff6b5e; }
-.gt-card--yellow .gt-card__when { color: var(--yellow); }
-.tier__num { margin: 16px 0 0; font-family: var(--display); font-weight: 700; font-size: 112px; line-height: 0.85; }
-.tier__scale { margin: 10px 0 0; font-size: 15px; color: var(--soft-on-dark); }
-.tier__about { margin: 20px 0 0; font-size: 17px; }
-.gt-card__name { font-family: var(--display); font-size: 32px; font-weight: 700; text-transform: uppercase; line-height: 1.05; }
-.gt-card__route { font-size: 16px; color: var(--soft-on-dark); }
+.gt-card { display: flex; flex-direction: column; gap: 6px; }
+.hype-band .gt-card { background: var(--paper); }
+.tier--2 { border-top-color: var(--red); }
+.tier--3 { border-top-color: var(--blue); }
+.gt-card--pink, .gt-card--yellow, .gt-card--red { border-top-color: var(--ink); }
+.tier__label, .gt-card__when { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.tier__num { margin: 12px 0 0; font-family: var(--display); font-weight: 700; font-size: 72px; line-height: 0.9; }
+.tier__scale { margin: 8px 0 0; font-size: 15px; color: var(--soft); }
+.tier__about { margin: 16px 0 0; font-size: 16px; }
+.gt-card__name { font-family: var(--display); font-size: 28px; font-weight: 700; text-transform: uppercase; line-height: 1.05; }
+.gt-card__route { font-size: 15px; color: var(--soft); }
 
 .big-dates {
   list-style: none;
-  margin: 20px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  column-gap: 64px;
+  column-gap: 56px;
 }
-.big-dates li { display: flex; align-items: baseline; gap: 22px; padding: 15px 0; border-top: 2px solid #ddd3b8; }
-.big-dates__when { width: 156px; flex: none; font-family: var(--mono); font-size: 13.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
-.big-dates__name { font-family: var(--display); font-size: 28px; font-weight: 600; text-transform: uppercase; line-height: 1.1; }
+.big-dates li { display: flex; align-items: baseline; gap: 20px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+.big-dates__when { width: 140px; flex: none; font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.big-dates__name { font-family: var(--display); font-size: 22px; font-weight: 600; text-transform: uppercase; line-height: 1.15; }
 
-.how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 36px; }
-.how-step { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--night-line); padding-top: 22px; }
-.how-step__num { font-family: var(--display); font-weight: 700; font-size: 60px; line-height: 0.9; color: var(--orange); }
-.how-step--pink .how-step__num { color: var(--pink); }
-.how-step--red .how-step__num { color: var(--hot); }
-.how-step__title { margin: 0; font-family: var(--display); font-weight: 600; font-size: 27px; text-transform: uppercase; }
-.how-step__text { margin: 0; font-size: 17px; line-height: 1.5; color: var(--soft-on-dark); }
+.how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.how-step { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 2px solid var(--ink); border-radius: 6px; padding: 22px 24px; }
+.how-step__num { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 0.9; color: var(--red); }
+.how-step--pink .how-step__num { color: var(--blue); }
+.how-step--red .how-step__num { color: var(--ink); }
+.how-step__title { margin: 0; font-family: var(--display); font-weight: 600; font-size: 24px; text-transform: uppercase; }
+.how-step__text { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted-2); }
 
-.hype-finale { background: var(--orange); color: var(--night); }
-.hype-finale .hype-section { padding-top: 104px; padding-bottom: 104px; gap: 30px; }
-.hype-finale__title { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(60px, 10vw, 150px); line-height: 0.9; text-transform: uppercase; }
-.hype-finale__note { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.hype-finale { background: var(--card); border-top: 2px solid var(--ink); }
+.hype-finale .hype-section { gap: 20px; }
+.hype-finale__title { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(32px, 4vw, 48px); line-height: 1; text-transform: uppercase; }
+.hype-finale__note { font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
 /* ---------- Home: your rivalries (signed in) ---------- */
 
-.rival-band { background: var(--night); color: var(--on-night); border-radius: 6px; padding: 30px 30px 24px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 22px; }
+.rival-band { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; padding: 26px 28px 22px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 18px; }
 .rival-band__row { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-end; justify-content: space-between; }
-.rival-band__title { margin: 8px 0 0; font-family: var(--display); font-weight: 700; font-size: clamp(44px, 6vw, 68px); line-height: 0.9; text-transform: uppercase; }
+.rival-band__title { margin: 6px 0 0; font-family: var(--display); font-weight: 700; font-size: clamp(34px, 4.5vw, 52px); line-height: 1; text-transform: uppercase; }
 .rival-band__count { display: flex; align-items: center; gap: 14px; }
-.rival-band__num { font-family: var(--display); font-weight: 700; font-size: 60px; line-height: 0.9; }
+.rival-band__num { font-family: var(--display); font-weight: 700; font-size: 48px; line-height: 0.9; }
 .rival-band__text { display: flex; flex-direction: column; gap: 3px; }
-.rival-band .stripe { height: 8px; }
 .rival-actions { margin: 16px 0 24px; }
 /* Signed-in home: the header tabs switch between your leagues and one part
    of the season guide. Every tab has the same shape: the dark title band, then
@@ -1512,48 +1509,15 @@ body.home-dark .site-footer__row { color: var(--soft-on-dark); }
    text on cream uses darker shades so it stays readable. */
 .home-top { padding-top: 32px; padding-bottom: 56px; }
 .home-top[hidden] { display: none; }
-.rival-band__intro { margin: 0; max-width: 660px; font-size: 17px; line-height: 1.5; color: #d8cfb8; }
-.home-pane .tiers, .home-pane .gt-cards { margin-top: 0; gap: 16px; }
-.home-pane .tier, .home-pane .gt-card {
-  background: var(--card);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  border-top: 8px solid var(--orange);
-  padding: 24px;
-}
-.home-pane .tier--2, .home-pane .gt-card--pink { border-top-color: var(--pink); }
-.home-pane .tier--3, .home-pane .gt-card--red { border-top-color: var(--hot); }
-.home-pane .gt-card--yellow { border-top-color: var(--yellow); }
-.home-pane .gt-card { display: flex; flex-direction: column; gap: 8px; }
-.home-pane .tier__label, .home-pane .gt-card__when { color: var(--rust); }
-.home-pane .tier--2 .tier__label, .home-pane .gt-card--pink .gt-card__when { color: #b0245a; }
-.home-pane .tier--3 .tier__label, .home-pane .gt-card--red .gt-card__when { color: #b3261e; }
-.home-pane .gt-card--yellow .gt-card__when { color: #7a5a00; }
-.home-pane .tier__num { font-size: 96px; }
-.home-pane .tier__scale, .home-pane .gt-card__route { color: var(--soft); }
-.home-pane__body--dates {
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  padding: 8px 28px 16px;
-}
-.home-pane .big-dates { margin-top: 0; }
-.home-pane .big-dates li { border-top-color: var(--line-2); }
+.rival-band__intro { margin: 0; max-width: 640px; font-size: 16px; line-height: 1.5; color: var(--muted-2); }
+.home-pane .tiers, .home-pane .gt-cards, .home-pane .big-dates { margin-top: 0; }
+.home-pane .gt-card { background: var(--card); }
+.home-pane__body--dates { background: var(--card); border: 2px solid var(--ink); border-radius: 6px; padding: 6px 24px 12px; }
 .home-pane .big-dates li:first-child, .home-pane .big-dates li:nth-child(2) { border-top: 0; }
-.home-pane .how-steps { gap: 16px; }
-.home-pane .how-step {
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  padding: 24px;
-}
-.home-pane .how-step__num { color: var(--rust); }
-.home-pane .how-step--pink .how-step__num { color: #b0245a; }
-.home-pane .how-step--red .how-step__num { color: #b3261e; }
-.home-pane .how-step__text { color: var(--muted); }
 @media (max-width: 720px) {
   .home-pane__body--dates { padding: 4px 16px 10px; }
-  .home-pane .big-dates li:nth-child(2) { border-top: 2px solid var(--line-2); }
+  .home-pane .big-dates li:nth-child(2) { border-top: 1px solid var(--line-2); }
+}
 }
 html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
 
@@ -1589,14 +1553,14 @@ html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
   .site-tabs__row { padding: 0 8px; }
   .site-tabs__note { display: none; }
   .hype-wrap { padding-left: 18px; padding-right: 18px; }
-  .hype-hero { padding-top: 48px; padding-bottom: 44px; }
-  .hype-section { padding-top: 60px; padding-bottom: 60px; }
-  .hype-text { font-size: 18px; }
-  .hype-stat__num { font-size: 54px; }
-  .tier__num { font-size: 88px; }
-  .big-dates__when { width: 104px; }
-  .big-dates__name { font-size: 22px; }
-  .rival-band { padding: 22px 18px 18px; }
+  .hype-hero { padding-top: 36px; padding-bottom: 32px; }
+  .hype-section { padding-top: 40px; padding-bottom: 40px; }
+  .hype-text { font-size: 17px; }
+  .hype-stat__num { font-size: 42px; }
+  .tier__num { font-size: 60px; }
+  .big-dates__when { width: 100px; }
+  .big-dates__name { font-size: 19px; }
+  .rival-band { padding: 20px 18px 18px; }
 }
 
 @media (max-width: 560px) {
