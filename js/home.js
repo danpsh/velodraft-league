@@ -81,27 +81,45 @@ function seasonGuide() {
     el('h3', { class: 'how-step__title' }, title),
     el('p', { class: 'how-step__text' }, text));
 
-  const sections = [
+  const steps = el('div', { class: 'how-steps' },
+    step('01', 'orange', 'Challenge a rival', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
+    step('02', 'pink', 'Draft 30 riders', 'Flip a coin for first pick, then take turns. Draft live together or a pick at a time over a few days.'),
+    step('03', 'red', 'Score all season', 'Every result moves the gap between you two. Three swaps before each Grand Tour keep a roster fresh.'));
+
+  // The guide's parts: heading, intro and content of each section. The
+  // signed-in homepage shows one part per tab; the cover builds its sections
+  // from them. Use one or the other: a part's content can only be in one place.
+  const parts = {
+    scoring: {
+      eyebrow: 'The format', title: 'Three tiers. Top 10 scores.', body: tiers,
+      text: 'Every stage of a stage race pays out. Three swaps before each Grand Tour keep a roster alive.',
+    },
+    'grand-tours': {
+      eyebrow: 'Grand Tours', title: 'Three more head-to-heads', body: grandTours,
+      text: 'Same rival, separate drafts. Once a start list is out, you each draft 20 riders. Stage results, GC and the jerseys all score.',
+    },
+    dates: { eyebrow: `${SEASON} · Circle these dates`, title: 'The big ten', body: dates },
+    how: { eyebrow: 'How it works', title: 'Challenge, draft, score', body: steps },
+  };
+
+  const coverSections = () => [
     el('section', { id: 'format', class: 'hype-wrap hype-section' },
-      el('p', { class: 'hype-eyebrow' }, 'The format'),
-      el('h2', { class: 'hype-h2' }, 'Three tiers. Top 10 scores.'),
+      el('p', { class: 'hype-eyebrow' }, parts.scoring.eyebrow),
+      el('h2', { class: 'hype-h2' }, parts.scoring.title),
       tiers,
-      el('p', { class: 'hype-text hype-text--small' }, 'Every stage of a stage race pays out. Three swaps before each Grand Tour keep a roster alive.')),
+      el('p', { class: 'hype-text hype-text--small' }, parts.scoring.text)),
     el('section', { id: 'grand-tours', class: 'hype-band' },
       el('div', { class: 'hype-wrap hype-section' },
-        el('p', { class: 'hype-eyebrow' }, 'Grand Tours'),
-        el('h2', { class: 'hype-h2' }, 'Three more head-to-heads'),
-        el('p', { class: 'hype-text hype-text--small' }, 'Same rival, separate drafts. Once a start list is out, you each draft 20 riders. Stage results, GC and the jerseys all score.'),
+        el('p', { class: 'hype-eyebrow' }, parts['grand-tours'].eyebrow),
+        el('h2', { class: 'hype-h2' }, parts['grand-tours'].title),
+        el('p', { class: 'hype-text hype-text--small' }, parts['grand-tours'].text),
         grandTours)),
     el('section', { id: 'dates', class: 'hype-light' },
       el('div', { class: 'hype-wrap hype-section' },
-        el('p', { class: 'hype-eyebrow hype-eyebrow--rust' }, `${SEASON} · Circle these dates`),
-        el('h2', { class: 'hype-h2' }, 'The big ten'),
+        el('p', { class: 'hype-eyebrow hype-eyebrow--rust' }, parts.dates.eyebrow),
+        el('h2', { class: 'hype-h2' }, parts.dates.title),
         dates)),
-    el('section', { id: 'how', class: 'hype-wrap hype-section how-steps' },
-      step('01', 'orange', 'Challenge a rival', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
-      step('02', 'pink', 'Draft 30 riders', 'Flip a coin for first pick, then take turns. Draft live together or a pick at a time over a few days.'),
-      step('03', 'red', 'Score all season', 'Every result moves the gap between you two. Three swaps before each Grand Tour keep a roster fresh.')),
+    el('section', { id: 'how', class: 'hype-wrap hype-section' }, steps),
   ];
 
   function fill(races) {
@@ -117,7 +135,7 @@ function seasonGuide() {
       el('span', { class: 'big-dates__when' }, d.when),
       el('span', { class: 'big-dates__name' }, d.name))));
   }
-  return { sections, fill };
+  return { parts, coverSections, fill };
 }
 
 // The cover's header tabs: each scrolls to its section.
@@ -180,7 +198,7 @@ function welcome() {
         el('span', { class: 'hype-note' }, 'Sign in with Google. Strictly one on one.')),
       stats,
       stripe()),
-    ...guide.sections,
+    ...guide.coverSections(),
     el('section', { class: 'hype-finale' },
       el('div', { class: 'hype-wrap hype-section' },
         el('h2', { class: 'hype-finale__title' }, 'Ride or', el('br'), 'get dropped.'),
@@ -292,21 +310,31 @@ async function showLeagues(user) {
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
   const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
-  const [scoring, grandTours, dates, how] = guide.sections;
+  // Every tab has the same shape: a dark band with its title, then content on
+  // the paper background, like the rest of the app.
+  const pane = (id) => {
+    const part = guide.parts[id];
+    return el('div', { class: 'hype-wrap home-top home-pane', id: `pane-${id}` },
+      el('section', { class: 'rival-band' },
+        el('div', {},
+          el('p', { class: 'hype-eyebrow' }, part.eyebrow),
+          el('h1', { class: 'rival-band__title' }, part.title)),
+        part.text ? el('p', { class: 'rival-band__intro' }, part.text) : null,
+        stripe()),
+      el('div', { class: `home-pane__body home-pane__body--${id}` }, part.body));
+  };
   const views = {
-    leagues: el('div', { class: 'hype-wrap home-top' }, band, list, actions),
-    scoring: el('div', { class: 'home-guide' }, scoring),
-    dates: el('div', { class: 'home-guide' }, dates),
-    'grand-tours': el('div', { class: 'home-guide' }, grandTours),
-    how: el('div', { class: 'home-guide' }, how),
+    leagues: el('div', { class: 'hype-wrap home-top', id: 'pane-leagues' }, band, list, actions),
+    scoring: pane('scoring'),
+    dates: pane('dates'),
+    'grand-tours': pane('grand-tours'),
+    how: pane('how'),
   };
   render(app, Object.values(views));
   const showView = () => {
     const wanted = location.hash.slice(1);
     const current = views[wanted] ? wanted : 'leagues';
     Object.entries(views).forEach(([id, node]) => { node.hidden = id !== current; });
-    // The guide's sections are dark: the page around them goes dark too.
-    document.body.classList.toggle('home-dark', current !== 'leagues');
     setNav({ tabs: homeTabs(current) });
     window.scrollTo(0, 0);
   };

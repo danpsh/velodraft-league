@@ -1506,11 +1506,55 @@ body.home-dark .site-footer__row { color: var(--soft-on-dark); }
 .rival-band__text { display: flex; flex-direction: column; gap: 3px; }
 .rival-band .stripe { height: 8px; }
 .rival-actions { margin: 16px 0 24px; }
-/* Signed-in home: the header tabs switch between your leagues and one section
-   of the season guide at a time, each section on its own dark band. */
+/* Signed-in home: the header tabs switch between your leagues and one part
+   of the season guide. Every tab has the same shape: the dark title band, then
+   light cards on paper, with the cover's accent colours as top bars. Accent
+   text on cream uses darker shades so it stays readable. */
 .home-top { padding-top: 32px; padding-bottom: 56px; }
-.home-guide { background: var(--night); color: var(--on-night); }
-.home-guide[hidden], .home-top[hidden] { display: none; }
+.home-top[hidden] { display: none; }
+.rival-band__intro { margin: 0; max-width: 660px; font-size: 17px; line-height: 1.5; color: #d8cfb8; }
+.home-pane .tiers, .home-pane .gt-cards { margin-top: 0; gap: 16px; }
+.home-pane .tier, .home-pane .gt-card {
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-top: 8px solid var(--orange);
+  padding: 24px;
+}
+.home-pane .tier--2, .home-pane .gt-card--pink { border-top-color: var(--pink); }
+.home-pane .tier--3, .home-pane .gt-card--red { border-top-color: var(--hot); }
+.home-pane .gt-card--yellow { border-top-color: var(--yellow); }
+.home-pane .gt-card { display: flex; flex-direction: column; gap: 8px; }
+.home-pane .tier__label, .home-pane .gt-card__when { color: var(--rust); }
+.home-pane .tier--2 .tier__label, .home-pane .gt-card--pink .gt-card__when { color: #b0245a; }
+.home-pane .tier--3 .tier__label, .home-pane .gt-card--red .gt-card__when { color: #b3261e; }
+.home-pane .gt-card--yellow .gt-card__when { color: #7a5a00; }
+.home-pane .tier__num { font-size: 96px; }
+.home-pane .tier__scale, .home-pane .gt-card__route { color: var(--soft); }
+.home-pane__body--dates {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 28px 16px;
+}
+.home-pane .big-dates { margin-top: 0; }
+.home-pane .big-dates li { border-top-color: var(--line-2); }
+.home-pane .big-dates li:first-child, .home-pane .big-dates li:nth-child(2) { border-top: 0; }
+.home-pane .how-steps { gap: 16px; }
+.home-pane .how-step {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 24px;
+}
+.home-pane .how-step__num { color: var(--rust); }
+.home-pane .how-step--pink .how-step__num { color: #b0245a; }
+.home-pane .how-step--red .how-step__num { color: #b3261e; }
+.home-pane .how-step__text { color: var(--muted); }
+@media (max-width: 720px) {
+  .home-pane__body--dates { padding: 4px 16px 10px; }
+  .home-pane .big-dates li:nth-child(2) { border-top: 2px solid var(--line-2); }
+}
 html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
 
 .league-card__glance:empty { display: none; }
