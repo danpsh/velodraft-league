@@ -401,3 +401,27 @@ test('the real 2027 list: every scorer once, written as ProCyclingStats writes t
   assert.equal(pool[0].name, 'Tadej Pogačar');
   assert.equal(pool.find((r) => riderKey(r.name) === 'mathieu van der poel').name, 'Mathieu van der Poel');
 });
+
+test('a finish under a longer or shorter form of a drafted name scores, when there is no doubt', async () => {
+  const { computeAnnual, sameRider, norm } = await import('../js/annual-engine.js');
+  assert.ok(sameRider(norm('Ivo Emanuel Alves Oliveira'), norm('Ivo Oliveira')));
+  assert.ok(!sameRider(norm('Rui Oliveira'), norm('Ivo Oliveira')));
+  assert.ok(!sameRider(norm('Oliveira'), norm('Ivo Oliveira')));
+  const schedule = [{ race_name: 'R1', tier: 'Tier 1' }, { race_name: 'R2', tier: 'Tier 1' }];
+  const row = (date, race, names) => Object.fromEntries([['Date', date], ['Race Name', race],
+    ...['1st', '2nd', '3rd'].map((c, i) => [c, names[i] || ''])]);
+  const results = [
+    row('2027-03-01', 'R1', ['Juan Ayuso Pesquera', 'Ivo Emanuel Alves Oliveira', 'Jefferson Alveiro Cepeda']),
+    row('2027-03-02', 'R2', ['Jefferson Cepeda', 'Magnus Cort Nielsen', 'Magnus Cort']),
+  ];
+  const entries = [
+    { name: 'Juan Ayuso', owner: 'a' },         // longer form in the results: scores
+    { name: 'Ivo Oliveira', owner: 'b' },       // longer form: scores
+    { name: 'Jefferson Cepeda', owner: 'a' },   // "Jefferson Cepeda" is also in the results as it is: only that counts
+    { name: 'Magnus Cort', owner: 'b' },        // likewise: "Magnus Cort Nielsen" is not merged
+  ];
+  const data = computeAnnual({ owners: ['a', 'b'], entries, schedule, results, defaultYear: 2027 });
+  const pts = (who) => data.history.filter((h) => h.owner === who).map((h) => `${h.rider}:${h.pts}`).sort();
+  assert.deepEqual(pts('a'), ['Jefferson Cepeda:30', 'Juan Ayuso:30']);
+  assert.deepEqual(pts('b'), ['Ivo Oliveira:27', 'Magnus Cort:24']);
+});
