@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { loadRiderPool } from './feed.js';
 import { describeLeague, excludedRiders, SEASON } from './league-model.js';
-import { describeDraft, riderKey, pickerFor, PICKS_EACH } from './draft-model.js';
+import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders } from './draft-model.js';
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -38,7 +38,48 @@ const state = {
   poolYear: '',        // the season those points are from, e.g. '2026'
   statusInView: true,  // whether the big pick banner is on screen
   copiedUntil: 0,      // the nudge button says "Copied" until then
+  team: '',            // team filter: '' = all teams
+  onlyShortlist: false,
+  shortlist: new Set(), // rider keys starred to keep an eye on (this browser only)
+  forceTyped: false,   // the player chose to draft a typed name despite close matches
 };
+
+// The shortlist lives in this browser only, per league: a light convenience,
+// not league data. Storage can be missing or full, so every use is guarded.
+const SHORTLIST_KEY = `velodraft-shortlist-${leagueId}`;
+function loadShortlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || '[]');
+    return new Set(Array.isArray(saved) ? saved : []);
+  } catch (error) {
+    return new Set();
+  }
+}
+function saveShortlist() {
+  try {
+    localStorage.setItem(SHORTLIST_KEY, JSON.stringify([...state.shortlist]));
+  } catch (error) {
+    // Not saved: it still works until the page is closed.
+  }
+}
+function toggleShortlist(key) {
+  if (state.shortlist.has(key)) state.shortlist.delete(key);
+  else state.shortlist.add(key);
+  saveShortlist();
+  paintRiders(view());
+}
+
+function starButton(rider) {
+  const on = state.shortlist.has(rider.key);
+  return el('button', {
+    class: 'star' + (on ? ' star--on' : ''),
+    type: 'button',
+    'aria-pressed': String(on),
+    'aria-label': `${on ? 'Remove' : 'Add'} ${rider.name} ${on ? 'from' : 'to'} your shortlist`,
+    title: on ? 'On your shortlist' : 'Add to your shortlist',
+    onclick: () => toggleShortlist(rider.key),
+  }, el('span', { 'aria-hidden': 'true' }, on ? '★' : '☆'));
+}
 let stopWatching = null;
 let ui = null;
 const baseTitle = `Draft room · VeloDraft League`;
@@ -289,15 +330,19 @@ const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : ''
 
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
+  ui.shortToggle.setAttribute('aria-pressed', String(state.onlyShortlist));
+  ui.shortToggle.textContent = `★ Shortlist${state.shortlist.size ? ` (${state.shortlist.size})` : ''}`;
   const query = riderKey(state.search);
   const leftOut = new Set(state.league.excluded || []);
-  const open = state.pool.filter((r) => !v.taken.has(r.key));
+  const open = state.pool.filter((r) => !v.taken.has(r.key)
+    && (!state.team || r.team === state.team)
+    && (!state.onlyShortlist || state.shortlist.has(r.key)));
   // A search finds riders by name, or a whole team by its name.
   const matches = query ? open.filter((r) => r.key.includes(query) || r.teamKey.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
   const rows = matches.slice(0, limit).map((rider) => riderRow({
     rank: rider.rank, name: rider.name, team: rider.team, pts: rider.pts, note: winsNote(rider.wins),
-    action: draftButton(rider, v),
+    action: el('span', { class: 'rider-row__actions' }, starButton(rider), draftButton(rider, v)),
   }));
 
   const extras = [];
@@ -312,8 +357,24 @@ function paintRiders(v) {
   if (leftOut.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
   } else if (typed.length >= 3 && !known && !isTeam) {
+    // Before offering a name that is not on the list, suggest listed riders
+    // it is close to: a misspelt pick would never score.
+    const close = matches.length || state.forceTyped ? [] : closeRiders(state.pool, typed);
     if (v.taken.has(query)) {
       extras.push(el('p', { class: 'field__hint' }, `${typed} has already been drafted.`));
+    } else if (matches.length && !state.forceTyped) {
+      extras.push(el('p', { class: 'field__hint' }, 'Pick from the list above, or type the full name to draft a rider who is not on it.'));
+    } else if (close.length) {
+      extras.push(el('div', { class: 'did-you-mean' },
+        el('p', { class: 'field__hint' }, `No rider called “${typed}” on the list. Did you mean:`),
+        el('div', { class: 'did-you-mean__list' }, close.map((r) => el('button', {
+          class: 'btn btn--small', type: 'button',
+          onclick: () => { state.search = r.name; ui.search.value = r.name; state.armed = null; paintRiders(view()); },
+        }, v.taken.has(r.key) ? `${r.name} (drafted)` : r.name))),
+        el('button', {
+          class: 'link-button', type: 'button',
+          onclick: () => { state.forceTyped = true; paintRiders(view()); },
+        }, `None of these: draft “${typed}” as typed`)));
     } else {
       extras.push(el('div', { class: 'rider-row rider-row--custom' },
         el('span', { class: 'rider-row__main' },
@@ -326,7 +387,10 @@ function paintRiders(v) {
     extras.push(el('p', { class: 'field__hint' }, `Left out of this league: ${excludedRiders(state.league).map((r) => r.name).join(', ')}.`));
   }
   if (!matches.length && !extras.length) {
-    extras.push(el('p', { class: 'field__hint' }, query ? 'No riders match that search.' : 'No riders left on the list.'));
+    let empty = query ? 'No riders match that search.' : 'No riders left on the list.';
+    if (!query && state.onlyShortlist) empty = state.shortlist.size ? 'Everyone on your shortlist has been drafted.' : 'Your shortlist is empty. Tap ☆ next to a rider to add them.';
+    else if (!query && state.team) empty = `No riders left from ${state.team}.`;
+    extras.push(el('p', { class: 'field__hint' }, empty));
   }
   if (state.poolError) {
     extras.unshift(el('p', { class: 'field__hint' }, 'The rider list could not be loaded. You can still draft riders by typing their names.'));
@@ -419,7 +483,20 @@ function build() {
     class: 'input', type: 'search', placeholder: 'Search a rider or team',
     'aria-label': 'Search riders', autocomplete: 'off',
   });
-  search.addEventListener('input', () => { state.search = search.value; state.armed = null; paintRiders(view()); });
+  search.addEventListener('input', () => {
+    state.search = search.value; state.armed = null; state.forceTyped = false; paintRiders(view());
+  });
+  // Filters: one team, or just your shortlist.
+  const teamFilter = el('select', { class: 'input input--select', 'aria-label': 'Filter by team' },
+    el('option', { value: '' }, 'All teams'));
+  teamFilter.addEventListener('change', () => { state.team = teamFilter.value; state.armed = null; paintRiders(view()); });
+  const shortToggle = el('button', { class: 'btn btn--small filter-toggle', type: 'button', 'aria-pressed': 'false' }, '★ Shortlist');
+  shortToggle.addEventListener('click', () => {
+    state.onlyShortlist = !state.onlyShortlist;
+    state.armed = null;
+    paintRiders(view());
+  });
+  const filters = el('div', { class: 'draft-filters' }, teamFilter, shortToggle);
   const riders = el('div');
   const rosters = el('div');
   const log = el('div');
@@ -434,14 +511,15 @@ function build() {
   const board = el('div', { class: 'draft-board', hidden: true },
     tabBar,
     el('section', { class: 'card draft-panel draft-panel--riders' },
-      el('p', { class: 'card__label' }, 'Available riders'), search, riders),
+      el('p', { class: 'card__label' }, 'Available riders'), search, filters, riders),
     el('div', { class: 'draft-side' },
       el('section', { class: 'card draft-panel draft-panel--rosters' },
         el('p', { class: 'card__label' }, 'Rosters'), rosters),
       el('section', { class: 'card draft-panel draft-panel--log' },
         el('p', { class: 'card__label' }, 'Picks so far'), log)));
   const turnbar = el('div', { class: 'turnbar', 'aria-hidden': 'true' });
-  ui = { problems, status, undo, lobby, search, riders, rosters, log, board, tabs, turnbar };
+  ui = { problems, status, undo, lobby, search, teamFilter, shortToggle, riders, rosters, log, board, tabs, turnbar };
+  state.shortlist = loadShortlist();
 
   render(app,
     problems,
@@ -493,6 +571,8 @@ async function open(user) {
           .map((r, i) => ({ ...r, rank: i + 1 }));
         state.ptsByKey = new Map(state.pool.map((r) => [r.key, r.pts || 0]));
         state.poolYear = ((pool.basedOn || '').match(/\d{4}/) || [''])[0];
+        const teams = [...new Set(state.pool.map((r) => r.team).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        render(ui.teamFilter, el('option', { value: '' }, 'All teams'), teams.map((t) => el('option', { value: t }, t)));
         paint();
       })
       .catch((error) => { console.error(error); state.poolError = true; paint(); });

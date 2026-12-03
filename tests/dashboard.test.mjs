@@ -112,3 +112,15 @@ test('the example league: made-up players, a legal draft, real results', () => {
   assert.ok(ex.results.length > 150);
   assert.doesNotMatch(JSON.stringify({ players: ex.players, about: ex.about }), /Daniel|Tanner/);
 });
+
+test('close riders: a typed name one letter off finds the listed rider', async () => {
+  const { closeRiders, riderKey } = await import('../js/draft-model.js');
+  const pool = ['Tom Pidcock', 'Wout van Aert', 'Remco Evenepoel', 'Tom Gloag'].map((name, i) => ({ name, key: riderKey(name), pts: 100 - i }));
+  const names = (typed) => closeRiders(pool, typed).map((r) => r.name);
+  assert.deepEqual(names('Tom Pidock'), ['Tom Pidcock']);
+  assert.deepEqual(names('pidcok'), ['Tom Pidcock']);
+  assert.deepEqual(names('Evenpoel'), ['Remco Evenepoel']);
+  assert.deepEqual(names('Wout van Aerts'), ['Wout van Aert']);
+  assert.deepEqual(names('Tom'), []);   // words under four letters do not count
+  assert.deepEqual(names('Somebody New'), []);
+});
