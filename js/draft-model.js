@@ -222,3 +222,40 @@ export function mergeRiderPool(scorers, teams) {
   }
   return [...pool.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.name.localeCompare(b.name));
 }
+
+// Riders on the list whose name is close to what was typed: a word of four
+// letters or more that matches one of theirs exactly or with one letter
+// wrong, missing or extra ("pidock" for Pidcock). Used to suggest the listed
+// rider before anyone drafts a misspelt name. Best matches first.
+export function closeRiders(pool, typed, limit = 3) {
+  const words = riderKey(typed).split(' ').filter((w) => w.length >= 4);
+  if (!words.length) return [];
+  const scored = [];
+  for (const rider of pool) {
+    const theirs = rider.key.split(' ');
+    let score = 0;
+    for (const w of words) {
+      if (theirs.includes(w)) score += 2;
+      else if (theirs.some((t) => t.length >= 4 && oneEditApart(w, t))) score += 1;
+    }
+    if (score) scored.push([score, rider]);
+  }
+  return scored.sort((a, b) => b[0] - a[0] || (b[1].pts || 0) - (a[1].pts || 0)).slice(0, limit).map(([, r]) => r);
+}
+
+function oneEditApart(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i += 1; j += 1; continue; }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else { i += 1; j += 1; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}

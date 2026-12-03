@@ -95,11 +95,11 @@ function paintWindow(v) {
   if (v.open) {
     label = 'Transfer window open';
     title = `Before the ${v.open.race}`;
-    text = `Closes ${when(v.open.closes)}. You have used ${v.used} of ${SWAPS_PER_WINDOW} swaps. Swaps take effect when the race starts.`;
+    text = `Closes when the ${v.open.race} starts: ${when(v.open.closes)} your time. You have used ${v.used} of ${SWAPS_PER_WINDOW} swaps. Swaps take effect when the race starts.`;
   } else if (v.upcoming) {
     label = 'Next transfer window';
     title = `Before the ${v.upcoming.race}`;
-    text = `Opens ${when(v.upcoming.opens)} and closes ${when(v.upcoming.closes)}, your time. ${SWAPS_PER_WINDOW} swaps each.`;
+    text = `Opens ${when(v.upcoming.opens)} your time, four days before the ${v.upcoming.race}, and closes when the race starts (${when(v.upcoming.closes)}). ${SWAPS_PER_WINDOW} swaps each.`;
   } else {
     label = 'Transfers';
     title = 'All windows have closed';
