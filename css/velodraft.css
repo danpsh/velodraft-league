@@ -1886,13 +1886,19 @@ body.board-big { overflow: hidden; }
 
 /* grand tours, on pale blue */
 .home-band--blue .gt-card { background: var(--card); }
-.gt-card { position: relative; }
-.gt-card__jersey { position: absolute; top: 14px; right: 14px; width: 56px; height: 56px; }
-.gt-card__name, .gt-card__route { padding-right: 64px; }
+/* Grand Tour cards: the race's photo on top, its jersey over the corner */
+.gt-card { position: relative; padding: 0; overflow: hidden; gap: 0; }
+.gt-card__photo { position: relative; aspect-ratio: 16 / 9; background: var(--line-2); }
+.gt-card__photo > img:first-child { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gt-card__photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(27, 26, 21, .55), rgba(27, 26, 21, 0) 45%); pointer-events: none; }
+.gt-card__place { position: absolute; left: 14px; bottom: 10px; z-index: 1; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
+.gt-card__jersey { position: absolute; right: 12px; bottom: -30px; z-index: 2; width: 72px; height: 72px; filter: drop-shadow(0 2px 2px rgba(27, 26, 21, .2)); }
+.gt-card__body { display: flex; flex-direction: column; gap: 6px; padding: 18px 24px 22px; }
+.gt-card__name, .gt-card__route { padding-right: 70px; }
 
 /* first races, on pale yellow, with a road running through */
 .home-band--yellow .race-strip { background: var(--card); }
-.race-road { display: block; width: 100%; height: 28px; margin: 0 0 10px; }
+.race-road { height: 54px; margin: 0 0 12px; border-radius: 6px; background: #6b6f5a url(../assets/photos/road-strip.jpg) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(27, 26, 21, .15); }
 
 @media (max-width: 720px) {
   .home-band { padding: 40px 0; }

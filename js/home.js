@@ -12,6 +12,7 @@ import {
   seasonMoment, bigDates, tierCounts, shortName, dateRange, TIER_POINTS, nextDeadline,
 } from './season-model.js';
 import { TRANSFER_WINDOWS, SWAPS_PER_WINDOW } from './transfer-model.js';
+import { GT_IMAGERY, HOME_PHOTO_CREDITS } from './gt-imagery.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction,
@@ -136,12 +137,11 @@ function seasonGuide() {
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'First races'),
         el('a', { class: 'home-head__aside', href: 'annual.html?example#calendar' }, 'All 60 dates →')),
-      el('img', { class: 'race-road', src: 'assets/art/road.svg', alt: '' }),
+      el('div', { class: 'race-road', 'aria-hidden': 'true' }),
       firstRaces,
       el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
-        el('a', { href: 'https://unsplash.com/photos/L6-l45Y_om0', target: '_blank', rel: 'noopener' }, 'Gardena Pass by Intricate Explorer'),
-        ', ',
-        el('a', { href: 'https://unsplash.com/photos/MXl86dgC_js', target: '_blank', rel: 'noopener' }, 'forest road by Rob Wingate'),
+        [...HOME_PHOTO_CREDITS, ...Object.values(GT_IMAGERY).map((g) => ({ what: g.place, by: g.credit.by, url: g.credit.url }))]
+          .flatMap((c, i) => [i ? ', ' : '', el('a', { href: c.url, target: '_blank', rel: 'noopener' }, `${c.what} by ${c.by}`)]),
         '.'))),
   ];
 
@@ -149,11 +149,19 @@ function seasonGuide() {
     fillTiers(tierCounts(races));
     render(grandTours, Object.entries(routes).map(([slug, gt]) => {
       const race = races.find((r) => r.slug === slug);
+      const art = GT_IMAGERY[slug];
       return el('div', { class: `gt-card gt-card--${gt.tone}` },
-        el('img', { class: 'gt-card__jersey', src: `assets/art/jersey-${slug.split('-')[0]}.svg`, alt: '', width: 56, height: 56 }),
-        el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
-        el('span', { class: 'gt-card__name' }, gt.name),
-        el('span', { class: 'gt-card__route' }, gt.route));
+        art ? el('div', { class: 'gt-card__photo' },
+          el('img', {
+            src: art.photoSmall, srcset: `${art.photoSmall} 600w, ${art.photo} 1200w`,
+            sizes: '(max-width: 720px) 100vw, 400px', alt: art.place, loading: 'lazy', decoding: 'async',
+          }),
+          el('span', { class: 'gt-card__place' }, art.place),
+          el('img', { class: 'gt-card__jersey', src: art.jersey, alt: art.jerseyName, title: art.jerseyName, width: 64, height: 64 })) : null,
+        el('div', { class: 'gt-card__body' },
+          el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
+          el('span', { class: 'gt-card__name' }, gt.name),
+          el('span', { class: 'gt-card__route' }, gt.route)));
     }));
     const ordered = [...races].sort((x, y) => x.start.localeCompare(y.start));
     render(firstRaces, ordered.slice(0, 6).map((r) => el('li', { class: 'race-strip__race' },
