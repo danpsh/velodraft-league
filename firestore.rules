@@ -348,6 +348,27 @@ service cloud.firestore {
                        resource.data.held, resource.data.counts);
         allow delete: if false;
       }
+
+      // ----- League chat -----
+      // The two players can read the chat and post as themselves, once both
+      // have joined. Messages can't be edited; you can delete your own.
+      //   uid        who wrote it (must be you)
+      //   text       1 to 500 characters
+      //   createdAt  the server's time
+      match /messages/{messageId} {
+        allow read: if isPlayer();
+        allow create: if isPlayer()
+          && league().memberIds.size() == 2
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['uid', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isPlayer() && resource.data.uid == request.auth.uid;
+      }
     }
 
     match /invites/{code} {

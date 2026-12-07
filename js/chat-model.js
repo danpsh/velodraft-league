@@ -6,6 +6,9 @@
 
 export const MESSAGE_MAX = 500;
 
+// How many of the latest messages the chat loads.
+export const MESSAGE_LIMIT = 150;
+
 // A message as it will be sent: trimmed, at most two blank lines in a row,
 // and no longer than MESSAGE_MAX. Empty means there is nothing to send.
 export function cleanMessage(text) {
@@ -52,4 +55,32 @@ export function mergeFeed(messages, posts) {
 // Messages from the other player that arrived after `seenAt`.
 export function unreadCount(messages, uid, seenAt) {
   return (messages || []).filter((m) => m.uid !== uid && m.at > (seenAt || 0)).length;
+}
+
+// When you last looked at a league's chat, kept in this browser.
+const seenKey = (leagueId, uid) => `velodraft-chat-seen-${leagueId}-${uid}`;
+export function chatSeenAt(leagueId, uid) {
+  try {
+    return Number(localStorage.getItem(seenKey(leagueId, uid))) || 0;
+  } catch (error) {
+    return 0;
+  }
+}
+export function markChatSeen(leagueId, uid, at) {
+  try {
+    if (at > chatSeenAt(leagueId, uid)) localStorage.setItem(seenKey(leagueId, uid), String(at));
+  } catch (error) {
+    // Not saved: the badge may show again on another page.
+  }
+}
+
+// "Mon 9 Mar" style day headings for the chat, in the viewer's time zone.
+export function chatDay(ms, now = Date.now()) {
+  const d = new Date(ms);
+  const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const today = new Date(now);
+  const yesterday = new Date(now - 86400000);
+  if (sameDay(d, today)) return 'Today';
+  if (sameDay(d, yesterday)) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
