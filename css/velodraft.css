@@ -199,6 +199,10 @@ a.match-chip:hover { border-color: var(--ink); }
 .brand__name span { color: var(--ink); }
 
 
+@media (max-width: 720px) {
+  .brand__name { font-size: 24px; }
+}
+
 .site-header__spacer { flex: 1; }
 
 .user-chip {
@@ -1898,6 +1902,3 @@ body.board-big { overflow: hidden; }
 .photo-credit a { color: inherit; }
 .home-band--ink .how-steps { background: rgba(27, 26, 21, .35); }
 
-@media (max-width: 720px) {
-  .brand__name { font-size: 24px; }
-}
