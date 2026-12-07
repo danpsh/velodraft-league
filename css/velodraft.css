@@ -198,14 +198,6 @@ a.match-chip:hover { border-color: var(--ink); }
 
 .brand__name span { color: var(--ink); }
 
-.brand__sub {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  color: var(--muted);
-  text-transform: uppercase;
-  margin-top: 2px;
-}
 
 .site-header__spacer { flex: 1; }
 
@@ -1908,5 +1900,4 @@ body.board-big { overflow: hidden; }
 
 @media (max-width: 720px) {
   .brand__name { font-size: 24px; }
-  .brand__sub { font-size: 10px; }
 }
