@@ -65,3 +65,27 @@ test('season countdown, big dates and tiers from the calendar', () => {
   assert.equal(dateRange('2027-08-24', '2027-09-05'), 'Aug\u00a024 – Sep\u00a05');
   assert.equal(dateRange('2027-03-20', '2027-03-20'), 'Mar\u00a020');
 });
+
+test('the next deadline: the draft, then the draft closing, then races and transfer windows', async () => {
+  const { nextDeadline } = await import('../js/season-model.js');
+  const races = [
+    { race: 'Santos Tour Down Under', slug: 'tour-down-under', start: '2027-01-19', end: '2027-01-24', tier: 'Tier 3' },
+    { race: 'Paris-Nice', slug: 'paris-nice', start: '2027-03-07', end: '2027-03-14', tier: 'Tier 2' },
+    { race: 'Il Lombardia', slug: 'il-lombardia', start: '2027-10-09', end: '2027-10-09', tier: 'Tier 1' },
+  ];
+  const windows = [{ race: "Giro d'Italia", opens: Date.UTC(2027, 4, 4), closes: Date.UTC(2027, 4, 8) }];
+  const dec7 = nextDeadline(races, windows, Date.UTC(2026, 11, 7, 15));
+  assert.equal(dec7.title, 'Annual drafts open Jan 8');
+  assert.deepEqual(dec7.tiles, [{ num: 32, label: 'days to draft' }, { num: 43, label: 'days to first race' }]);
+  assert.deepEqual(dec7.rows.map((r) => r[0]), ['Draft window', 'First race', 'Giro transfers']);
+  assert.equal(dec7.rows[2][1], 'May 4 – 8');
+  assert.equal(nextDeadline(races, windows, Date.UTC(2027, 4, 5)).title, 'Giro transfers close May\u00a08');
+  const jan16 = nextDeadline(races, windows, Date.UTC(2027, 0, 16, 9));
+  assert.equal(jan16.title, 'Annual drafts close Jan 17');
+  assert.deepEqual(jan16.tiles[0], { num: 1, label: 'day left to draft' });
+  const jan20 = nextDeadline(races, windows, Date.UTC(2027, 0, 20, 9));
+  assert.equal(jan20.title, 'Giro transfers open May 4');
+  assert.deepEqual(jan20.tiles, [{ num: 1, label: 'race on now' }, { num: 3, label: 'races to go' }]);
+  assert.equal(nextDeadline(races, windows, Date.UTC(2027, 2, 1)).tiles[0].label, 'days to Paris-Nice');
+  assert.equal(nextDeadline(races, windows, Date.UTC(2027, 11, 1)).tiles.length, 0);
+});

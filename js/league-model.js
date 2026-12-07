@@ -177,3 +177,14 @@ export function inviteUrl(code, pageUrl) {
   url.searchParams.set('code', code);
   return url.toString();
 }
+
+// The invite code in what someone pasted: a whole invite link, or just the
+// code. Returns '' when it is neither.
+export function inviteCodeFrom(text) {
+  const value = String(text ?? '').trim();
+  let code = value;
+  const found = value.match(/[?&]code=([^&#\s]+)/);
+  if (found) code = decodeURIComponent(found[1]);
+  code = code.replace(/\s+/g, '');
+  return new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`).test(code) ? code : '';
+}

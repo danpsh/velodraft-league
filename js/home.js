@@ -9,8 +9,9 @@ import { leagueGlance } from './glance-model.js';
 import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
 import {
-  seasonMoment, bigDates, tierCounts, shortName, dateRange, TIER_POINTS,
+  seasonMoment, bigDates, tierCounts, shortName, dateRange, TIER_POINTS, nextDeadline,
 } from './season-model.js';
+import { TRANSFER_WINDOWS, SWAPS_PER_WINDOW } from './transfer-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction,
@@ -41,14 +42,6 @@ function countdownNote(moment) {
   return `The ${SEASON} season is complete`;
 }
 
-function stat(label, value, num) {
-  return el('div', { class: 'hype-stat' },
-    num != null ? el('span', { class: 'hype-stat__num' }, String(num)) : null,
-    el('span', { class: 'hype-stat__text' },
-      el('span', { class: 'hype-stat__label' }, label),
-      el('span', { class: 'hype-stat__value' }, value)));
-}
-
 // ----- Signed out: the pitch -----
 
 // The season guide: scoring, Grand Tours, the big dates and how it works.
@@ -63,11 +56,17 @@ function seasonGuide() {
     'Tier 2': 'Paris-Nice, Strade Bianche, Amstel, Québec',
     'Tier 3': 'Tour Down Under, UAE Tour, Poland, Milano-Torino',
   };
-  const fillTiers = (counts) => render(tiers, Object.keys(TIER_POINTS).map((tier, i) => el('div', { class: `tier tier--${i + 1}` },
-    el('p', { class: 'tier__label' }, `${tier}${counts ? ` · ${counts[tier]} races` : ''}`),
-    el('p', { class: 'tier__num' }, String(TIER_POINTS[tier])),
-    el('p', { class: 'tier__scale' }, `points for a win, down to ${TIER_POINTS[tier] / 10} for 10th`),
-    el('p', { class: 'tier__about' }, tierAbout[tier]))));
+  const fillTiers = (counts) => render(tiers, el('table', { class: 'tier-table' },
+    el('caption', { class: 'visually-hidden' }, 'Points for a win in each tier'),
+    el('thead', {}, el('tr', {},
+      el('th', { scope: 'col' }, 'Tier'), el('th', { scope: 'col' }, 'Races'), el('th', { scope: 'col' }, 'For example'),
+      el('th', { scope: 'col', class: 'tier-table__num' }, 'Win'), el('th', { scope: 'col', class: 'tier-table__num' }, '10th'))),
+    el('tbody', {}, Object.keys(TIER_POINTS).map((tier) => el('tr', {},
+      el('th', { scope: 'row', class: 'tier-table__tier' }, tier),
+      el('td', { class: 'tier-table__count' }, counts ? `${counts[tier]} races` : ''),
+      el('td', { class: 'tier-table__about' }, tierAbout[tier]),
+      el('td', { class: 'tier-table__num tier-table__win' }, String(TIER_POINTS[tier])),
+      el('td', { class: 'tier-table__num tier-table__last' }, String(TIER_POINTS[tier] / 10)))))));
   fillTiers(null);
 
   const routes = {
@@ -76,15 +75,15 @@ function seasonGuide() {
     'vuelta-a-espana': { name: 'La Vuelta', route: 'Santiago de Compostela to Madrid', tone: 'red' },
   };
 
-  const step = (n, tone, title, text) => el('div', { class: `how-step how-step--${tone}` },
-    el('span', { class: 'how-step__num' }, n),
+  const step = (n, title, text) => el('li', { class: 'how-step' },
+    el('span', { class: 'how-step__num', 'aria-hidden': 'true' }, n),
     el('h3', { class: 'how-step__title' }, title),
     el('p', { class: 'how-step__text' }, text));
 
-  const steps = el('div', { class: 'how-steps' },
-    step('01', 'orange', 'Challenge a rival', 'Pick the Annual League and any Grand Tours. One invite link goes to one rival, and the league is full.'),
-    step('02', 'pink', 'Draft 30 riders', 'Flip a coin for first pick, then take turns. Draft live together or a pick at a time over a few days.'),
-    step('03', 'red', 'Score all season', 'Every result moves the gap between you two. Three swaps before each Grand Tour keep a roster fresh.'));
+  const steps = el('ol', { class: 'how-steps' },
+    step('1', 'Challenge a friend', 'Start a league and send the link. One rival, no strangers, no twelve-team waiver wars.'),
+    step('2', 'Draft 30 riders', 'Flip a coin for first pick, then take turns in the live draft room: one pick, then two, then alternate.'),
+    step('3', 'Score every stage', 'Top-10 finishes score all season. The dashboard shows who won each race and who leads.'));
 
   // The guide's parts: heading, intro and content of each section. The
   // signed-in homepage shows one part per tab; the cover builds its sections
@@ -105,24 +104,37 @@ function seasonGuide() {
     },
   };
 
+  // The cover: how it works, scoring, the Grand Tours and the first races.
+  const firstRaces = el('ol', { class: 'race-strip' });
   const coverSections = () => [
-    el('section', { id: 'format', class: 'hype-wrap hype-section' },
-      el('p', { class: 'hype-eyebrow' }, parts.scoring.eyebrow),
-      el('h2', { class: 'hype-h2' }, parts.scoring.title),
-      tiers,
-      el('p', { class: 'hype-text hype-text--small' }, parts.scoring.text)),
-    el('section', { id: 'grand-tours', class: 'hype-band' },
-      el('div', { class: 'hype-wrap hype-section' },
-        el('p', { class: 'hype-eyebrow' }, parts['grand-tours'].eyebrow),
-        el('h2', { class: 'hype-h2' }, parts['grand-tours'].title),
-        el('p', { class: 'hype-text hype-text--small' }, parts['grand-tours'].text),
-        grandTours)),
-    el('section', { id: 'dates', class: 'hype-light' },
-      el('div', { class: 'hype-wrap hype-section' },
-        el('p', { class: 'hype-eyebrow hype-eyebrow--rust' }, parts.dates.eyebrow),
-        el('h2', { class: 'hype-h2' }, parts.dates.title),
-        dates)),
-    el('section', { id: 'how', class: 'hype-wrap hype-section' }, steps),
+    el('section', { id: 'how', class: 'home-wrap home-section' },
+      el('h2', { class: 'visually-hidden' }, 'How it works'), steps),
+    el('section', { id: 'format', class: 'home-wrap home-section home-split' },
+      el('div', { class: 'home-card' },
+        el('div', { class: 'home-card__head' },
+          el('h2', { class: 'home-card__label' }, 'Scoring'),
+          el('span', { class: 'home-card__aside' }, 'Points for 1st … 10th')),
+        tiers,
+        el('p', { class: 'home-card__note' }, 'Every stage of a stage race scores, and so do the final standings. A rider you swap in scores from the day he joins.')),
+      el('div', { class: 'home-card' },
+        el('h2', { class: 'home-card__label' }, 'Fair by design'),
+        el('ul', { class: 'fair-list' },
+          el('li', {}, 'Both players draft from the same list'),
+          el('li', {}, 'Coin flip for first pick, then 1-2-2'),
+          el('li', {}, 'Undo a pick only if your rival agrees'),
+          el('li', {}, `${SWAPS_PER_WINDOW} swaps before each Grand Tour`),
+          el('li', {}, 'Only the two of you can see your league')))),
+    el('section', { id: 'grand-tours', class: 'home-wrap home-section' },
+      el('div', { class: 'home-head' },
+        el('h2', { class: 'home-h2' }, 'Plus three Grand Tours'),
+        el('span', { class: 'home-head__aside' }, 'Separate drafts of 20 riders')),
+      el('p', { class: 'home-text' }, parts['grand-tours'].text),
+      grandTours),
+    el('section', { id: 'dates', class: 'home-wrap home-section' },
+      el('div', { class: 'home-head' },
+        el('h2', { class: 'home-h2' }, 'First races'),
+        el('a', { class: 'home-head__aside', href: 'annual.html?example#calendar' }, 'All 60 dates →')),
+      firstRaces),
   ];
 
   function fill(races) {
@@ -134,6 +146,11 @@ function seasonGuide() {
         el('span', { class: 'gt-card__name' }, gt.name),
         el('span', { class: 'gt-card__route' }, gt.route));
     }));
+    const ordered = [...races].sort((x, y) => x.start.localeCompare(y.start));
+    render(firstRaces, ordered.slice(0, 6).map((r) => el('li', { class: 'race-strip__race' },
+      el('span', { class: 'race-strip__when' }, dateRange(r.start, r.end)),
+      el('span', { class: 'race-strip__name' }, shortName(r)),
+      el('span', { class: 'race-strip__tier' }, r.tier))));
     render(dates, bigDates(races).map((d) => el('li', {},
       el('span', { class: 'big-dates__when' }, d.when),
       el('span', { class: 'big-dates__name' }, d.name))));
@@ -145,39 +162,47 @@ function seasonGuide() {
 function guideTabs(first) {
   return [
     { label: first, href: '#top', active: true },
-    { label: 'Scoring', href: '#format' },
-    { label: 'Big dates', href: '#dates' },
-    { label: 'Grand Tours', href: '#grand-tours' },
     { label: 'How it works', href: '#how' },
+    { label: 'Scoring', href: '#format' },
+    { label: 'Grand Tours', href: '#grand-tours' },
+    { label: 'Dates', href: '#dates' },
+    { label: 'Example league', href: 'annual.html?example' },
   ];
 }
 
+// The "next deadline" card: the Annual draft first, then races and transfer windows.
+function deadlineCard() {
+  const card = el('aside', { class: 'deadline', 'aria-labelledby': 'deadline-title' });
+  const paint = (races) => {
+    const d = nextDeadline(races, TRANSFER_WINDOWS);
+    render(card,
+      el('p', { class: 'deadline__label' }, 'Next deadline'),
+      el('h2', { class: 'deadline__title', id: 'deadline-title' }, d.title),
+      d.tiles.length ? el('div', { class: 'deadline__tiles' }, d.tiles.map((t) => el('div', { class: 'deadline__tile' },
+        el('span', { class: 'deadline__num' }, String(t.num)),
+        el('span', { class: 'deadline__unit' }, t.label)))) : null,
+      d.rows.length ? el('dl', { class: 'deadline__rows' }, d.rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])) : null);
+  };
+  render(card, el('p', { class: 'deadline__label' }, 'Next deadline'), el('p', { class: 'loading' }, 'Loading the calendar…'));
+  return { card, paint };
+}
+
 function welcome() {
-  const problems = el('div', { class: 'hype-wrap' });
+  const problems = el('div', { class: 'home-wrap' });
   const onError = (message) => render(problems, notice(message));
-  const stats = el('div', { class: 'hype-stats' },
-    stat('Format', 'One on one · 30 riders each'),
-    stat('First points', 'Tour Down Under · Jan 19'),
-    stat('Final points', 'Il Lombardia · Oct 9'));
   const guide = seasonGuide();
-  const finaleNote = el('span', { class: 'hype-finale__note' }, `${SEASON} season`);
+  const deadline = deadlineCard();
 
   calendarOnce().then((calendar) => {
-    if (!calendar) return;
+    if (!calendar) {
+      render(deadline.card, el('p', { class: 'deadline__label' }, 'Next deadline'),
+        el('h2', { class: 'deadline__title' }, 'Annual drafts: Jan 8 – 17'));
+      return;
+    }
     const races = calendar.races;
-    const moment = seasonMoment(races);
-    const sorted = [...races].sort((a, b) => a.start.localeCompare(b.start));
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-    render(stats,
-      moment.phase === 'before'
-        ? stat('Days to first points', `${shortName(first)} · ${dateRange(first.start)}`, moment.days)
-        : stat('The season', countdownNote(moment)),
-      stat('Format', 'One on one · 30 riders each'),
-      stat('Final points', `${shortName(last)} · ${dateRange(last.start)}`));
+    deadline.paint(races);
     guide.fill(races);
-    render(finaleNote, moment.phase === 'before' ? `First points ${dateRange(first.start)}` : `${SEASON} season`);
-    setNav({ note: countdownNote(moment) });
+    setNav({ note: countdownNote(seasonMoment(races)) });
   });
 
   app.classList.add('page--bleed');
@@ -190,24 +215,19 @@ function welcome() {
 
   return [
     problems,
-    el('section', { id: 'top', class: 'hype-wrap hype-hero' },
-      el('p', { class: 'hype-eyebrow' }, `${SEASON} season · Head-to-head fantasy cycling`),
-      el('h1', { class: 'hype-title' }, 'One rival.', el('br'), '60 races.', el('br'), el('span', { class: 'hype-accent' }, 'One title.')),
-      el('p', { class: 'hype-text' },
-        'No standings table, no strangers. You and one rival split the peloton in a draft, then every top-10 finish from January to October swings the lead between you.'),
-      el('div', { class: 'hype-actions' },
-        signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
-        el('a', { class: 'btn btn--big', href: 'annual.html?example' }, 'See an example league'),
-        el('span', { class: 'hype-note' }, 'Sign in with Google. Strictly one on one.')),
-      stats,
-      stripe()),
-    ...guide.coverSections(),
-    el('section', { class: 'hype-finale' },
-      el('div', { class: 'hype-wrap hype-section' },
-        el('h2', { class: 'hype-finale__title' }, 'Ready when your rival is.'),
-        el('div', { class: 'hype-actions' },
+    el('section', { id: 'top', class: 'home-wrap home-hero' },
+      el('div', { class: 'home-hero__pitch' },
+        el('p', { class: 'home-eyebrow' }, `${SEASON} season · head-to-head fantasy cycling`),
+        el('h1', { class: 'home-title' },
+          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Beat your friend.'), ' ',
+          el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
+        el('p', { class: 'home-lede' }, 'Pick a rival, draft your team, and follow 60 races together. Head to head, all season.'),
+        el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
-          finaleNote))),
+          el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
+        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
+      deadline.card),
+    ...guide.coverSections(),
   ];
 }
 

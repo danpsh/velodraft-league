@@ -86,3 +86,54 @@ export function tierCounts(races) {
   for (const r of races || []) if (counts[r.tier] != null) counts[r.tier] += 1;
   return counts;
 }
+
+// The Annual League draft window (also described in league-model's GAMES).
+export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-01-17' };
+
+// The homepage's "next deadline" card for `now`: a title, up to two big
+// countdown tiles, and a few key dates.
+//   windows: transfer windows ({ race, opens, closes } in ms), in date order
+// Returns { title, tiles: [{ num, label }], rows: [[label, value]] }.
+export function nextDeadline(races, windows = [], now = Date.now()) {
+  const today = Math.floor(now / DAY) * DAY;
+  const days = (ms) => Math.max(0, Math.round((ms - today) / DAY));
+  const sorted = [...(races || [])].sort((x, y) => parse(x.start) - parse(y.start));
+  const first = sorted[0] || null;
+  const moment = seasonMoment(races, now);
+  const opens = parse(ANNUAL_DRAFT.opens);
+  const closes = parse(ANNUAL_DRAFT.closes);
+  const day = (ms) => dateRange(new Date(ms).toISOString().slice(0, 10));
+  const nextWin = windows.find((w) => today < w.closes) || null;
+  const winRow = nextWin ? [`${nextWin.race.replace(/'/g, '’').replace(/ d’Italia| de France| a España/, '')} transfers`, `${day(nextWin.opens)} – ${new Date(nextWin.closes).getUTCDate()}`] : null;
+  const firstTile = first && today < parse(first.start) ? { num: days(parse(first.start)), label: 'days to first race' } : null;
+  const firstRow = first ? ['First race', `${shortName(first)}, ${dateRange(first.start, first.end)}`] : null;
+  const draftRow = ['Draft window', `${day(opens)} – ${new Date(closes).getUTCDate()}`];
+
+  if (today < opens) {
+    return { title: `Annual drafts open ${day(opens)}`, tiles: [{ num: days(opens), label: 'days to draft' }, firstTile].filter(Boolean), rows: [draftRow, firstRow, winRow].filter(Boolean) };
+  }
+  if (today <= closes) {
+    return { title: `Annual drafts close ${day(closes)}`, tiles: [{ num: days(closes), label: days(closes) === 1 ? 'day left to draft' : 'days left to draft' }, firstTile].filter(Boolean), rows: [draftRow, firstRow, winRow].filter(Boolean) };
+  }
+  if (moment.phase === 'after') {
+    return { title: `The ${new Date(opens).getUTCFullYear()} season is complete`, tiles: [], rows: [] };
+  }
+  const left = sorted.filter((r) => parse(r.end || r.start) >= today).length;
+  const nextRace = moment.phase === 'on' ? moment.next : moment.race;
+  const tiles = [];
+  if (moment.phase === 'on') tiles.push({ num: moment.races.length, label: moment.races.length === 1 ? 'race on now' : 'races on now' });
+  else tiles.push({ num: moment.days, label: `days to ${shortName(moment.race)}` });
+  tiles.push({ num: left, label: left === 1 ? 'race to go' : 'races to go' });
+  const title = nextWin && today < nextWin.opens
+    ? `${winRow[0].replace(' transfers', '')} transfers open ${day(nextWin.opens)}`
+    : nextWin ? `${winRow[0].replace(' transfers', '')} transfers close ${day(nextWin.closes)}` : 'The season is on';
+  return {
+    title,
+    tiles,
+    rows: [
+      moment.phase === 'on' ? ['Racing now', moment.races.map(shortName).join(', ')] : null,
+      nextRace ? ['Next race', `${shortName(nextRace)}, ${dateRange(nextRace.start, nextRace.end)}`] : null,
+      winRow,
+    ].filter(Boolean),
+  };
+}

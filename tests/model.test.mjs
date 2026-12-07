@@ -116,3 +116,14 @@ test('queue: move a rider up one place', async () => {
   assert.deepEqual(moveUp(['x', 'y'], 'x'), ['x', 'y']);
   assert.deepEqual(moveUp(['x'], 'q'), ['x']);
 });
+
+test('an invite code can be pasted alone or as the whole link', async () => {
+  const { inviteCodeFrom, newInviteCode } = await import('../js/league-model.js');
+  const code = newInviteCode();
+  assert.equal(inviteCodeFrom(code), code);
+  assert.equal(inviteCodeFrom(`  ${code}\n`), code);
+  assert.equal(inviteCodeFrom(`https://danpsh.github.io/velodraft-league/join.html?code=${code}`), code);
+  assert.equal(inviteCodeFrom(`Join me: https://x.io/join.html?code=${code} see you`), code);
+  assert.equal(inviteCodeFrom('hello'), '');
+  assert.equal(inviteCodeFrom(''), '');
+});
