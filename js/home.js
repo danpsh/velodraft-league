@@ -106,10 +106,12 @@ function seasonGuide() {
 
   // The cover: how it works, scoring, the Grand Tours and the first races.
   const firstRaces = el('ol', { class: 'race-strip' });
+  // Each homepage section is a full-width band in its own colour.
+  const band = (id, tone, ...children) => el('section', { id, class: `home-band home-band--${tone}` }, children);
   const coverSections = () => [
-    el('section', { id: 'how', class: 'home-wrap home-section' },
-      el('h2', { class: 'visually-hidden' }, 'How it works'), steps),
-    el('section', { id: 'format', class: 'home-wrap home-section home-split' },
+    band('how', 'ink', el('img', { class: 'band-art band-art--chainring', src: 'assets/art/chainring.svg', alt: '' }), el('div', { class: 'home-wrap' },
+      el('h2', { class: 'visually-hidden' }, 'How it works'), steps)),
+    band('format', 'card', el('div', { class: 'home-wrap home-split' },
       el('div', { class: 'home-card' },
         el('div', { class: 'home-card__head' },
           el('h2', { class: 'home-card__label' }, 'Scoring'),
@@ -123,18 +125,19 @@ function seasonGuide() {
           el('li', {}, 'Coin flip for first pick, then 1-2-2'),
           el('li', {}, 'Undo a pick only if your rival agrees'),
           el('li', {}, `${SWAPS_PER_WINDOW} swaps before each Grand Tour`),
-          el('li', {}, 'Only the two of you can see your league')))),
-    el('section', { id: 'grand-tours', class: 'home-wrap home-section' },
+          el('li', {}, 'Only the two of you can see your league'))))),
+    band('grand-tours', 'blue', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'Plus three Grand Tours'),
         el('span', { class: 'home-head__aside' }, 'Separate drafts of 20 riders')),
       el('p', { class: 'home-text' }, parts['grand-tours'].text),
-      grandTours),
-    el('section', { id: 'dates', class: 'home-wrap home-section' },
+      grandTours)),
+    band('dates', 'yellow', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'First races'),
         el('a', { class: 'home-head__aside', href: 'annual.html?example#calendar' }, 'All 60 dates →')),
-      firstRaces),
+      el('img', { class: 'race-road', src: 'assets/art/road.svg', alt: '' }),
+      firstRaces)),
   ];
 
   function fill(races) {
@@ -142,6 +145,7 @@ function seasonGuide() {
     render(grandTours, Object.entries(routes).map(([slug, gt]) => {
       const race = races.find((r) => r.slug === slug);
       return el('div', { class: `gt-card gt-card--${gt.tone}` },
+        el('img', { class: 'gt-card__jersey', src: `assets/art/jersey-${slug.split('-')[0]}.svg`, alt: '', width: 56, height: 56 }),
         el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
         el('span', { class: 'gt-card__name' }, gt.name),
         el('span', { class: 'gt-card__route' }, gt.route));
@@ -215,7 +219,8 @@ function welcome() {
 
   return [
     problems,
-    el('section', { id: 'top', class: 'home-wrap home-hero' },
+    el('section', { id: 'top', class: 'home-band home-band--paper home-band--hero' },
+    el('div', { class: 'home-wrap home-hero' },
       el('div', { class: 'home-hero__pitch' },
         el('p', { class: 'home-eyebrow' }, `${SEASON} season · head-to-head fantasy cycling`),
         el('h1', { class: 'home-title' },
@@ -227,6 +232,7 @@ function welcome() {
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
         el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
+    el('img', { class: 'stage-profile', src: 'assets/art/stage-profile.svg', alt: '' })),
     ...guide.coverSections(),
   ];
 }

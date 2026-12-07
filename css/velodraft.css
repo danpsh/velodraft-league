@@ -1847,3 +1847,45 @@ body.board-big { overflow: hidden; }
 .home-pane .tiers { background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 20px 26px 6px; }
 .home-pane .tiers .tier-table { margin-top: 0; }
 @media (max-width: 720px) { .home-pane .tiers { padding: 16px 16px 4px; } }
+
+/* ----- Homepage bands: every section its own colour ----- */
+.home-band { position: relative; overflow: hidden; padding: 56px 0; }
+.home-band--paper { background: var(--paper); }
+.home-band--card { background: var(--card); border-top: 1px solid var(--line-2); }
+.home-band--blue { background: #dfe5f2; }
+.home-band--yellow { background: #fbeeb4; }
+.home-band--ink { background: var(--ink); color: var(--paper); }
+.home-band--hero { padding: 0 0 190px; }
+.home-band .home-hero { padding-bottom: 24px; position: relative; z-index: 1; }
+
+/* the stage profile along the bottom of the hero */
+.stage-profile { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 250px; object-fit: cover; object-position: 72% bottom; pointer-events: none; }
+
+/* how it works, on ink */
+.home-band--ink .how-steps { background: transparent; border-color: rgba(240, 231, 210, .22); }
+.home-band--ink .how-step { border-color: rgba(240, 231, 210, .22); }
+.home-band--ink .how-step__num { -webkit-text-stroke: 0; }
+.home-band--ink .how-step__title { color: var(--paper); }
+.home-band--ink .how-step__text { color: #d8cfb8; }
+.home-band--ink .home-wrap { position: relative; z-index: 1; }
+.band-art--chainring { position: absolute; right: -70px; top: 50%; width: 300px; height: 300px; margin-top: -150px; opacity: .1; pointer-events: none; }
+
+/* scoring, on card white: the cards turn paper so they still stand out */
+.home-band--card .home-card { background: var(--paper); border-color: transparent; }
+
+/* grand tours, on pale blue */
+.home-band--blue .gt-card { background: var(--card); }
+.gt-card { position: relative; }
+.gt-card__jersey { position: absolute; top: 14px; right: 14px; width: 56px; height: 56px; }
+.gt-card__name, .gt-card__route { padding-right: 64px; }
+
+/* first races, on pale yellow, with a road running through */
+.home-band--yellow .race-strip { background: var(--card); }
+.race-road { display: block; width: 100%; height: 28px; margin: 0 0 10px; }
+
+@media (max-width: 720px) {
+  .home-band { padding: 40px 0; }
+  .home-band--hero { padding: 0 0 150px; }
+  .stage-profile { height: 190px; }
+  .band-art--chainring { width: 200px; height: 200px; right: -60px; top: 24px; margin-top: 0; }
+}
