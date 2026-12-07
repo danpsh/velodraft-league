@@ -16,7 +16,7 @@ function heading() {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
       el('h1', { class: 'title' }, 'Challenge a rival'),
-      el('p', { class: 'lede' }, 'A league is you against one opponent. Create it here, then send them the invite link. Annual drafts run Jan 8 – 17, before the Tour Down Under on Jan 19.')));
+      el('p', { class: 'lede' }, 'A league is you against one opponent. Create it here, then send them the invite link. Each Grand Tour draft opens when its start list is out, from late April for the Giro. The season-long league drafts Jan 8 – 17.')));
 }
 
 function form(user) {

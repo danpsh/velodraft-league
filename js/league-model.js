@@ -6,15 +6,9 @@ export const SEASON = 2027;
 
 export const LIMITS = { leagueName: 60, managerName: 24 };
 
-// The competitions a league can play. Scoring is the same for every league.
+// The competitions a league can play, Grand Tours first (the 2027 focus).
+// Scoring is the same for every league.
 export const GAMES = [
-  {
-    id: 'annual',
-    name: 'Annual League',
-    short: 'Annual',
-    note: 'The whole season. Races sit in three tiers: a win is worth 30, 20 or 10 points, and the top 10 score.',
-    draft: 'Draft window Jan 8 to 17, before the Tour Down Under.',
-  },
   {
     id: 'giro',
     name: "Giro d'Italia",
@@ -35,6 +29,13 @@ export const GAMES = [
     short: 'Vuelta',
     note: 'Stage results, the GC standings and the jerseys all score.',
     draft: 'Draft opens when the start list is published.',
+  },
+  {
+    id: 'annual',
+    name: 'Annual League',
+    short: 'Annual',
+    note: 'Also: the whole season, 60 races. A win is worth 30, 20 or 10 points by tier, and the top 10 score.',
+    draft: 'Draft window Jan 8 to 17, before the Tour Down Under.',
   },
 ];
 

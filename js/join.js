@@ -28,7 +28,8 @@ function loadInvite() {
 function welcomePage(invite, problems, ...action) {
   app.className = 'page page--bleed';
   const owner = invite.ownerName || 'Your friend';
-  const deadline = deadlineCard();
+  const playsGt = ['giro', 'tour', 'vuelta'].some((g) => invite.games && invite.games[g]);
+  const deadline = deadlineCard({ annual: !playsGt, label: playsGt ? 'Next Grand Tour' : 'Next deadline' });
   loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
   const summary = excludedSummary(invite);
   return [
@@ -40,7 +41,9 @@ function welcomePage(invite, problems, ...action) {
             el('span', {}, `${owner} challenged you.`), ' ',
             el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
           el('p', { class: 'home-lede' },
-            `${owner} wants to play you head to head on VeloDraft. You each draft your own riders, and every top-10 finish scores for whoever owns the rider, all season.`),
+            playsGt
+              ? `${owner} wants to play you head to head on VeloDraft. You each draft your own riders for each Grand Tour, and every stage, the GC and the jerseys score for whoever owns the rider.`
+              : `${owner} wants to play you head to head on VeloDraft. You each draft your own riders, and every top-10 finish scores for whoever owns the rider, all season.`),
           el('div', { class: 'invite-panel' },
             el('p', { class: 'invite-panel__label' }, 'You would play'),
             el('p', { class: 'invite-panel__games' }, gameChips(selectedGames(invite.games))),

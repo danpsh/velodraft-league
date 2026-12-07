@@ -181,10 +181,15 @@ function show(league, user, annualDraft) {
 
   const banners = [];
   if (params.get('created')) banners.push(notice('League created. Send the invite link below to your opponent.', { good: true }));
-  if (params.get('joined')) banners.push(notice('You are in. Annual drafts run Jan 8 \u2013 17: flip a coin in the draft room whenever you are both ready.', { good: true }));
+  const playsGt = ['giro', 'tour', 'vuelta'].some((g) => league.games && league.games[g]);
+  if (params.get('joined')) {
+    banners.push(notice(playsGt
+      ? 'You are in. Each Grand Tour draft opens when its start list is out, from late April for the Giro.'
+      : 'You are in. Annual drafts run Jan 8 \u2013 17: flip a coin in the draft room whenever you are both ready.', { good: true }));
+  }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
-  const deadline = deadlineCard({ label: 'Next deadline', id: 'league-deadline' });
+  const deadline = deadlineCard({ label: playsGt ? 'Next Grand Tour' : 'Next deadline', id: 'league-deadline', annual: !playsGt });
   const score = el('div');
   const chat = view.isPending ? null : chatPreview(league, user, view);
   if (chat) stopChat = chat.stop;

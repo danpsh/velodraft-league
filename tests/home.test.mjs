@@ -89,3 +89,28 @@ test('the next deadline: the draft, then the draft closing, then races and trans
   assert.equal(nextDeadline(races, windows, Date.UTC(2027, 2, 1)).tiles[0].label, 'days to Paris-Nice');
   assert.equal(nextDeadline(races, windows, Date.UTC(2027, 11, 1)).tiles.length, 0);
 });
+
+test('the next Grand Tour: countdown to the Giro, then each race in turn', async () => {
+  const { nextGrandTour, GT_POINTS } = await import('../js/season-model.js');
+  const races = [
+    { race: 'Santos Tour Down Under', slug: 'tour-down-under', start: '2027-01-19', end: '2027-01-24', tier: 'Tier 3' },
+    { race: "Giro d'Italia", slug: 'giro-d-italia', start: '2027-05-08', end: '2027-05-30', tier: 'Tier 1' },
+    { race: 'Tour de France', slug: 'tour-de-france', start: '2027-07-02', end: '2027-07-25', tier: 'Tier 1' },
+    { race: 'Vuelta a España', slug: 'vuelta-a-espana', start: '2027-09-04', end: '2027-09-26', tier: 'Tier 1' },
+  ];
+  const dec7 = nextGrandTour(races, Date.UTC(2026, 11, 7, 15));
+  assert.equal(dec7.title, 'Giro d’Italia starts May 8');
+  assert.deepEqual(dec7.tiles, [{ num: 152, label: 'days to the Giro' }, { num: 3, label: 'Grand Tours to go' }]);
+  assert.deepEqual(dec7.rows.map((r) => r[0]), ['Giro draft', 'Tour de France', 'La Vuelta', 'Season-long league']);
+  assert.equal(dec7.rows[0][1], 'Opens late April');
+  const feb = nextGrandTour(races, Date.UTC(2027, 1, 1));
+  assert.deepEqual(feb.rows.map((r) => r[0]), ['Giro draft', 'Tour de France', 'La Vuelta']);
+  const may20 = nextGrandTour(races, Date.UTC(2027, 4, 20));
+  assert.equal(may20.title, 'The Giro is on');
+  assert.deepEqual(may20.tiles, [{ num: 10, label: 'days to go' }, { num: 43, label: 'days to the Tour' }]);
+  assert.deepEqual(may20.rows.map((r) => r[0]), ["Giro d’Italia", 'Tour draft', 'Tour de France', 'La Vuelta']);
+  assert.equal(nextGrandTour(races, Date.UTC(2027, 5, 1)).title, 'Tour de France starts Jul 2');
+  assert.equal(nextGrandTour(races, Date.UTC(2027, 9, 1)).title, 'The 2027 Grand Tours are complete');
+  assert.equal(GT_POINTS.stage.length, 12);
+  assert.equal(GT_POINTS.stage[0] + GT_POINTS.gc[0] + GT_POINTS.jersey[0], 64);
+});
