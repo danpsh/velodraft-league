@@ -235,7 +235,7 @@ function welcome() {
       el('div', { class: 'home-hero__pitch' },
         el('p', { class: 'home-eyebrow' }, `${SEASON} Grand Tours · head-to-head fantasy cycling`),
         el('h1', { class: 'home-title' },
-          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Earn the bragging rights.'), ' ',
+          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Own the podium.'), ' ',
           el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
         el('p', { class: 'home-lede' }, 'Pick a friend and draft a team for each Grand Tour: the Giro, the Tour and the Vuelta. 21 stages each, head to head.'),
         el('div', { class: 'home-actions' },
