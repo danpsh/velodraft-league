@@ -1750,7 +1750,10 @@ body.board-big { overflow: hidden; }
   padding-top: 64px; padding-bottom: 48px;
 }
 .home-eyebrow { margin: 0 0 18px; font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.home-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(36px, 4.6vw, 66px); line-height: 1; text-transform: uppercase; }
+/* The title's size follows the width of its column (cqi), so its longest
+   line, "Every stage counts.", stays on one line at every width. */
+.home-hero__pitch { container-type: inline-size; }
+.home-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(30px, 10.6cqi, 66px); line-height: 1; text-transform: uppercase; }
 .home-title > span { display: block; white-space: nowrap; }
 @media (max-width: 400px) { .home-title > span { white-space: normal; } }
 .home-title__mark { width: fit-content; padding-right: 4px; background: linear-gradient(transparent 64%, var(--yellow) 64%); }
@@ -1813,7 +1816,6 @@ body.board-big { overflow: hidden; }
 
 @media (max-width: 960px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 40px; }
-  .home-title { font-size: clamp(36px, 8.4vw, 66px); }
   .home-split { grid-template-columns: minmax(0, 1fr); }
   .race-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .race-strip__race:nth-child(4) { border-left: 0; }
