@@ -2045,3 +2045,7 @@ body.board-big { overflow: hidden; }
 .gt-standing__free { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .gt-standing__intro { margin: 0 0 12px; }
 .dot--none { display: inline-block; background: transparent; border-style: dashed; border-color: var(--muted); }
+
+/* The invite page's title has the inviter's name in it, so its length
+   varies: let it wrap rather than run into the countdown card. */
+.invite-band .home-title > span { white-space: normal; }
