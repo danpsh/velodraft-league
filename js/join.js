@@ -50,7 +50,7 @@ function welcomePage(invite, problems, ...action) {
             summary ? el('p', { class: 'invite-panel__note' }, summary) : null,
             problems,
             action),
-          el('p', { class: 'home-note' }, 'Not sure yet? ', el('a', { href: 'annual.html?example' }, 'Look around an example league first.'))),
+          el('p', { class: 'home-note' }, 'Not sure yet? ', el('a', { href: playsGt ? 'gt.html?example' : 'annual.html?example' }, 'Look around an example league first.'))),
         deadline.card)),
     el('section', { class: 'home-band home-band--ink', 'aria-label': 'How it works' },
       el('div', { class: 'home-wrap' }, howSteps({

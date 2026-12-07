@@ -491,7 +491,8 @@ async function openExample() {
     setNav({
       segments: [],
       tabs: [
-        { label: 'Example dashboard', href: 'annual.html?example', active: true },
+        { label: 'Example: Vuelta', href: 'gt.html?example' },
+        { label: 'Example: season-long', href: 'annual.html?example', active: true },
         { label: 'Challenge a friend', href: 'create.html' },
       ],
       matchup: { players: example.players },

@@ -116,7 +116,7 @@ function seasonGuide() {
     dates: { eyebrow: `${SEASON} · Circle these dates`, title: 'The big ten', body: dates },
     how: {
       eyebrow: 'How it works', title: 'Challenge, draft, score', body: steps,
-      link: { label: 'See an example league', href: 'annual.html?example' },
+      link: { label: 'See an example Grand Tour league', href: 'gt.html?example' },
     },
   };
 
@@ -152,7 +152,7 @@ function seasonGuide() {
     band('season', 'sage', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'Also: a season-long league'),
-        el('a', { class: 'home-head__aside', href: 'annual.html?example#calendar' }, 'All 60 dates →')),
+        el('a', { class: 'home-head__aside', href: 'annual.html?example' }, 'See an example season →')),
       el('p', { class: 'home-text' }, parts.season.text),
       el('div', { class: 'home-card home-card--flat' }, tiers),
       el('h3', { class: 'home-h3' }, 'First races'),
@@ -199,7 +199,7 @@ function guideTabs(first) {
     { label: 'Grand Tours', href: '#grand-tours' },
     { label: 'Scoring', href: '#format' },
     { label: 'Season-long', href: '#season' },
-    { label: 'Example league', href: 'annual.html?example' },
+    { label: 'Example league', href: 'gt.html?example' },
   ];
 }
 
@@ -241,7 +241,7 @@ function welcome() {
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
-        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
+        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'gt.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
