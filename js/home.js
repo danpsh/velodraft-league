@@ -109,7 +109,7 @@ function seasonGuide() {
   // Each homepage section is a full-width band in its own colour.
   const band = (id, tone, ...children) => el('section', { id, class: `home-band home-band--${tone}` }, children);
   const coverSections = () => [
-    band('how', 'ink', el('img', { class: 'band-art band-art--chainring', src: 'assets/art/chainring.svg', alt: '' }), el('div', { class: 'home-wrap' },
+    band('how', 'ink', el('div', { class: 'home-wrap' },
       el('h2', { class: 'visually-hidden' }, 'How it works'), steps)),
     band('format', 'card', el('div', { class: 'home-wrap home-split' },
       el('div', { class: 'home-card' },
@@ -137,7 +137,12 @@ function seasonGuide() {
         el('h2', { class: 'home-h2' }, 'First races'),
         el('a', { class: 'home-head__aside', href: 'annual.html?example#calendar' }, 'All 60 dates →')),
       el('img', { class: 'race-road', src: 'assets/art/road.svg', alt: '' }),
-      firstRaces)),
+      firstRaces,
+      el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
+        el('a', { href: 'https://unsplash.com/photos/L6-l45Y_om0', target: '_blank', rel: 'noopener' }, 'Gardena Pass by Intricate Explorer'),
+        ', ',
+        el('a', { href: 'https://unsplash.com/photos/MXl86dgC_js', target: '_blank', rel: 'noopener' }, 'forest road by Rob Wingate'),
+        '.'))),
   ];
 
   function fill(races) {
@@ -232,7 +237,12 @@ function welcome() {
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
         el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
-    el('img', { class: 'hero-landscape', src: 'assets/art/alps.svg', alt: '' })),
+    el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
+      el('img', {
+        src: 'assets/photos/dolomites-2000.jpg',
+        srcset: 'assets/photos/dolomites-1000.jpg 1000w, assets/photos/dolomites-2000.jpg 2000w',
+        sizes: '100vw', alt: '', loading: 'eager', decoding: 'async',
+      }))),
     ...guide.coverSections(),
   ];
 }
