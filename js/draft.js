@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { loadRiderPool } from './feed.js';
 import { describeLeague, excludedRiders, SEASON } from './league-model.js';
-import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders } from './draft-model.js';
+import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp } from './draft-model.js';
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -40,44 +40,57 @@ const state = {
   copiedUntil: 0,      // the nudge button says "Copied" until then
   team: '',            // team filter: '' = all teams
   onlyShortlist: false,
-  shortlist: new Set(), // rider keys starred to keep an eye on (this browser only)
+  queue: [],          // rider keys you starred, in the order you want them (this browser only)
+  big: false,          // the board fills the screen
   forceTyped: false,   // the player chose to draft a typed name despite close matches
 };
 
-// The shortlist lives in this browser only, per league: a light convenience,
-// not league data. Storage can be missing or full, so every use is guarded.
-const SHORTLIST_KEY = `velodraft-shortlist-${leagueId}`;
-function loadShortlist() {
+// Your queue lives in this browser only, per league: a light convenience,
+// not league data, and private to you. Storage can be missing or full, so
+// every use is guarded. (Saved under the old "shortlist" key, so stars made
+// before the queue had an order are kept.)
+const QUEUE_KEY = `velodraft-shortlist-${leagueId}`;
+function loadQueue() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || '[]');
-    return new Set(Array.isArray(saved) ? saved : []);
+    const saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+    return Array.isArray(saved) ? [...new Set(saved.filter((k) => typeof k === 'string'))] : [];
   } catch (error) {
-    return new Set();
+    return [];
   }
 }
-function saveShortlist() {
+function saveQueue() {
   try {
-    localStorage.setItem(SHORTLIST_KEY, JSON.stringify([...state.shortlist]));
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(state.queue));
   } catch (error) {
     // Not saved: it still works until the page is closed.
   }
 }
-function toggleShortlist(key) {
-  if (state.shortlist.has(key)) state.shortlist.delete(key);
-  else state.shortlist.add(key);
-  saveShortlist();
+const queued = (key) => state.queue.includes(key);
+function toggleQueue(key) {
+  state.queue = queued(key) ? state.queue.filter((k) => k !== key) : [...state.queue, key];
+  saveQueue();
   paintRiders(view());
+}
+function raiseInQueue(key) {
+  state.queue = moveUp(state.queue, key);
+  saveQueue();
+  paintRiders(view());
+}
+// Riders drafted by anyone drop off your queue.
+function pruneQueue(v) {
+  const left = state.queue.filter((k) => !v.taken.has(k));
+  if (left.length !== state.queue.length) { state.queue = left; saveQueue(); }
 }
 
 function starButton(rider) {
-  const on = state.shortlist.has(rider.key);
+  const on = queued(rider.key);
   return el('button', {
     class: 'star' + (on ? ' star--on' : ''),
     type: 'button',
     'aria-pressed': String(on),
-    'aria-label': `${on ? 'Remove' : 'Add'} ${rider.name} ${on ? 'from' : 'to'} your shortlist`,
-    title: on ? 'On your shortlist' : 'Add to your shortlist',
-    onclick: () => toggleShortlist(rider.key),
+    'aria-label': `${on ? 'Remove' : 'Add'} ${rider.name} ${on ? 'from' : 'to'} your queue`,
+    title: on ? 'In your queue' : 'Add to your queue',
+    onclick: () => toggleQueue(rider.key),
   }, el('span', { 'aria-hidden': 'true' }, on ? '★' : '☆'));
 }
 let stopWatching = null;
@@ -330,19 +343,30 @@ const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : ''
 
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
+  pruneQueue(v);
   ui.shortToggle.setAttribute('aria-pressed', String(state.onlyShortlist));
-  ui.shortToggle.textContent = `★ Shortlist${state.shortlist.size ? ` (${state.shortlist.size})` : ''}`;
+  ui.shortToggle.textContent = `★ My queue${state.queue.length ? ` (${state.queue.length})` : ''}`;
   const query = riderKey(state.search);
   const leftOut = new Set(state.league.excluded || []);
   const open = state.pool.filter((r) => !v.taken.has(r.key)
     && (!state.team || r.team === state.team)
-    && (!state.onlyShortlist || state.shortlist.has(r.key)));
+    && (!state.onlyShortlist || queued(r.key)));
+  // The queue view lists your riders in your order, numbered 1, 2, 3…
+  if (state.onlyShortlist) open.sort((x, y) => state.queue.indexOf(x.key) - state.queue.indexOf(y.key));
   // A search finds riders by name, or a whole team by its name.
   const matches = query ? open.filter((r) => r.key.includes(query) || r.teamKey.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
-  const rows = matches.slice(0, limit).map((rider) => riderRow({
-    rank: rider.rank, name: rider.name, team: rider.team, pts: rider.pts, note: winsNote(rider.wins),
-    action: el('span', { class: 'rider-row__actions' }, starButton(rider), draftButton(rider, v)),
+  const rows = matches.slice(0, limit).map((rider, i) => riderRow({
+    rank: state.onlyShortlist ? i + 1 : rider.rank, name: rider.name, team: rider.team, pts: rider.pts, note: winsNote(rider.wins),
+    action: el('span', { class: 'rider-row__actions' },
+      state.onlyShortlist && !query
+        ? el('button', {
+          class: 'move-up', type: 'button', disabled: i === 0,
+          'aria-label': `Move ${rider.name} up your queue`, title: 'Move up',
+          onclick: () => raiseInQueue(rider.key),
+        }, el('span', { 'aria-hidden': 'true' }, '↑'))
+        : null,
+      starButton(rider), draftButton(rider, v)),
   }));
 
   const extras = [];
@@ -388,14 +412,22 @@ function paintRiders(v) {
   }
   if (!matches.length && !extras.length) {
     let empty = query ? 'No riders match that search.' : 'No riders left on the list.';
-    if (!query && state.onlyShortlist) empty = state.shortlist.size ? 'Everyone on your shortlist has been drafted.' : 'Your shortlist is empty. Tap ☆ next to a rider to add them.';
+    if (!query && state.onlyShortlist) empty = 'Your queue is empty. Tap ☆ next to a rider to add them. Only you can see it.';
     else if (!query && state.team) empty = `No riders left from ${state.team}.`;
     extras.push(el('p', { class: 'field__hint' }, empty));
   }
   if (state.poolError) {
     extras.unshift(el('p', { class: 'field__hint' }, 'The rider list could not be loaded. You can still draft riders by typing their names.'));
   }
+  // When it is your turn, the top of your queue is one tap away.
+  const top = state.queue.map((k) => state.pool.find((r) => r.key === k)).find((r) => r && !v.taken.has(r.key));
+  const nextUp = v.canPick && top
+    ? el('div', { class: 'queue-next' },
+      el('span', { class: 'queue-next__text' }, 'Top of your queue: ', el('strong', {}, top.name)),
+      draftButton(top, v))
+    : null;
   render(ui.riders,
+    nextUp,
     el('p', { class: 'draft-panel__note' }, v.undo
       ? 'Picks are paused until the undo request is answered.'
       : (v.myTurn ? 'Tap Draft, then Confirm.' : `You can browse while ${nameOf(v.onClock)} picks.`)),
@@ -451,6 +483,57 @@ function paintLog(v) {
     : null);
 }
 
+// The board: every pick by round, the pick on the clock lit up. "Big
+// screen" fills the screen with it, for a draft night around a TV.
+function paintBoard(v) {
+  if (v.status !== 'live' && v.status !== 'done') { render(ui.boardGrid); return; }
+  const rounds = boardRounds(v, state.league.memberIds);
+  // Columns in the same order as everywhere else (the league's first player
+  // on the left), whoever happened to pick first.
+  const slotOf = (c) => (state.players[c.uid] ? state.players[c.uid].slot : 0);
+  rounds.forEach((r) => r.cells.sort((x, y) => slotOf(x) - slotOf(y)));
+  const seats = rounds.length ? rounds[0].cells.map((c) => state.players[c.uid]) : [];
+  const head = v.status === 'live'
+    ? `Pick ${v.made + 1} of ${v.total} · ${nameOf(v.onClock)} on the clock`
+    : `Draft complete · ${v.total} picks`;
+  render(ui.boardHead,
+    el('span', { class: 'board__clock' + (v.myTurn ? ' board__clock--you' : '') }, v.myTurn ? `Pick ${v.made + 1} of ${v.total} · Your pick` : head),
+    el('span', { class: 'board__legend' }, seats.map((p) => managerTag(p))));
+  const cell = (c) => {
+    const player = state.players[c.uid];
+    return el('div', {
+      class: `board__cell board__cell--${player && player.slot === 1 ? 1 : 0}`
+        + (c.pick ? ' board__cell--made' : '') + (c.onClock ? ' board__cell--clock' : ''),
+      'aria-current': c.onClock ? 'true' : false,
+    },
+    el('span', { class: 'board__num' }, `#${c.overall}`),
+    el('span', { class: 'board__name' }, c.pick ? c.pick.name : (c.onClock ? 'On the clock' : '')));
+  };
+  render(ui.boardGrid,
+    rounds.map((r) => el('div', { class: 'board__row' },
+      el('span', { class: 'board__round' }, String(r.round)), r.cells.map(cell))));
+  const clock = ui.boardGrid.querySelector('.board__cell--clock');
+  if (state.big && clock && clock.scrollIntoView) clock.scrollIntoView({ block: 'nearest' });
+}
+
+function setBig(on) {
+  state.big = on;
+  ui.boardPanel.classList.toggle('draft-panel--big', on);
+  document.body.classList.toggle('board-big', on);
+  ui.bigButton.textContent = on ? 'Close big screen' : 'Big screen';
+  ui.bigButton.setAttribute('aria-pressed', String(on));
+  try {
+    if (on && ui.boardPanel.requestFullscreen && !document.fullscreenElement) ui.boardPanel.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (error) {
+    // Full screen is a nice extra; the board still fills the window.
+  }
+  paintBoard(view());
+}
+
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && state.big && ui) setBig(false); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state.big && ui) setBig(false); });
+
 function paint() {
   if (!ui || state.draft === undefined) return;
   const v = view();
@@ -470,6 +553,7 @@ function paint() {
   paintRiders(v);
   paintRosters(v);
   paintLog(v);
+  paintBoard(v);
 }
 
 // ----- Setup -----
@@ -486,7 +570,7 @@ function build() {
   search.addEventListener('input', () => {
     state.search = search.value; state.armed = null; state.forceTyped = false; paintRiders(view());
   });
-  // Filters: one team, or just your shortlist.
+  // Filters: one team, or just your queue.
   const teamFilter = el('select', { class: 'input input--select', 'aria-label': 'Filter by team' },
     el('option', { value: '' }, 'All teams'));
   teamFilter.addEventListener('change', () => { state.team = teamFilter.value; state.armed = null; paintRiders(view()); });
@@ -502,12 +586,19 @@ function build() {
   const log = el('div');
   const tabs = {};
   const tabBar = el('div', { class: 'draft-tabs', role: 'group', 'aria-label': 'Draft views' },
-    [['riders', 'Riders'], ['rosters', 'Rosters'], ['log', 'Picks']].map(([id, label]) => {
+    [['riders', 'Riders'], ['board', 'Board'], ['rosters', 'Rosters'], ['log', 'Picks']].map(([id, label]) => {
       const button = el('button', { class: 'draft-tabs__tab', type: 'button' }, label);
       button.addEventListener('click', () => { state.tab = id; paint(); });
       tabs[id] = button;
       return button;
     }));
+  const boardHead = el('div', { class: 'board__head' });
+  const boardGrid = el('div', { class: 'board' });
+  const bigButton = el('button', { class: 'btn btn--small', type: 'button', 'aria-pressed': 'false' }, 'Big screen');
+  bigButton.addEventListener('click', () => setBig(!state.big));
+  const boardPanel = el('section', { class: 'card draft-panel draft-panel--board' },
+    el('div', { class: 'board__top' }, el('p', { class: 'card__label' }, 'Draft board'), bigButton),
+    boardHead, boardGrid);
   const board = el('div', { class: 'draft-board', hidden: true },
     tabBar,
     el('section', { class: 'card draft-panel draft-panel--riders' },
@@ -516,10 +607,11 @@ function build() {
       el('section', { class: 'card draft-panel draft-panel--rosters' },
         el('p', { class: 'card__label' }, 'Rosters'), rosters),
       el('section', { class: 'card draft-panel draft-panel--log' },
-        el('p', { class: 'card__label' }, 'Picks so far'), log)));
+        el('p', { class: 'card__label' }, 'Picks so far'), log)),
+    boardPanel);
   const turnbar = el('div', { class: 'turnbar', 'aria-hidden': 'true' });
-  ui = { problems, status, undo, lobby, search, teamFilter, shortToggle, riders, rosters, log, board, tabs, turnbar };
-  state.shortlist = loadShortlist();
+  ui = { problems, status, undo, lobby, search, teamFilter, shortToggle, riders, rosters, log, board, tabs, turnbar, boardPanel, boardHead, boardGrid, bigButton };
+  state.queue = loadQueue();
 
   render(app,
     problems,

@@ -96,3 +96,23 @@ test('excluded riders: only known riders can be left out, and older leagues have
   assert.equal(excludedSummary({ excluded: ['tadej pogacar'] }), "Tadej Pogačar is left out of this league's drafts.");
   assert.equal(excludedSummary({ excluded: [] }), '');
 });
+
+test('draft board: rounds by player, pick numbers in draft order, the pick on the clock', async () => {
+  const { boardRounds, describeDraft } = await import('../js/draft-model.js');
+  const league = { memberIds: ['a', 'b'] };
+  const picks = [{ uid: 'a', name: 'A1' }, { uid: 'b', name: 'B1' }, { uid: 'b', name: 'B2' }];
+  const v = describeDraft({ status: 'live', firstUid: 'a', total: 6, picks, keys: [] }, league, 'a');
+  const rounds = boardRounds(v, league.memberIds);
+  assert.deepEqual(rounds.map((r) => r.cells.map((c) => [c.uid, c.overall, c.pick ? c.pick.name : null, c.onClock])), [
+    [['a', 1, 'A1', false], ['b', 2, 'B1', false]],
+    [['a', 4, null, true], ['b', 3, 'B2', false]],
+    [['a', 6, null, false], ['b', 5, null, false]],
+  ]);
+});
+
+test('queue: move a rider up one place', async () => {
+  const { moveUp } = await import('../js/draft-model.js');
+  assert.deepEqual(moveUp(['x', 'y', 'z'], 'z'), ['x', 'z', 'y']);
+  assert.deepEqual(moveUp(['x', 'y'], 'x'), ['x', 'y']);
+  assert.deepEqual(moveUp(['x'], 'q'), ['x']);
+});

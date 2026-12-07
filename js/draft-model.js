@@ -259,3 +259,37 @@ function oneEditApart(a, b) {
   }
   return edits + (a.length - i) + (b.length - j) <= 1;
 }
+
+// The draft board: one row per round, one cell per player (whoever picks
+// first on the left). Each cell has its overall pick number, the pick if it
+// has been made, and whether it is on the clock now.
+//   v  describeDraft's view; memberIds from the league
+export function boardRounds(v, memberIds) {
+  if (!v.firstUid || !memberIds || memberIds.length !== 2 || !v.total) return [];
+  const seats = [v.firstUid, otherMember(memberIds, v.firstUid)];
+  const rounds = [];
+  const count = [0, 0];
+  for (let n = 0; n < v.total; n += 1) {
+    const seat = seatForPick(n);
+    const k = count[seat];
+    count[seat] += 1;
+    if (!rounds[k]) rounds[k] = { round: k + 1, cells: [null, null] };
+    const uid = seats[seat];
+    rounds[k].cells[seat] = {
+      uid,
+      overall: n + 1,
+      pick: (v.rosters[uid] || [])[k] || null,
+      onClock: v.status === 'live' && n === v.made,
+    };
+  }
+  return rounds;
+}
+
+// Move one key up a place in an ordered list (a private draft queue).
+export function moveUp(list, key) {
+  const i = list.indexOf(key);
+  if (i <= 0) return list.slice();
+  const out = list.slice();
+  [out[i - 1], out[i]] = [out[i], out[i - 1]];
+  return out;
+}
