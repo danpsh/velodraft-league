@@ -8,7 +8,7 @@ import { computeGrandTour, JERSEYS, GT_TIER_SIZE } from './gt-engine.js';
 import { pickPairs } from './dashboard-model.js';
 import { dateRange } from './season-model.js';
 import {
-  el, render, loading, notice, mountShell, showUser, managerTag, setNav,
+  el, render, loading, notice, mountShell, showUser, managerTag, setNav, mainTabs,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -143,7 +143,8 @@ function stagesPanel(data, players, me) {
           el('span', { class: 'race-row__when' }, day(d.date)),
           el('span', { class: 'race-row__main' },
             el('span', { class: 'race-row__name' }, `Stage ${d.stage}`),
-            el('span', { class: 'race-row__verdict' }, verdict)),
+            el('span', { class: 'race-row__verdict' }, verdict,
+              el('span', { class: 'race-row__winner' }, ` · won by ${d.winnerRider}`))),
           el('span', { class: 'chip race-row__tier', title: 'Stage winner' }, holder ? dot(holder) : null, d.winnerRider),
           pts(d, a), pts(d, b)),
         el('div', { class: 'finish-groups' },
@@ -339,22 +340,14 @@ async function openExample() {
     const last = ex.stages[ex.stages.length - 1].date;
     document.title = `Example: ${ex.season} ${ex.race} · VeloDraft League`;
     const { view } = gtDashboard({ players: ex.players, picks: ex.picks, moves: ex.moves, stages: ex.stages, race, me: 'you' });
-    setNav({
-      segments: [],
-      tabs: [
-        { label: `Example: ${ex.race.replace(' a España', '')}`, href: 'gt.html?example', active: true },
-        { label: 'Example: season-long', href: 'annual.html?example' },
-        { label: 'Challenge a friend', href: 'create.html' },
-      ],
-      matchup: { players: ex.players },
-      note: `Example · real ${ex.season} results`,
-    });
+    setNav({ segments: [], matchup: { players: ex.players }, note: `Example · real ${ex.season} results` });
     render(app,
       el('section', { class: 'example-banner' },
         el('div', {},
           el('p', { class: 'example-banner__title' }, 'This is an example Grand Tour league'),
           el('p', { class: 'example-banner__text' },
-            `“You” and “Friend” are made up, and so is their draft: 20 riders each, snake order, Pogačar left out. The results are real, from the ${ex.season} ${ex.race}, ${ex.route}, so you can see how three weeks play out stage by stage.`)),
+            `“You” and “Friend” are made up, and so is their draft: 20 riders each, snake order, Pogačar left out. The results are real, from the ${ex.season} ${ex.race}, ${ex.route}, so you can see how three weeks play out stage by stage. `,
+            el('a', { href: 'annual.html?example' }, 'See the season-long example too.'))),
         el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend')),
       el('div', { class: 'page-head' },
         el('div', {},
@@ -370,6 +363,7 @@ async function openExample() {
 
 watchUser((user) => {
   showUser(user);
+  setNav({ tabs: mainTabs('example', { signedIn: !!user }) });
   if (!app.dataset.example) {
     app.dataset.example = 'shown';
     openExample();

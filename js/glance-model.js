@@ -14,7 +14,7 @@ const day = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', d
 export function leagueGlance({ league, uid, draft, transfers = null, score = null, now = Date.now() }) {
   if (!league || (league.memberIds || []).length < 2) return null;
   if (!league.games || !league.games.annual) return null;
-  const nameOf = (id) => (id === uid ? 'You' : ((league.members && league.members[id] && league.members[id].name) || 'Your opponent'));
+  const nameOf = (id) => (id === uid ? 'You' : ((league.members && league.members[id] && league.members[id].name) || 'Your friend'));
   const other = league.memberIds.find((id) => id !== uid);
 
   if (!draft) return { tone: 'mine', target: 'draft', text: 'Annual draft: flip a coin for first pick' };

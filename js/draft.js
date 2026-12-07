@@ -306,18 +306,28 @@ function paintLobby(v) {
   if (state.league.memberIds.length < 2) {
     render(ui.lobby, el('section', { class: 'card' },
       el('p', { class: 'card__label' }, 'Not yet'),
-      el('p', { class: 'card__text' }, 'The draft opens once your opponent has joined the league.'),
+      el('p', { class: 'card__text' }, 'The draft opens once your friend has joined the league.'),
       el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
     return;
   }
 
   if (v.status === 'none') {
-    render(ui.lobby, el('section', { class: 'card' },
-      el('p', { class: 'card__label' }, 'Who picks first?'),
-      order,
-      el('p', { class: 'card__text' },
-        `Flip a coin to decide. ${opponent ? opponent.name : 'Your opponent'} then starts the draft, or flips again.`),
-      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: flip }, 'Flip a coin')));
+    render(ui.lobby, el('div', { class: 'draft-lobby' },
+      el('section', { class: 'card' },
+        el('p', { class: 'card__label' }, 'Who picks first?'),
+        order,
+        el('p', { class: 'card__text' },
+          `Flip a coin to decide. ${opponent ? opponent.name : 'Your friend'} then starts the draft, or flips again.`),
+        el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: flip }, 'Flip a coin')),
+      el('section', { class: 'card' },
+        el('p', { class: 'card__label' }, 'How the draft works'),
+        el('ul', { class: 'fair-list draft-lobby__rules' },
+          el('li', {}, `${each} riders each, from the same list. Riders are sorted by last season's points.`),
+          el('li', {}, 'Pick whenever it is your turn: you don’t both need to be online. A pick is final once you confirm it.'),
+          el('li', {}, 'Star riders to build your queue, so you are ready when you are on the clock.'),
+          el('li', {}, 'Undo the last pick only if your friend agrees.'),
+          el('li', {}, 'After the draft, the Annual League allows 3 swaps before each Grand Tour.')),
+        el('p', { class: 'field__hint' }, el('a', { href: 'rules.html#season' }, 'All the rules')))));
     return;
   }
 
@@ -330,7 +340,7 @@ function paintLobby(v) {
       el('button', { class: 'btn', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again'))
     : el('div', {},
       el('p', { class: 'card__text' },
-        `Waiting for ${opponent ? opponent.name : 'your opponent'} to start the draft. They can also flip again.`),
+        `Waiting for ${opponent ? opponent.name : 'your friend'} to start the draft. They can also flip again.`),
       el('div', { class: 'form-actions' },
         nudgeButton('start', v),
         el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again')));
