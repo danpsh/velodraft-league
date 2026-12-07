@@ -87,6 +87,66 @@ export function tierCounts(races) {
   return counts;
 }
 
+// The 2027 Grand Tours, in race order. Each league drafts its own 20 riders
+// per race once the start list is published (`draftWhen` says roughly when).
+export const GRAND_TOURS = [
+  { game: 'giro', slug: 'giro-d-italia', name: 'Giro d’Italia', short: 'Giro', draftWhen: 'late April' },
+  { game: 'tour', slug: 'tour-de-france', name: 'Tour de France', short: 'Tour', draftWhen: 'late June' },
+  { game: 'vuelta', slug: 'vuelta-a-espana', name: 'La Vuelta', short: 'Vuelta', draftWhen: 'late August' },
+];
+
+// Grand Tour scoring, the same for all three races (confirmed for 2027).
+// Stage points add up; GC and jerseys count only the latest standing.
+export const GT_POINTS = {
+  stage: [12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1],
+  gc: [40, 35, 30, 25, 20, 18, 16, 14, 12, 10],
+  jersey: [12, 8, 4],
+};
+export const GT_PICKS = 20;
+export const GT_SWAPS_PER_REST_DAY = 3;
+
+// The homepage's Grand Tour card for `now`: the next (or current) Grand Tour,
+// with the same shape as nextDeadline. Grand Tours missing from `races` are
+// skipped. The season-long draft shows as a row until it closes.
+export function nextGrandTour(races, now = Date.now()) {
+  const today = Math.floor(now / DAY) * DAY;
+  const days = (ms) => Math.max(0, Math.round((ms - today) / DAY));
+  const tours = GRAND_TOURS
+    .map((gt) => ({ ...gt, race: (races || []).find((r) => r.slug === gt.slug) }))
+    .filter((gt) => gt.race);
+  const ahead = tours.filter((gt) => parse(gt.race.end || gt.race.start) >= today);
+  if (!ahead.length) return { title: `The ${SEASON_YEAR} Grand Tours are complete`, tiles: [], rows: [] };
+  const [current, ...later] = ahead;
+  const start = parse(current.race.start);
+  const end = parse(current.race.end || current.race.start);
+  const when = (gt) => dateRange(gt.race.start, gt.race.end);
+  const annualRow = today <= parse(ANNUAL_DRAFT.closes)
+    ? ['Season-long league', `Draft ${dateRange(ANNUAL_DRAFT.opens, ANNUAL_DRAFT.closes)}`] : null;
+  if (today < start) {
+    return {
+      title: `${current.name} starts ${dateRange(current.race.start)}`,
+      tiles: [{ num: days(start), label: `days to the ${current.short}` }, { num: ahead.length, label: ahead.length === 1 ? 'Grand Tour to go' : 'Grand Tours to go' }],
+      rows: [
+        [`${current.short} draft`, `Opens ${current.draftWhen}`],
+        ...later.map((gt) => [gt.name, when(gt)]),
+        annualRow,
+      ].filter(Boolean),
+    };
+  }
+  const next = later[0] || null;
+  return {
+    title: `The ${current.short} is on`,
+    tiles: [{ num: days(end), label: days(end) === 1 ? 'day to go' : 'days to go' }, next ? { num: days(parse(next.race.start)), label: `days to the ${next.short}` } : null].filter(Boolean),
+    rows: [
+      [current.name, when(current)],
+      next ? [`${next.short} draft`, `Opens ${next.draftWhen}`] : null,
+      ...later.map((gt) => [gt.name, when(gt)]),
+    ].filter(Boolean),
+  };
+}
+
+const SEASON_YEAR = 2027;
+
 // The Annual League draft window (also described in league-model's GAMES).
 export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-01-17' };
 

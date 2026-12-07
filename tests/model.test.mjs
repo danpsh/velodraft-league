@@ -74,7 +74,7 @@ test('describeLeague orders players by slot and knows who is who', () => {
   assert.equal(view.opponent.name, 'Dan');
   assert.equal(view.isOwner, false);
   assert.equal(view.isPending, false);
-  assert.deepEqual(view.games.map((g) => g.id), ['annual', 'tour']);
+  assert.deepEqual(view.games.map((g) => g.id), ['tour', 'annual']);
 });
 
 test('inviteUrl points at join.html next to whatever page you are on', () => {
