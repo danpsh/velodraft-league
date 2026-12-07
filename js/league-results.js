@@ -7,13 +7,14 @@ import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
 import { raceResults, scheduleFromCalendar } from './dashboard-model.js';
 
-// Returns { results, races }: results as raceResults() rows (empty before the
-// draft is done or before any race scores), races from the calendar.
+// Returns { results, races, score, draft, transfers }: results as raceResults()
+// rows (empty before the draft is done or before any race scores), races from
+// the calendar, score from computeAnnual (totals, leader, lead, races).
 export async function loadRaceResults(league, players) {
-  const empty = { results: [], races: [] };
+  const empty = { results: [], races: [], score: null, draft: null, transfers: null };
   if (!league.memberIds || league.memberIds.length !== 2) return empty;
   const draft = await getDraft(league.id, 'annual');
-  if (!draft || draft.status !== 'done') return empty;
+  if (!draft || draft.status !== 'done') return { ...empty, draft };
   let transfers = null;
   try {
     transfers = await getTransfers(league.id, 'annual');
@@ -33,5 +34,5 @@ export async function loadRaceResults(league, players) {
     results: feed.results,
     defaultYear: feed.year,
   });
-  return { results: raceResults(data.history, owners), races };
+  return { results: raceResults(data.history, owners), races, score: data, draft, transfers };
 }

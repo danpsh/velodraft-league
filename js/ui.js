@@ -67,12 +67,15 @@ export function suggestedName(user) {
 }
 
 // A "Sign in with Google" button that reports problems into `onError`.
-export function signInButton({ label = 'Sign in with Google', onError = () => {}, kind = 'btn--primary' } = {}) {
+// `next`: a page to go to once signed in (e.g. the create form), so a button
+// that says "Challenge a rival" does that rather than landing on the home page.
+export function signInButton({ label = 'Sign in with Google', onError = () => {}, kind = 'btn--primary', next = null } = {}) {
   const button = el('button', { class: `btn ${kind}`, type: 'button' }, label);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
       await signIn();
+      if (next) location.assign(next);
     } catch (error) {
       const message = friendlyError(error);
       if (message) onError(message);

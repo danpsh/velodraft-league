@@ -2,6 +2,8 @@
 // signed-in player take the league's open spot.
 import { watchUser } from './firebase.js';
 import { getInvite, getLeague, joinLeague } from './data.js';
+import { loadRaceCalendar } from './feed.js';
+import { deadlineCard, howSteps } from './pitch.js';
 import { LIMITS, cleanName, selectedGames, excludedSummary, inviteCodeFrom } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
@@ -20,15 +22,38 @@ function loadInvite() {
   return invitePromise;
 }
 
-function inviteCard(invite, ...body) {
-  return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'You are invited'),
-    el('h1', { class: 'card__title' }, invite.leagueName),
-    el('p', { class: 'card__text' },
-      `${invite.ownerName} wants to play you head to head on VeloDraft, a fantasy cycling league.`),
-    el('p', { class: 'card__text' }, gameChips(selectedGames(invite.games))),
-    excludedSummary(invite) ? el('p', { class: 'card__text card__text--note' }, excludedSummary(invite)) : null,
-    body);
+// The invite as a welcome page: who challenged you, what you would play, the
+// next deadline and how a season works. `action` is what you can do now:
+// sign in, choose your name and join, or open a league you are already in.
+function welcomePage(invite, problems, ...action) {
+  app.className = 'page page--bleed';
+  const owner = invite.ownerName || 'Your friend';
+  const deadline = deadlineCard();
+  loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
+  const summary = excludedSummary(invite);
+  return [
+    el('section', { class: 'home-band home-band--paper invite-band' },
+      el('div', { class: 'home-wrap home-hero' },
+        el('div', { class: 'home-hero__pitch' },
+          el('p', { class: 'home-eyebrow' }, `You're invited · ${invite.leagueName}`),
+          el('h1', { class: 'home-title' },
+            el('span', {}, `${owner} challenged you.`), ' ',
+            el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
+          el('p', { class: 'home-lede' },
+            `${owner} wants to play you head to head on VeloDraft. You each draft your own riders, and every top-10 finish scores for whoever owns the rider, all season.`),
+          el('div', { class: 'invite-panel' },
+            el('p', { class: 'invite-panel__label' }, 'You would play'),
+            el('p', { class: 'invite-panel__games' }, gameChips(selectedGames(invite.games))),
+            summary ? el('p', { class: 'invite-panel__note' }, summary) : null,
+            problems,
+            action),
+          el('p', { class: 'home-note' }, 'Not sure yet? ', el('a', { href: 'annual.html?example' }, 'Look around an example league first.'))),
+        deadline.card)),
+    el('section', { class: 'home-band home-band--ink', 'aria-label': 'How it works' },
+      el('div', { class: 'home-wrap' }, howSteps({
+        first: { title: 'Accept the challenge', text: `Sign in with Google and pick the name ${owner} will see. That's it: no forms, no payment.` },
+      }))),
+  ];
 }
 
 function joinForm(invite, user, problems) {
@@ -36,7 +61,7 @@ function joinForm(invite, user, problems) {
     class: 'input', id: 'manager-name', type: 'text', maxlength: LIMITS.managerName,
     required: true, autocomplete: 'nickname', value: suggestedName(user),
   });
-  const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, 'Join league');
+  const submit = el('button', { class: 'btn btn--primary btn--big', type: 'submit' }, 'Accept the challenge');
   const node = el('form', { novalidate: true },
     el('div', { class: 'field' },
       el('label', { class: 'field__label', for: 'manager-name' }, 'Your name in this league'),
@@ -67,7 +92,7 @@ function joinForm(invite, user, problems) {
       }
       render(problems, notice(friendlyError(error) || 'Could not join the league.'));
       submit.disabled = false;
-      submit.textContent = 'Join league';
+      submit.textContent = 'Accept the challenge';
     }
   });
   return node;
@@ -106,9 +131,11 @@ function codeCard() {
 async function show(user) {
   showUser(user);
   if (!code) {
+    app.className = 'page page--narrow';
     render(app, codeCard());
     return;
   }
+  app.className = 'page page--narrow';
   render(app, loading('Opening your invite'));
   const problems = el('div');
   try {
@@ -122,9 +149,10 @@ async function show(user) {
     document.title = `Join ${invite.leagueName} · VeloDraft League`;
 
     if (!user) {
-      render(app, problems, inviteCard(invite,
+      render(app, welcomePage(invite, problems,
         signInButton({
           label: 'Sign in with Google to join',
+          kind: 'btn--primary btn--big',
           onError: (message) => render(problems, notice(message)),
         })));
       return;
@@ -135,15 +163,15 @@ async function show(user) {
     const league = await getLeague(invite.leagueId);
     if (league) {
       const mine = league.ownerId === user.uid;
-      render(app, inviteCard(invite,
-        el('p', { class: 'card__text' }, mine
+      render(app, welcomePage(invite, problems,
+        el('p', { class: 'invite-panel__text' }, mine
           ? 'This is your own league. Send this link to your opponent.'
           : 'You have already joined this league.'),
         el('a', { class: 'btn btn--primary', href: `league.html?id=${encodeURIComponent(league.id)}` }, 'Open league')));
       return;
     }
 
-    render(app, problems, inviteCard(invite, joinForm(invite, user, problems)));
+    render(app, welcomePage(invite, problems, joinForm(invite, user, problems)));
   } catch (error) {
     invitePromise = null;
     render(app, notice(friendlyError(error) || 'Could not open the invite.',
