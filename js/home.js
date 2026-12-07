@@ -140,7 +140,7 @@ function seasonGuide() {
       el('div', { class: 'race-road', 'aria-hidden': 'true' }),
       firstRaces,
       el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
-        [...HOME_PHOTO_CREDITS, ...Object.values(GT_IMAGERY).map((g) => ({ what: g.place, by: g.credit.by, url: g.credit.url }))]
+        HOME_PHOTO_CREDITS
           .flatMap((c, i) => [i ? ', ' : '', el('a', { href: c.url, target: '_blank', rel: 'noopener' }, `${c.what} by ${c.by}`)]),
         '.'))),
   ];
@@ -151,17 +151,14 @@ function seasonGuide() {
       const race = races.find((r) => r.slug === slug);
       const art = GT_IMAGERY[slug];
       return el('div', { class: `gt-card gt-card--${gt.tone}` },
-        art ? el('div', { class: 'gt-card__photo' },
-          el('img', {
-            src: art.photoSmall, srcset: `${art.photoSmall} 600w, ${art.photo} 1200w`,
-            sizes: '(max-width: 720px) 100vw, 400px', alt: art.place, loading: 'lazy', decoding: 'async',
-          }),
-          el('span', { class: 'gt-card__place' }, art.place),
-          el('img', { class: 'gt-card__jersey', src: art.jersey, alt: art.jerseyName, title: art.jerseyName, width: 64, height: 64 })) : null,
+        art ? el('div', { class: 'gt-card__map' },
+          el('img', { src: art.map, alt: art.mapAlt, loading: 'lazy', decoding: 'async', width: 360, height: 300 }),
+          el('img', { class: 'gt-card__jersey', src: art.jersey, alt: art.jerseyName, title: art.jerseyName, width: 72, height: 72 })) : null,
         el('div', { class: 'gt-card__body' },
           el('span', { class: 'gt-card__when' }, race ? dateRange(race.start, race.end) : ''),
           el('span', { class: 'gt-card__name' }, gt.name),
-          el('span', { class: 'gt-card__route' }, gt.route)));
+          el('span', { class: 'gt-card__route' }, gt.route),
+          art ? el('ul', { class: 'gt-card__facts' }, art.facts.map((f) => el('li', {}, f))) : null));
     }));
     const ordered = [...races].sort((x, y) => x.start.localeCompare(y.start));
     render(firstRaces, ordered.slice(0, 6).map((r) => el('li', { class: 'race-strip__race' },
