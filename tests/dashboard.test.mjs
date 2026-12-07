@@ -124,3 +124,38 @@ test('close riders: a typed name one letter off finds the listed rider', async (
   assert.deepEqual(names('Tom'), []);   // words under four letters do not count
   assert.deepEqual(names('Somebody New'), []);
 });
+
+test('pick vs pick pairs slots, counts swaps into the slot, and tallies slots won', async () => {
+  const { pickPairs } = await import('../js/dashboard-model.js');
+  const rosters = {
+    a: [{ slot: 1, rider: 'A1', pts: 30 }, { slot: 2, rider: 'A2', pts: 5 }, { slot: 2, rider: 'A2b', pts: 10, isSub: true }, { slot: 3, rider: 'A3', pts: 7 }],
+    b: [{ slot: 1, rider: 'B1', pts: 53 }, { slot: 2, rider: 'B2', pts: 12 }, { slot: 3, rider: 'B3', pts: 7 }],
+  };
+  const { rows, won } = pickPairs(rosters, ['a', 'b']);
+  assert.deepEqual(rows.map((r) => [r.slot, r.sides[0].rider, r.sides[0].pts, r.sides[1].pts, r.winner]),
+    [[1, 'A1', 30, 53, 1], [2, 'A2b', 15, 12, 0], [3, 'A3', 7, 7, null]]);
+  assert.ok(rows[1].sides[0].swapped);
+  assert.deepEqual(won, [1, 1]);
+});
+
+test('this week: races on now and in the next seven days, else the next three', async () => {
+  const { racesThisWeek } = await import('../js/dashboard-model.js');
+  const races = [
+    { race: 'A', slug: 'a', start: '2027-03-20', end: '2027-03-20', tier: 'Tier 1' },
+    { race: 'B', slug: 'b', start: '2027-03-22', end: '2027-03-28', tier: 'Tier 2' },
+    { race: 'C', slug: 'c', start: '2027-03-26', end: '2027-03-26', tier: 'Tier 2' },
+    { race: 'D', slug: 'd', start: '2027-04-10', end: '2027-04-10', tier: 'Tier 1' },
+  ];
+  const at = (iso) => Date.parse(`${iso}T12:00:00Z`);
+  assert.deepEqual(racesThisWeek(races, at('2027-03-23')).map((r) => [r.race, r.live]), [['B', true], ['C', false]]);
+  assert.deepEqual(racesThisWeek(races, at('2027-01-01')).map((r) => r.race), ['A', 'B', 'C']);
+  assert.deepEqual(racesThisWeek(races, at('2027-11-01')), []);
+});
+
+test('race center groups finishes by stage, newest first, and can show one player only', async () => {
+  const { finishGroups } = await import('../js/dashboard-model.js');
+  const f = (date, stage, place, owner) => ({ date: Date.parse(date), stage, place, owner, rider: `${owner}${place}`, pts: 1 });
+  const finishes = [f('2027-03-08', 'Stage 1', 3, 'a'), f('2027-03-09', 'Stage 2', 1, 'b'), f('2027-03-09', 'Stage 2', 4, 'a'), f('2027-03-08', 'Stage 1', 1, 'b')];
+  assert.deepEqual(finishGroups(finishes).map((g) => [g.stage, g.finishes.map((x) => x.place)]), [['Stage 2', [1, 4]], ['Stage 1', [1, 3]]]);
+  assert.deepEqual(finishGroups(finishes, 'a').map((g) => [g.stage, g.finishes.map((x) => x.owner + x.place)]), [['Stage 2', ['a4']], ['Stage 1', ['a3']]]);
+});

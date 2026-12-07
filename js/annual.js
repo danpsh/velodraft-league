@@ -8,6 +8,7 @@ import { entriesWithTransfers, transferLog } from './transfer-model.js';
 import { computeAnnual, formatDay, TIER_GROUP_SIZE } from './annual-engine.js';
 import {
   raceResults, racesWon, gapSeries, calendarRows, scheduleFromCalendar, raceLabel, isoDay, boardPlace,
+  pickPairs, racesThisWeek, finishGroups,
 } from './dashboard-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav, setNav,
@@ -58,8 +59,34 @@ function scoreboard(data, players, extra) {
   return el('section', { class: 'hero score' },
     el('p', { class: 'hero__label' }, 'Score'),
     el('div', { class: 'score__row' }, side(a), el('span', { class: 'vs' }, 'vs'), side(b)),
+    shareBar(data, players),
     el('p', { class: 'hero__note' }, line),
-    gapChart(extra.gap, players, extra.range));
+    gapChart(extra.gap, players, extra.range),
+    weekStrip(extra.week));
+}
+
+// Each player's share of all the points scored so far, as one split bar.
+function shareBar(data, players) {
+  const pts = players.map((p) => data.totals[p.uid] || 0);
+  const total = pts[0] + pts[1];
+  if (!total) return null;
+  const pct = players.map((p, i) => Math.round((pts[i] / total) * 100));
+  return el('div', { class: 'share', role: 'img', 'aria-label': players.map((p, i) => `${p.name} ${pct[i]}%`).join(', ') + ' of the points so far' },
+    el('div', { class: 'share__bar' },
+      players.map((p, i) => el('span', { class: `share__part share__part--${p.slot === 1 ? 1 : 0}`, style: `flex-grow: ${pts[i]}` }))),
+    el('div', { class: 'share__labels', 'aria-hidden': 'true' },
+      players.map((p, i) => el('span', {}, `${p.name} ${pct[i]}%`))));
+}
+
+// The races on now and in the coming week (before the season, the first few).
+function weekStrip(week) {
+  if (!week || !week.length) return null;
+  const live = week.some((r) => r.live);
+  return el('div', { class: 'week' },
+    el('p', { class: 'week__label' }, live ? 'This week' : 'Coming up'),
+    el('ul', { class: 'week__list' }, week.map((r) => el('li', { class: 'week__race' + (r.live ? ' week__race--live' : '') },
+      el('span', { class: 'week__name' }, r.name),
+      el('span', { class: 'week__when' }, r.live ? `Racing now · ${r.when}` : r.when)))));
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -124,7 +151,7 @@ function racePts(result, player, winner) {
     dot(player), `+${result.pts[player.uid] || 0}`);
 }
 
-function racesPanel(results, players, races) {
+function racesPanel(results, players, races, me) {
   if (!results.length) {
     return el('section', { class: 'card' },
       el('p', { class: 'card__label' }, 'Race by race'),
@@ -132,29 +159,87 @@ function racesPanel(results, players, races) {
   }
   const [a, b] = players;
   const nameOf = Object.fromEntries(players.map((p) => [p.uid, p.name]));
+  const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
+  const mine = players.some((p) => p.uid === me) ? me : null;
+  const list = el('ul', { class: 'race-list' });
+  const empty = el('p', { class: 'field__hint race-empty', hidden: true }, 'None of your riders has a scoring finish yet.');
+
+  const row = (r, only) => {
+    const when = r.first === r.last ? formatDay(r.last) : `${formatDay(r.first)} – ${formatDay(r.last)}`;
+    const verdict = r.winner ? `${nameOf[r.winner]} by ${r.margin}` : 'Level';
+    const groups = finishGroups(r.finishes, only);
+    const staged = groups.some((g) => g.stage);
+    return el('li', { class: `race-row race-row--${r.winner ? (r.winner === a.uid ? 0 : 1) : 'level'}` },
+      el('details', {},
+        el('summary', { class: 'race-row__sum' },
+          el('span', { class: 'race-row__when' }, when),
+          el('span', { class: 'race-row__main' },
+            el('span', { class: 'race-row__name' }, raceLabel(r.race, races)),
+            el('span', { class: 'race-row__verdict' }, verdict)),
+          el('span', { class: 'chip race-row__tier' }, r.tier || ''),
+          racePts(r, a, r.winner),
+          racePts(r, b, r.winner)),
+        el('div', { class: 'finish-groups' }, groups.map((g) => el('div', { class: 'finish-group' },
+          staged || groups.length > 1
+            ? el('p', { class: 'finish-group__head' }, g.stage ? `${g.stage} · ${formatDay(g.date)}` : formatDay(g.date))
+            : null,
+          el('ul', { class: 'finish-list' }, g.finishes.map((f) => el('li', {},
+            el('span', { class: 'finish-list__rider' }, dot(playerOf[f.owner] || a), f.rider,
+              f.place === 1 ? el('span', { class: 'win-tag' }, g.stage ? 'Stage win' : 'Win') : null),
+            el('span', { class: 'finish-list__place' }, ordinal(f.place)),
+            el('span', { class: 'finish-list__pts' }, `+${f.pts}`)))))))));
+  };
+
+  function fill(only) {
+    const shown = only ? results.filter((r) => r.finishes.some((f) => f.owner === only)) : results;
+    render(list, shown.map((r) => row(r, only)));
+    empty.hidden = shown.length > 0;
+  }
+
+  let filter = null;
+  if (mine) {
+    const buttons = [['all', 'All riders'], ['mine', 'My riders']].map(([id, label]) => {
+      const button = el('button', { class: 'filter-chip', type: 'button', 'aria-pressed': String(id === 'all') }, label);
+      button.addEventListener('click', () => {
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === button)));
+        fill(id === 'mine' ? mine : null);
+      });
+      return button;
+    });
+    filter = el('div', { class: 'filter-chips', role: 'group', 'aria-label': 'Show finishes for' }, buttons);
+  }
+  fill(null);
   return el('section', { class: 'card' },
     el('div', { class: 'race-head' },
       el('p', { class: 'card__label' }, 'Race by race'),
-      el('p', { class: 'race-head__hint' }, 'Tap a race for the finishes')),
-    el('ul', { class: 'race-list' }, results.map((r) => {
-      const when = r.first === r.last ? formatDay(r.last) : `${formatDay(r.first)} – ${formatDay(r.last)}`;
-      const verdict = r.winner ? `${nameOf[r.winner]} by ${r.margin}` : 'Level';
-      return el('li', { class: `race-row race-row--${r.winner ? (r.winner === a.uid ? 0 : 1) : 'level'}` },
-        el('details', {},
-          el('summary', { class: 'race-row__sum' },
-            el('span', { class: 'race-row__when' }, when),
-            el('span', { class: 'race-row__main' },
-              el('span', { class: 'race-row__name' }, raceLabel(r.race, races)),
-              el('span', { class: 'race-row__verdict' }, verdict)),
-            el('span', { class: 'chip race-row__tier' }, r.tier || ''),
-            racePts(r, a, r.winner),
-            racePts(r, b, r.winner)),
-          el('ul', { class: 'finish-list' }, r.finishes.map((f) => el('li', {},
-            el('span', { class: 'finish-list__stage' }, f.stage ? `${formatDay(f.date)} · ${f.stage}` : formatDay(f.date)),
-            el('span', { class: 'finish-list__rider' }, dot(players.find((p) => p.uid === f.owner) || a), f.rider),
-            el('span', { class: 'finish-list__place' }, ordinal(f.place)),
-            el('span', { class: 'finish-list__pts' }, `+${f.pts}`))))));
-    })));
+      filter,
+      el('p', { class: 'race-head__hint' }, 'Tap a race for the finishes, newest first')),
+    list, empty);
+}
+
+// ----- Pick vs pick tab: first pick against first pick, and so on -----
+
+function picksPanel(data, players) {
+  const { rows, won } = pickPairs(data.rosters, players.map((p) => p.uid));
+  if (!rows.length) return el('section', { class: 'card' }, el('p', { class: 'field__hint' }, 'No picks yet.'));
+  const [a, b] = players;
+  const side = (s, player, wins) => el('span', { class: `pvp__side pvp__side--${player.slot === 1 ? 1 : 0}` + (wins ? ' pvp__side--won' : '') },
+    el('span', { class: 'pvp__rider' }, s ? s.rider : '—', s && s.swapped ? el('span', { class: 'pvp__swap', title: 'Swapped into this pick' }, 'swap') : null),
+    el('span', { class: 'pvp__pts' }, String(s ? s.pts : 0)));
+  const summary = won[0] === won[1]
+    ? `Level on picks won, ${won[0]}–${won[1]}`
+    : `${players[won[0] > won[1] ? 0 : 1].name} wins more picks, ${Math.max(...won)}–${Math.min(...won)}`;
+  return el('section', { class: 'card' },
+    el('div', { class: 'race-head' },
+      el('p', { class: 'card__label' }, 'Pick vs pick'),
+      el('p', { class: 'race-head__hint' }, summary)),
+    el('p', { class: 'field__hint' }, 'Each pick against the other player’s pick in the same order. Points include any rider swapped in.'),
+    el('div', { class: 'pvp__head', 'aria-hidden': 'true' },
+      el('span', {}, dot(a), a.name), el('span', {}, 'Pick'), el('span', {}, b.name, dot(b))),
+    el('ol', { class: 'pvp' }, rows.map((r) => el('li', { class: 'pvp__row' },
+      side(r.sides[0], a, r.winner === 0),
+      el('span', { class: 'pvp__slot' }, String(r.slot)),
+      side(r.sides[1], b, r.winner === 1)))));
 }
 
 // ----- Rosters tab -----
@@ -261,6 +346,7 @@ function calendarPanel(rows, players) {
 
 const TABS = [
   { id: 'races', label: 'Race by race' },
+  { id: 'picks', label: 'Pick vs pick' },
   { id: 'rosters', label: 'Rosters' },
   { id: 'calendar', label: 'Calendar' },
 ];
@@ -292,7 +378,7 @@ function tabbed(panels) {
 
 // The score panel and the three tabs, worked out from a league's draft,
 // transfers and the results. Shared by real leagues and the example league.
-function dashboardView({ players, draft, transfers, feed, races }) {
+function dashboardView({ players, draft, transfers, feed, races, me = null }) {
   const owners = players.map((p) => p.uid);
   const data = computeAnnual({
     owners,
@@ -307,13 +393,14 @@ function dashboardView({ players, draft, transfers, feed, races }) {
   const range = races.length
     ? { from: Math.min(...races.map((r) => isoDay(r.start))) - 86400000, to: Math.max(...races.map((r) => isoDay(r.end))) }
     : null;
-  const extra = { won: racesWon(results, owners), gap: gapSeries(data.timeline, owners), range };
+  const extra = { won: racesWon(results, owners), gap: gapSeries(data.timeline, owners), range, week: racesThisWeek(races) };
   const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
 
   const view = [
     scoreboard(data, players, extra),
     ...tabbed({
-      races: racesPanel(results, players, races),
+      races: racesPanel(results, players, races, me),
+      picks: picksPanel(data, players),
       rosters: [
         el('div', { class: 'dash-grid' }, players.map((p) => rosterCard(data, p))),
         el('div', { class: 'dash-grid' }, freeAgentsCard(data), transfersCard(transfers, playerOf)),
@@ -374,7 +461,7 @@ async function open(user) {
     }
     const races = calendar ? calendar.races : [];
 
-    const { data, view } = dashboardView({ players, draft, transfers, feed, races });
+    const { data, view } = dashboardView({ players, draft, transfers, feed, races, me: user.uid });
     if (data.races) leagueNav(league, user.uid, 'dashboard', { note: `Results through ${data.lastDate}` });
     render(app, feedProblem, heading(league), view);
   } catch (error) {
@@ -399,6 +486,7 @@ async function openExample() {
       transfers: null,
       feed: { schedule: example.schedule, results: example.results, year: example.season },
       races: example.races,
+      me: 'you',
     });
     setNav({
       segments: [],

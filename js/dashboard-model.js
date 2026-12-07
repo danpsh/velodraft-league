@@ -126,3 +126,63 @@ export function boardPlace(i, cols) {
   const pos = i % cols;
   return { row: row + 1, col: (row % 2 ? cols - 1 - pos : pos) + 1 };
 }
+
+// Pick vs pick: each player's 1st pick against the other's 1st, 2nd against
+// 2nd, and so on. A slot's points include any rider swapped into it, and the
+// name shown is whoever holds the slot now.
+//   rosters  computeAnnual's rosters (rows with slot, rider, pts, isSub)
+// Returns { rows: [{ slot, sides: [{ rider, pts, swapped }, …], winner }], won }
+// where winner is an index into owners or null, and won counts slots won.
+export function pickPairs(rosters, owners) {
+  const bySlot = owners.map((o) => {
+    const slots = new Map();
+    for (const row of rosters[o] || []) {
+      const s = slots.get(row.slot) || { rider: row.rider, pts: 0, swapped: false };
+      s.pts += row.pts || 0;
+      if (row.isSub) { s.rider = row.rider; s.swapped = true; }
+      slots.set(row.slot, s);
+    }
+    return slots;
+  });
+  const count = Math.max(...bySlot.map((m) => m.size), 0);
+  const rows = [];
+  const won = owners.map(() => 0);
+  for (let slot = 1; slot <= count; slot += 1) {
+    const sides = bySlot.map((m) => m.get(slot) || null);
+    let winner = null;
+    if (sides.every(Boolean) && sides[0].pts !== sides[1].pts) winner = sides[0].pts > sides[1].pts ? 0 : 1;
+    if (winner != null) won[winner] += 1;
+    rows.push({ slot, sides, winner });
+  }
+  return { rows, won };
+}
+
+// The races to show under "This week": any race on now, plus those starting
+// in the next seven days; before the season (or in a quiet week), the next
+// three. None once the season is over.
+export function racesThisWeek(races, now = Date.now()) {
+  const DAY = 86400000;
+  const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+  const sorted = (races || []).slice().sort((x, y) => x.start.localeCompare(y.start) || x.race.localeCompare(y.race));
+  const coming = sorted.filter((r) => isoDay(r.end) >= today);
+  const week = coming.filter((r) => isoDay(r.start) <= today + 7 * DAY);
+  return (week.length ? week : coming.slice(0, 3)).map((r) => ({
+    race: r.race, name: shortName(r), when: dateRange(r.start, r.end), tier: r.tier,
+    live: isoDay(r.start) <= today,
+  }));
+}
+
+// A race's finishes for the race center: newest first, grouped by stage (or
+// day), optionally only one player's. Each group: { key, label, date, finishes }.
+export function finishGroups(finishes, onlyOwner = null) {
+  const groups = new Map();
+  for (const f of finishes) {
+    if (onlyOwner && f.owner !== onlyOwner) continue;
+    const key = `${f.date}|${f.stage || ''}`;
+    if (!groups.has(key)) groups.set(key, { key, stage: f.stage || '', date: f.date, finishes: [] });
+    groups.get(key).finishes.push(f);
+  }
+  return [...groups.values()]
+    .sort((x, y) => y.date - x.date || y.stage.localeCompare(x.stage, undefined, { numeric: true }))
+    .map((g) => ({ ...g, finishes: g.finishes.sort((p, q) => p.place - q.place) }));
+}
