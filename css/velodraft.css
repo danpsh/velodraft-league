@@ -1847,3 +1847,65 @@ body.board-big { overflow: hidden; }
 .home-pane .tiers { background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 20px 26px 6px; }
 .home-pane .tiers .tier-table { margin-top: 0; }
 @media (max-width: 720px) { .home-pane .tiers { padding: 16px 16px 4px; } }
+
+/* ----- Homepage bands: every section its own colour ----- */
+.home-band { position: relative; overflow: hidden; padding: 56px 0; }
+.home-band--paper { background: var(--paper); }
+.home-band--card { background: var(--card); border-top: 1px solid var(--line-2); }
+.home-band--stone { background: #e4dac6; }
+.home-band--sage { background: #dde0d5; }
+.home-band--ink {
+  color: var(--paper); background-color: var(--ink);
+  background-image: linear-gradient(90deg, rgba(27, 26, 21, .94) 0%, rgba(27, 26, 21, .82) 50%, rgba(27, 26, 21, .5) 100%), url(../assets/photos/forest-rider-1800.jpg);
+  background-size: cover; background-position: center 66%;
+}
+@media (max-width: 720px) {
+  .home-band--ink { background-image: linear-gradient(rgba(27, 26, 21, .86), rgba(27, 26, 21, .86)), url(../assets/photos/forest-rider-900.jpg); }
+}
+.home-band--hero { padding: 0 0 330px; }
+.home-band .home-hero { padding-bottom: 24px; position: relative; z-index: 1; }
+
+/* the Gardena Pass along the bottom of the hero, fading up into the cream */
+.hero-photo { position: absolute; left: 0; right: 0; bottom: 0; height: 560px; pointer-events: none; }
+.hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 70%; }
+.hero-photo::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, var(--paper) 0%, rgba(240, 231, 210, .92) 22%, rgba(240, 231, 210, .35) 52%, rgba(240, 231, 210, 0) 72%);
+}
+
+/* how it works, on ink */
+.home-band--ink .how-steps { background: transparent; border-color: rgba(240, 231, 210, .22); }
+.home-band--ink .how-step { border-color: rgba(240, 231, 210, .22); }
+.home-band--ink .how-step__num { -webkit-text-stroke: 0; }
+.home-band--ink .how-step__title { color: var(--paper); }
+.home-band--ink .how-step__text { color: #d8cfb8; }
+.home-band--ink .home-wrap { position: relative; z-index: 1; }
+
+/* scoring, on card white: the cards turn paper so they still stand out */
+.home-band--card .home-card { background: var(--paper); border-color: transparent; }
+
+/* grand tours, on pale blue */
+.home-band--stone .gt-card { background: var(--card); }
+/* Grand Tour cards: a map of the host country with start and finish, the jersey on the corner */
+.gt-card { position: relative; padding: 0; overflow: hidden; gap: 0; }
+.gt-card__map { position: relative; aspect-ratio: 6 / 5; border-bottom: 1px solid var(--line-2); background: #e9e4d6; }
+.gt-card__map > img:first-child { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gt-card__jersey { position: absolute; right: 12px; bottom: -30px; z-index: 2; width: 72px; height: 72px; filter: drop-shadow(0 2px 2px rgba(27, 26, 21, .2)); }
+.gt-card__body { display: flex; flex-direction: column; gap: 6px; padding: 18px 24px 22px; }
+.gt-card__name, .gt-card__route { padding-right: 70px; }
+.gt-card__facts { margin: 10px 0 0; padding: 10px 0 0 16px; border-top: 1px solid var(--line-2); font-size: 14px; line-height: 1.6; color: var(--muted-2); }
+
+/* first races, on pale yellow, with a road running through */
+.home-band--sage .race-strip { background: var(--card); }
+.race-road { height: 54px; margin: 0 0 12px; border-radius: 6px; background: #6b6f5a url(../assets/photos/road-strip.jpg) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(27, 26, 21, .15); }
+
+@media (max-width: 720px) {
+  .home-band { padding: 40px 0; }
+  .home-band--hero { padding: 0 0 230px; }
+  .hero-photo { height: 380px; }
+  .hero-photo img { object-position: 35% 75%; }
+}
+
+.photo-credit { margin: 18px 0 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.photo-credit a { color: inherit; }
+.home-band--ink .how-steps { background: rgba(27, 26, 21, .35); }
