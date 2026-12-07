@@ -2,7 +2,7 @@
 // signed-in player take the league's open spot.
 import { watchUser } from './firebase.js';
 import { getInvite, getLeague, joinLeague } from './data.js';
-import { LIMITS, cleanName, selectedGames, excludedSummary } from './league-model.js';
+import { LIMITS, cleanName, selectedGames, excludedSummary, inviteCodeFrom } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   suggestedName, gameChips,
@@ -73,10 +73,40 @@ function joinForm(invite, user, problems) {
   return node;
 }
 
+// Without a code in the address: a box to paste the invite link or code.
+function codeCard() {
+  const input = el('input', {
+    class: 'input', id: 'invite-code', type: 'text', autocomplete: 'off', spellcheck: 'false',
+    placeholder: 'Paste the invite link or code',
+  });
+  const hint = el('p', { class: 'field__hint', id: 'invite-code-hint' }, 'Your rival’s invite link ends in a 24-letter code. Either one works.');
+  input.setAttribute('aria-describedby', 'invite-code-hint');
+  const form = el('form', { class: 'stack stack--tight', novalidate: true },
+    el('label', { class: 'field__label', for: 'invite-code' }, 'Invite link or code'),
+    input, hint,
+    el('div', {}, el('button', { class: 'btn btn--primary', type: 'submit' }, 'Open the invite')));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const found = inviteCodeFrom(input.value);
+    if (!found) {
+      hint.textContent = 'That is not an invite link or code. Copy the whole link your rival sent and paste it here.';
+      hint.classList.add('field__hint--error');
+      input.focus();
+      return;
+    }
+    location.href = `join.html?code=${encodeURIComponent(found)}`;
+  });
+  return el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, 'Join a league'),
+    el('h1', { class: 'card__title' }, 'Got an invite?'),
+    el('p', { class: 'card__text' }, 'Open the link your rival sent you, or paste it below.'),
+    form);
+}
+
 async function show(user) {
   showUser(user);
   if (!code) {
-    render(app, notice('This invite link is incomplete. Ask your opponent to send it again.'));
+    render(app, codeCard());
     return;
   }
   render(app, loading('Opening your invite'));
