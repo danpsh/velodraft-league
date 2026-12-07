@@ -180,7 +180,8 @@ a.match-chip:hover { border-color: var(--ink); }
 .brand__name {
   font-family: var(--display);
   font-weight: 700;
-  font-size: 18px;
+  font-size: 28px;
+  color: var(--ink);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -192,23 +193,14 @@ a.match-chip:hover { border-color: var(--ink); }
   object-fit: contain;
   vertical-align: baseline;
   margin-right: -0.22em;
+  filter: brightness(0); /* the V mark in solid black, like the word */
 }
 
-.brand__name span {
-  background: linear-gradient(90deg, #e6447f 0%, #f59e0b 40%, #ffd11a 65%, #d61f26 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
+.brand__name span { color: var(--ink); }
 
-.brand__sub {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--muted);
-  text-transform: uppercase;
-  margin-top: 2px;
+
+@media (max-width: 720px) {
+  .brand__name { font-size: 24px; }
 }
 
 .site-header__spacer { flex: 1; }
