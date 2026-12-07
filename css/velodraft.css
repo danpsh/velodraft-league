@@ -1852,8 +1852,8 @@ body.board-big { overflow: hidden; }
 .home-band { position: relative; overflow: hidden; padding: 56px 0; }
 .home-band--paper { background: var(--paper); }
 .home-band--card { background: var(--card); border-top: 1px solid var(--line-2); }
-.home-band--blue { background: #dfe5f2; }
-.home-band--yellow { background: #fbeeb4; }
+.home-band--stone { background: #e4dac6; }
+.home-band--sage { background: #dde0d5; }
 .home-band--ink {
   color: var(--paper); background-color: var(--ink);
   background-image: linear-gradient(90deg, rgba(27, 26, 21, .94) 0%, rgba(27, 26, 21, .82) 50%, rgba(27, 26, 21, .5) 100%), url(../assets/photos/forest-rider-1800.jpg);
@@ -1885,7 +1885,7 @@ body.board-big { overflow: hidden; }
 .home-band--card .home-card { background: var(--paper); border-color: transparent; }
 
 /* grand tours, on pale blue */
-.home-band--blue .gt-card { background: var(--card); }
+.home-band--stone .gt-card { background: var(--card); }
 /* Grand Tour cards: the race's photo on top, its jersey over the corner */
 .gt-card { position: relative; padding: 0; overflow: hidden; gap: 0; }
 .gt-card__photo { position: relative; aspect-ratio: 16 / 9; background: var(--line-2); }
@@ -1897,7 +1897,7 @@ body.board-big { overflow: hidden; }
 .gt-card__name, .gt-card__route { padding-right: 70px; }
 
 /* first races, on pale yellow, with a road running through */
-.home-band--yellow .race-strip { background: var(--card); }
+.home-band--sage .race-strip { background: var(--card); }
 .race-road { height: 54px; margin: 0 0 12px; border-radius: 6px; background: #6b6f5a url(../assets/photos/road-strip.jpg) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(27, 26, 21, .15); }
 
 @media (max-width: 720px) {
