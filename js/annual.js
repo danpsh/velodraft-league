@@ -11,7 +11,7 @@ import {
   pickPairs, racesThisWeek, finishGroups,
 } from './dashboard-model.js';
 import {
-  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav, setNav,
+  el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag, leagueNav, setNav, mainTabs,
 } from './ui.js';
 
 const GAME = 'annual';
@@ -490,11 +490,6 @@ async function openExample() {
     });
     setNav({
       segments: [],
-      tabs: [
-        { label: 'Example: Vuelta', href: 'gt.html?example' },
-        { label: 'Example: season-long', href: 'annual.html?example', active: true },
-        { label: 'Challenge a friend', href: 'create.html' },
-      ],
       matchup: { players: example.players },
       note: `Example · real ${example.season} results`,
     });
@@ -503,7 +498,8 @@ async function openExample() {
         el('div', {},
           el('p', { class: 'example-banner__title' }, 'This is an example league'),
           el('p', { class: 'example-banner__text' },
-            `“You” and “Friend” are made up, and so is their draft. The race results are real, from the ${example.season} season, so you can see how a whole year plays out: ${data.races} races, scored head to head.`)),
+            `“You” and “Friend” are made up, and so is their draft. The race results are real, from the ${example.season} season, so you can see how a whole year plays out: ${data.races} races, scored head to head. `,
+            el('a', { href: 'gt.html?example' }, 'Or see a Grand Tour example.'))),
         el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend')),
       el('div', { class: 'page-head' },
         el('div', {},
@@ -520,6 +516,7 @@ async function openExample() {
 watchUser((user) => {
   showUser(user);
   if (EXAMPLE) {
+    setNav({ segments: [], tabs: mainTabs('example', { signedIn: !!user }) });
     if (!app.dataset.example) {
       app.dataset.example = 'shown';
       openExample();
