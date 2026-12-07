@@ -122,7 +122,7 @@ function nextStepCard(league, view, glance) {
   } else {
     text = 'Grand Tour drafts open when each race\u2019s start list is published.';
   }
-  const label = view.isPending ? 'Next step' : (tone === 'mine' ? 'Your move' : (tone === 'wait' ? 'Waiting on your rival' : 'Where things stand'));
+  const label = view.isPending ? 'Next step' : (tone === 'mine' ? 'Your move' : (tone === 'wait' ? 'Waiting on your friend' : 'Where things stand'));
   return el('section', { class: `next-step next-step--${tone}` },
     el('p', { class: 'next-step__label' }, label),
     el('p', { class: 'next-step__text' }, text),
@@ -166,7 +166,7 @@ function chatPreview(league, user, view) {
       ? last.map((m) => el('li', { class: 'chat-peek__msg' },
         el('span', { class: 'chat-peek__who' }, nameOf(m.uid)),
         el('span', { class: 'chat-peek__text' }, m.text)))
-      : el('li', { class: 'chat-peek__empty' }, `No messages yet. Say hello to ${rival ? rival.name : 'your rival'}.`));
+      : el('li', { class: 'chat-peek__empty' }, `No messages yet. Say hello to ${rival ? rival.name : 'your friend'}.`));
   }, () => render(list, el('li', { class: 'chat-peek__empty' }, 'The chat could not be loaded.')));
   return { card, stop };
 }

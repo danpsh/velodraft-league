@@ -99,7 +99,7 @@ test('the season board snakes: left to right, then back', async () => {
 
 test('the example league: made-up players, a legal draft, real results', () => {
   const ex = JSON.parse(readFileSync('data/example-league.json', 'utf8'));
-  assert.deepEqual(ex.players.map((p) => p.name), ['You', 'Rival']);
+  assert.deepEqual(ex.players.map((p) => p.name), ['You', 'Friend']);
   assert.equal(ex.picks.length, 60);
   ex.picks.forEach((p, n) => {
     const first = n === 0 || (n >= 3 && n % 2 === 1);

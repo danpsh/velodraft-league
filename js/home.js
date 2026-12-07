@@ -1,4 +1,4 @@
-// Home page: the head-to-head pitch for visitors, "Your rivalries" for
+// Home page: the head-to-head pitch for visitors, "Your leagues" for
 // signed-in players. The look follows the 2027 kickoff deck and design A:
 // big type on ink, the gradient stripe, the three tiers and the big dates.
 import { watchUser } from './firebase.js';
@@ -103,7 +103,7 @@ function seasonGuide() {
   const parts = {
     'grand-tours': {
       eyebrow: `${SEASON} Grand Tours`, title: 'Three races. Three drafts.', body: grandTours,
-      text: `Same rival, a fresh draft for each race. Once a start list is out, you each draft ${GT_PICKS} riders. Stage results, the GC and the jerseys all score.`,
+      text: `Same friend, a fresh draft for each race. Once a start list is out, you each draft ${GT_PICKS} riders. Stage results, the GC and the jerseys all score.`,
     },
     scoring: {
       eyebrow: 'Grand Tour scoring', title: 'Every stage counts', body: gtScoring,
@@ -146,7 +146,7 @@ function seasonGuide() {
         el('ul', { class: 'fair-list' },
           el('li', {}, 'Both players draft from the same start list'),
           el('li', {}, 'Coin flip for first pick, then a snake draft'),
-          el('li', {}, 'Undo a pick only if your rival agrees'),
+          el('li', {}, 'Undo a pick only if your friend agrees'),
           el('li', {}, `${GT_SWAPS_PER_REST_DAY} swaps on each rest day`),
           el('li', {}, 'Only the two of you can see your league'))))),
     band('season', 'sage', el('div', { class: 'home-wrap' },
@@ -224,7 +224,7 @@ function welcome() {
   setNav({
     segments: [],
     tabs: guideTabs('Overview'),
-    matchup: { players: [{ name: 'You', slot: 0 }, { name: 'Your rival', slot: 1 }] },
+    matchup: { players: [{ name: 'You', slot: 0 }, { name: 'Your friend', slot: 1 }] },
   });
   setHeaderAction(signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
 
@@ -235,11 +235,11 @@ function welcome() {
       el('div', { class: 'home-hero__pitch' },
         el('p', { class: 'home-eyebrow' }, `${SEASON} Grand Tours · head-to-head fantasy cycling`),
         el('h1', { class: 'home-title' },
-          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Beat your friend.'), ' ',
+          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Earn the bragging rights.'), ' ',
           el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
-        el('p', { class: 'home-lede' }, 'Pick a rival and draft a team for each Grand Tour: the Giro, the Tour and the Vuelta. 21 stages each, head to head.'),
+        el('p', { class: 'home-lede' }, 'Pick a friend and draft a team for each Grand Tour: the Giro, the Tour and the Vuelta. 21 stages each, head to head.'),
         el('div', { class: 'home-actions' },
-          signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
+          signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
         el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
@@ -253,7 +253,7 @@ function welcome() {
   ];
 }
 
-// ----- Signed in: your rivalries -----
+// ----- Signed in: your leagues -----
 
 function leagueCard(league, uid) {
   const view = describeLeague(league, uid);
@@ -336,7 +336,7 @@ let homeViewListener = null;
 function homeTabs(current) {
   return [
     ...HOME_VIEWS.map((v) => ({ label: v.label, href: `#${v.id}`, active: v.id === current })),
-    { label: 'Challenge a rival', href: 'create.html' },
+    { label: 'Challenge a friend', href: 'create.html' },
   ];
 }
 
@@ -352,7 +352,7 @@ async function showLeagues(user) {
     el('div', { class: 'rival-band__row' },
       el('div', {},
         el('p', { class: 'hype-eyebrow' }, `${SEASON} season`),
-        el('h1', { class: 'rival-band__title' }, 'Your rivalries')),
+        el('h1', { class: 'rival-band__title' }, 'Your leagues')),
       countdown),
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
@@ -369,7 +369,7 @@ async function showLeagues(user) {
         el('span', { class: 'your-move__go', 'aria-hidden': 'true' }, '→'))));
     yourMove.hidden = false;
   };
-  const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
+  const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'));
   // Every tab has the same shape: a dark band with its title, then content on
   // the paper background, like the rest of the app.
   const pane = (id) => {
@@ -423,9 +423,9 @@ async function showLeagues(user) {
     const leagues = await listMyLeagues(user.uid);
     if (!leagues.length) {
       render(list, el('div', { class: 'empty' },
-        el('p', {}, 'You are not in a league yet. Challenge a rival and send them the invite link, or join with the link or code someone sent you.'),
+        el('p', {}, 'You are not in a league yet. Challenge a friend and send them the invite link, or join with the link or code someone sent you.'),
         el('div', { class: 'empty__actions' },
-          el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'),
+          el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'),
           el('a', { class: 'btn', href: 'join.html' }, 'Join with a code'))));
       actions.hidden = true;
       return;
