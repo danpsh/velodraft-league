@@ -3,6 +3,8 @@
 // players can't inject markup.
 import { signIn, signOutUser } from './firebase.js';
 import { SEASON, describeLeague } from './league-model.js';
+import { watchMessages } from './data.js';
+import { unreadCount, chatSeenAt } from './chat-model.js';
 
 // el('a', { class: 'btn', href: '#' }, 'Text', childNode)
 export function el(tag, attrs = {}, ...children) {
@@ -225,7 +227,27 @@ export function leagueNav(league, uid, current, { note = '' } = {}) {
       { id: 'transfers', label: 'Transfers', href: `transfers.html?league=${id}`, active: current === 'transfers' },
     );
   }
+  if (!view.isPending) tabs.push({ id: 'chat', label: 'Chat', href: `chat.html?league=${id}`, active: current === 'chat' });
   setNav({ segments, tabs, note, matchup: { players: view.players, href: 'index.html' } });
+  if (!view.isPending && current !== 'chat') watchChatBadge(league.id, uid);
+}
+
+// The Chat tab's badge: how many messages your rival has sent since you last
+// opened the chat (in this browser). One listener per page.
+let chatBadge = null;
+function watchChatBadge(leagueId, uid) {
+  if (chatBadge && chatBadge.key === `${leagueId}/${uid}`) {
+    setTabBadge('chat', chatBadge.badge); // the tabs were just redrawn
+    return;
+  }
+  if (chatBadge) chatBadge.stop();
+  const badge = { key: `${leagueId}/${uid}`, badge: null, stop: () => {} };
+  chatBadge = badge;
+  badge.stop = watchMessages(leagueId, (messages) => {
+    const n = unreadCount(messages, uid, chatSeenAt(leagueId, uid));
+    badge.badge = n ? (n > 9 ? '9+ new' : `${n} new`) : null;
+    setTabBadge('chat', badge.badge);
+  }, () => { badge.badge = null; setTabBadge('chat', null); });
 }
 
 // Updates the header for the signed-in user (or nobody).

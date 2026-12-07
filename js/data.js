@@ -1,8 +1,9 @@
 // Reads and writes for leagues and invites.
 import {
   db, doc, collection, getDoc, getDocs, query, where, writeBatch, updateDoc,
-  onSnapshot, runTransaction, serverTimestamp, arrayUnion,
+  onSnapshot, runTransaction, serverTimestamp, arrayUnion, addDoc, deleteDoc, orderBy, limit,
 } from './firebase.js';
+import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
 import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
@@ -203,4 +204,36 @@ export async function makeSwap(league, gameId, user, out, incoming) {
     if (transfers) transaction.update(ref, next);
     else transaction.set(ref, next);
   });
+}
+
+// ----- League chat -----
+// leagues/{id}/messages: { uid, text, createdAt }. Only the two players can
+// read or post; you can delete your own messages (see firestore.rules).
+
+const messagesRef = (leagueId) => collection(db, 'leagues', leagueId, 'messages');
+
+// Calls back with the latest messages, oldest first, as
+// { id, uid, text, at (ms), pending }, now and whenever one is added or deleted.
+export function watchMessages(leagueId, onChange, onError) {
+  const latest = query(messagesRef(leagueId), orderBy('createdAt', 'desc'), limit(MESSAGE_LIMIT));
+  return onSnapshot(latest, (snap) => {
+    const rows = snap.docs.map((d) => {
+      const m = d.data({ serverTimestamps: 'estimate' }) || {};
+      const at = m.createdAt && m.createdAt.toMillis ? m.createdAt.toMillis() : Date.now();
+      return { id: d.id, uid: m.uid, text: m.text, at, pending: !!(d.metadata && d.metadata.hasPendingWrites) };
+    });
+    onChange(rows.reverse());
+  }, onError);
+}
+
+// Posts a message as `uid`. Returns false when there was nothing to send.
+export async function sendMessage(leagueId, uid, text) {
+  const clean = cleanMessage(text);
+  if (!clean) return false;
+  await addDoc(messagesRef(leagueId), { uid, text: clean, createdAt: serverTimestamp() });
+  return true;
+}
+
+export function deleteMessage(leagueId, messageId) {
+  return deleteDoc(doc(db, 'leagues', leagueId, 'messages', messageId));
 }

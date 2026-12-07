@@ -22,6 +22,10 @@ import {
   runTransaction,
   serverTimestamp,
   arrayUnion,
+  addDoc,
+  deleteDoc,
+  orderBy,
+  limit,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 
@@ -57,4 +61,8 @@ export {
   runTransaction,
   serverTimestamp,
   arrayUnion,
+  addDoc,
+  deleteDoc,
+  orderBy,
+  limit,
 };
