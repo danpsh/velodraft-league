@@ -9,10 +9,11 @@ import { leagueGlance } from './glance-model.js';
 import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
 import {
-  seasonMoment, bigDates, tierCounts, shortName, dateRange, TIER_POINTS, nextDeadline,
+  seasonMoment, bigDates, tierCounts, shortName, dateRange, TIER_POINTS,
 } from './season-model.js';
-import { TRANSFER_WINDOWS, SWAPS_PER_WINDOW } from './transfer-model.js';
+import { SWAPS_PER_WINDOW } from './transfer-model.js';
 import { GT_IMAGERY, HOME_PHOTO_CREDITS } from './gt-imagery.js';
+import { deadlineCard, howSteps } from './pitch.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction,
@@ -76,15 +77,7 @@ function seasonGuide() {
     'vuelta-a-espana': { name: 'La Vuelta', route: 'Santiago de Compostela to Madrid', tone: 'red' },
   };
 
-  const step = (n, title, text) => el('li', { class: 'how-step' },
-    el('span', { class: 'how-step__num', 'aria-hidden': 'true' }, n),
-    el('h3', { class: 'how-step__title' }, title),
-    el('p', { class: 'how-step__text' }, text));
-
-  const steps = el('ol', { class: 'how-steps' },
-    step('1', 'Challenge a friend', 'Start a league and send the link. One rival, no strangers, no twelve-team waiver wars.'),
-    step('2', 'Draft 30 riders', 'Flip a coin for first pick, then take turns in the live draft room: one pick, then two, then alternate.'),
-    step('3', 'Score every stage', 'Top-10 finishes score all season. The dashboard shows who won each race and who leads.'));
+  const steps = howSteps();
 
   // The guide's parts: heading, intro and content of each section. The
   // signed-in homepage shows one part per tab; the cover builds its sections
@@ -184,23 +177,6 @@ function guideTabs(first) {
   ];
 }
 
-// The "next deadline" card: the Annual draft first, then races and transfer windows.
-function deadlineCard() {
-  const card = el('aside', { class: 'deadline', 'aria-labelledby': 'deadline-title' });
-  const paint = (races) => {
-    const d = nextDeadline(races, TRANSFER_WINDOWS);
-    render(card,
-      el('p', { class: 'deadline__label' }, 'Next deadline'),
-      el('h2', { class: 'deadline__title', id: 'deadline-title' }, d.title),
-      d.tiles.length ? el('div', { class: 'deadline__tiles' }, d.tiles.map((t) => el('div', { class: 'deadline__tile' },
-        el('span', { class: 'deadline__num' }, String(t.num)),
-        el('span', { class: 'deadline__unit' }, t.label)))) : null,
-      d.rows.length ? el('dl', { class: 'deadline__rows' }, d.rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])) : null);
-  };
-  render(card, el('p', { class: 'deadline__label' }, 'Next deadline'), el('p', { class: 'loading' }, 'Loading the calendar…'));
-  return { card, paint };
-}
-
 function welcome() {
   const problems = el('div', { class: 'home-wrap' });
   const onError = (message) => render(problems, notice(message));
@@ -209,8 +185,7 @@ function welcome() {
 
   calendarOnce().then((calendar) => {
     if (!calendar) {
-      render(deadline.card, el('p', { class: 'deadline__label' }, 'Next deadline'),
-        el('h2', { class: 'deadline__title' }, 'Annual drafts: Jan 8 – 17'));
+      deadline.fallback();
       return;
     }
     const races = calendar.races;
@@ -238,7 +213,7 @@ function welcome() {
           el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
         el('p', { class: 'home-lede' }, 'Pick a rival, draft your team, and follow 60 races together. Head to head, all season.'),
         el('div', { class: 'home-actions' },
-          signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError }),
+          signInButton({ label: 'Challenge a rival', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
         el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
@@ -285,7 +260,7 @@ const TARGETS = {
 
 // Fills in a league card's one-line status. Anything that cannot be read just
 // leaves the line empty: the card still works without it.
-async function fillGlance(league, uid, slot) {
+async function fillGlance(league, uid, slot, onGlance = () => {}) {
   if (league.memberIds.length < 2 || !league.games || !league.games.annual) return;
   try {
     const draft = await getDraft(league.id, 'annual');
@@ -310,6 +285,7 @@ async function fillGlance(league, uid, slot) {
     }
     const glance = leagueGlance({ league, uid, draft, transfers, score });
     if (!glance) return;
+    onGlance(league, glance);
     render(slot, el('a', { class: `glance glance--${glance.tone}`, href: TARGETS[glance.target](league.id) },
       glance.tone === 'mine' ? el('span', { class: 'glance__dot', 'aria-hidden': 'true' }) : null,
       glance.text));
@@ -353,6 +329,19 @@ async function showLeagues(user) {
       countdown),
     stripe());
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
+  // "Your move": every league where something is waiting on you, in one place.
+  const moveList = el('ul', { class: 'your-move__list' });
+  const yourMove = el('section', { class: 'your-move', hidden: true, 'aria-labelledby': 'your-move-title' },
+    el('h2', { class: 'your-move__title', id: 'your-move-title' }, 'Your move'), moveList);
+  const addMove = (league, glance) => {
+    if (glance.tone !== 'mine') return;
+    moveList.append(el('li', {},
+      el('a', { class: 'your-move__item', href: TARGETS[glance.target](league.id) },
+        el('span', { class: 'your-move__league' }, league.name),
+        el('span', { class: 'your-move__text' }, glance.text),
+        el('span', { class: 'your-move__go', 'aria-hidden': 'true' }, '→'))));
+    yourMove.hidden = false;
+  };
   const actions = el('div', { class: 'rival-actions' }, el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'));
   // Every tab has the same shape: a dark band with its title, then content on
   // the paper background, like the rest of the app.
@@ -369,7 +358,7 @@ async function showLeagues(user) {
       part.link ? el('p', { class: 'home-pane__link' }, el('a', { class: 'btn', href: part.link.href }, part.link.label)) : null);
   };
   const views = {
-    leagues: el('div', { class: 'hype-wrap home-top', id: 'pane-leagues' }, band, list, actions),
+    leagues: el('div', { class: 'hype-wrap home-top', id: 'pane-leagues' }, band, yourMove, list, actions),
     scoring: pane('scoring'),
     dates: pane('dates'),
     'grand-tours': pane('grand-tours'),
@@ -406,14 +395,16 @@ async function showLeagues(user) {
     const leagues = await listMyLeagues(user.uid);
     if (!leagues.length) {
       render(list, el('div', { class: 'empty' },
-        el('p', {}, 'You are not in a league yet. Challenge a rival and send them the invite link, or open an invite link someone sent you.'),
-        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival')));
+        el('p', {}, 'You are not in a league yet. Challenge a rival and send them the invite link, or join with the link or code someone sent you.'),
+        el('div', { class: 'empty__actions' },
+          el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'),
+          el('a', { class: 'btn', href: 'join.html' }, 'Join with a code'))));
       actions.hidden = true;
       return;
     }
     const cards = leagues.map((league) => ({ league, ...leagueCard(league, user.uid) }));
     render(list, cards.map((c) => c.card));
-    cards.forEach((c) => fillGlance(c.league, user.uid, c.glance));
+    cards.forEach((c) => fillGlance(c.league, user.uid, c.glance, addMove));
   } catch (error) {
     render(list, notice(friendlyError(error) || 'Could not load your leagues.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => showLeagues(user) }, 'Retry') }));

@@ -1961,3 +1961,66 @@ body.board-big { overflow: hidden; }
   .chat-post { grid-template-columns: auto minmax(0, 1fr); }
   .chat-post__text { grid-column: 1 / -1; }
 }
+
+/* ----- Signed-in home: "Your move" and the empty state ----- */
+.empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+.your-move { margin: 0 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: var(--yellow); padding: 14px 18px; }
+.your-move__title { margin: 0 0 8px; font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+.your-move__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.your-move__item {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline;
+  padding: 8px 12px; border-radius: 4px; background: var(--card); text-decoration: none; color: var(--ink);
+}
+.your-move__item:hover { background: #fff; }
+.your-move__league { font-family: var(--display); font-weight: 700; font-size: 16px; text-transform: uppercase; overflow-wrap: anywhere; }
+.your-move__text { font-size: 15px; color: var(--muted-2); }
+.your-move__go { font-family: var(--display); font-weight: 700; }
+@media (max-width: 720px) {
+  .your-move__item { grid-template-columns: minmax(0, 1fr) auto; }
+  .your-move__text { grid-column: 1; }
+  .your-move__go { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+}
+
+/* ----- Invite page: a welcome for someone who was challenged ----- */
+.invite-band { padding-bottom: 56px; }
+.invite-panel { margin: 0 0 14px; padding: 18px 20px; background: var(--card); border: 2px solid var(--ink); border-radius: 8px; max-width: 520px; }
+.invite-panel__label { margin: 0 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.invite-panel__games { margin: 0 0 8px; }
+.invite-panel__note, .invite-panel__text { margin: 0 0 12px; font-size: 14px; color: var(--muted-2); }
+.invite-panel .field { margin-top: 6px; }
+.invite-panel .form-actions { margin-top: 12px; }
+
+/* ----- League home ----- */
+.league-home__top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.league-home__step { display: flex; }
+.league-home__top .deadline { padding: 22px 24px; }
+.league-home__top .deadline__num { min-width: 96px; font-size: 56px; padding: 8px 12px; }
+.league-home__top .deadline__title { font-size: 22px; margin-bottom: 16px; }
+.next-step { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 22px 24px; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); }
+.next-step--mine { background: var(--yellow); }
+.next-step__label { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.next-step--mine .next-step__label { color: var(--ink); }
+.next-step__text { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.1; text-transform: uppercase; }
+.next-step .btn { margin-top: auto; }
+.next-step--mine .btn--primary { background: var(--ink); color: var(--paper); }
+.league-score__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.league-score__head .card__label { margin: 0 0 8px; }
+.league-score__link { font-family: var(--mono); font-size: 12px; }
+.league-score__row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.league-score__side { display: flex; flex-direction: column; gap: 2px; }
+.league-score__side--1 { align-items: flex-end; text-align: right; }
+.league-score__pts { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; }
+.league-score__bar { margin-top: 12px; background: var(--line-2); }
+.league-score__bar .share__part--0 { background: var(--red); }
+.league-score__bar .share__part--1 { background: var(--blue); }
+.chat-peek__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.chat-peek__msg { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; font-size: 15px; }
+.chat-peek__who { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; overflow-wrap: anywhere; }
+.chat-peek__text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.chat-peek__empty { color: var(--muted-2); font-size: 15px; }
+@media (max-width: 720px) {
+  .league-home__top { grid-template-columns: minmax(0, 1fr); }
+  .league-score__pts { font-size: 36px; }
+}
+.next-step__hint { margin: 0; max-width: 34em; font-size: 15px; line-height: 1.5; color: var(--muted-2); }
+.next-step--mine .next-step__hint { color: var(--ink); }

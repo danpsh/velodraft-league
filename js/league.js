@@ -1,11 +1,17 @@
-// League page: who is playing, the invite link while the second spot is
-// open, and each competition with a way into its draft room or dashboard.
+// League home: your next step, the next deadline, the score, the latest chat,
+// and each competition with a way into its draft room or dashboard. While the
+// second spot is open, the invite link comes first.
 import { watchUser } from './firebase.js';
-import { getLeague, deleteLeague, getDraft } from './data.js';
+import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages } from './data.js';
+import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
+import { leagueGlance } from './glance-model.js';
+import { loadRaceResults } from './league-results.js';
+import { seasonMoment, shortName, dateRange } from './season-model.js';
+import { deadlineCard } from './pitch.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
-  matchup, statusBadge, copyText,
+  statusBadge, copyText, managerTag,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -91,14 +97,97 @@ function gameRow(game, league, view, annualDraft) {
     action ? el('span', { class: 'game-list__action' }, action) : null);
 }
 
+const TARGET_PAGES = {
+  draft: { page: 'draft.html', label: 'Go to the draft room', hint: 'You each draft 30 riders: one pick, then two, then you alternate. The draft room shows who is on the clock.' },
+  transfers: { page: 'transfers.html', label: 'Make a swap', hint: 'Swap a rider for one nobody holds. A rider you bring in scores from the day he joins.' },
+  dashboard: { page: 'annual.html', label: 'Open the dashboard', hint: 'Every race, every top-10 finish, and who leads.' },
+};
+
+// "Your next step": the same one-line status as the home page, made big.
+function nextStepCard(league, view, glance) {
+  const id = encodeURIComponent(league.id);
+  let text;
+  let tone = 'info';
+  let action = null;
+  let hint = null;
+  if (view.isPending) {
+    text = view.isOwner ? 'Send the invite link below to your opponent.' : 'Waiting for your opponent to join.';
+    tone = view.isOwner ? 'mine' : 'wait';
+  } else if (glance) {
+    const target = TARGET_PAGES[glance.target];
+    text = glance.text.replace(/^Annual draft: /, '');
+    tone = glance.tone;
+    action = el('a', { class: `btn ${tone === 'mine' ? 'btn--primary' : ''}`, href: `${target.page}?league=${id}` }, target.label);
+    hint = target.hint;
+  } else {
+    text = 'Grand Tour drafts open when each race\u2019s start list is published.';
+  }
+  const label = view.isPending ? 'Next step' : (tone === 'mine' ? 'Your move' : (tone === 'wait' ? 'Waiting on your rival' : 'Where things stand'));
+  return el('section', { class: `next-step next-step--${tone}` },
+    el('p', { class: 'next-step__label' }, label),
+    el('p', { class: 'next-step__text' }, text),
+    hint ? el('p', { class: 'next-step__hint' }, hint) : null,
+    action);
+}
+
+// The score so far, with each player's share of the points.
+function scoreCard(league, view, score) {
+  if (!score || !score.races) return null;
+  const [a, b] = view.players;
+  const pts = [a, b].map((p) => (score.totals && score.totals[p.uid]) || 0);
+  const total = pts[0] + pts[1] || 1;
+  return el('section', { class: 'card league-score' },
+    el('div', { class: 'league-score__head' },
+      el('p', { class: 'card__label' }, `Annual League · after ${score.races} race${score.races === 1 ? '' : 's'}`),
+      el('a', { class: 'league-score__link', href: `annual.html?league=${encodeURIComponent(league.id)}` }, 'Dashboard \u2192')),
+    el('div', { class: 'league-score__row' },
+      [a, b].map((p, i) => el('div', { class: `league-score__side league-score__side--${i}` },
+        el('span', { class: 'league-score__name' }, managerTag(p)),
+        el('span', { class: 'league-score__pts' }, String(pts[i]))))),
+    el('div', { class: 'share__bar league-score__bar', role: 'img', 'aria-label': `${a.name} ${Math.round((pts[0] / total) * 100)}% of the points` },
+      el('span', { class: 'share__part share__part--0', style: `flex-grow: ${pts[0]}` }),
+      el('span', { class: 'share__part share__part--1', style: `flex-grow: ${pts[1]}` })));
+}
+
+// The last few chat messages, live, with a way into the chat.
+function chatPreview(league, user, view) {
+  const list = el('ul', { class: 'chat-peek__list' });
+  const rival = view.players.find((p) => p.uid !== user.uid);
+  const nameOf = (uid) => (uid === user.uid ? 'You' : ((view.players.find((p) => p.uid === uid) || {}).name || 'Player'));
+  const card = el('section', { class: 'card chat-peek' },
+    el('div', { class: 'league-score__head' },
+      el('p', { class: 'card__label' }, 'Chat'),
+      el('a', { class: 'league-score__link', href: `chat.html?league=${encodeURIComponent(league.id)}` }, 'Open chat \u2192')),
+    list);
+  render(list, el('li', { class: 'chat-peek__empty' }, 'Loading\u2026'));
+  const stop = watchMessages(league.id, (messages) => {
+    const last = messages.slice(-3);
+    render(list, last.length
+      ? last.map((m) => el('li', { class: 'chat-peek__msg' },
+        el('span', { class: 'chat-peek__who' }, nameOf(m.uid)),
+        el('span', { class: 'chat-peek__text' }, m.text)))
+      : el('li', { class: 'chat-peek__empty' }, `No messages yet. Say hello to ${rival ? rival.name : 'your rival'}.`));
+  }, () => render(list, el('li', { class: 'chat-peek__empty' }, 'The chat could not be loaded.')));
+  return { card, stop };
+}
+
+let stopChat = null;
+
 function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
   document.title = `${league.name} · VeloDraft League`;
   leagueNav(league, user.uid, 'league');
+  if (stopChat) { stopChat(); stopChat = null; }
 
   const banners = [];
   if (params.get('created')) banners.push(notice('League created. Send the invite link below to your opponent.', { good: true }));
-  if (params.get('joined')) banners.push(notice('You are in. The league is ready for its first draft.', { good: true }));
+  if (params.get('joined')) banners.push(notice('You are in. Annual drafts run Jan 8 \u2013 17: flip a coin in the draft room whenever you are both ready.', { good: true }));
+
+  const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
+  const deadline = deadlineCard({ label: 'Next deadline', id: 'league-deadline' });
+  const score = el('div');
+  const chat = view.isPending ? null : chatPreview(league, user, view);
+  if (chat) stopChat = chat.stop;
 
   render(app,
     banners,
@@ -109,15 +198,43 @@ function show(league, user, annualDraft) {
       statusBadge(view.isPending)),
     el('div', { class: 'stack' },
       view.isPending && view.isOwner ? inviteCard(league) : null,
-      el('section', { class: 'card' },
-        el('p', { class: 'card__label' }, 'Matchup'),
-        matchup(view.players, { large: true })),
+      el('div', { class: 'league-home__top' }, step, deadline.card),
+      score,
+      chat ? chat.card : null,
       el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'Competitions'),
         el('ul', { class: 'game-list' }, view.games.map((game) => gameRow(game, league, view, annualDraft))),
         el('p', { class: 'field__hint' },
           excludedSummary(league) || 'Every rider can be drafted in this league.'))),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
+
+  loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
+
+  // The next step and the score need the draft, swaps and results: fill them
+  // in once loaded. Anything that cannot be read leaves the simpler version.
+  if (!view.isPending && league.games && league.games.annual) {
+    (async () => {
+      let transfers = null;
+      let scoreData = null;
+      if (annualDraft && annualDraft.status === 'done') {
+        try {
+          const loaded = await loadRaceResults(league, view.players);
+          transfers = loaded.transfers;
+          scoreData = loaded.score;
+          const moment = loaded.races.length ? seasonMoment(loaded.races) : null;
+          if (moment && moment.phase === 'before') {
+            scoreData = { ...(scoreData || {}), firstRace: `${shortName(moment.race)}, ${dateRange(moment.race.start)}` };
+          }
+        } catch (error) {
+          console.error(error);
+          transfers = await getTransfers(league.id, 'annual').catch(() => null);
+        }
+      }
+      const glance = leagueGlance({ league, uid: user.uid, draft: annualDraft, transfers, score: scoreData });
+      render(step, nextStepCard(league, view, glance));
+      render(score, scoreCard(league, view, scoreData));
+    })();
+  }
 }
 
 async function load(user) {
