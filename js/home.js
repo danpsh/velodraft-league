@@ -232,7 +232,7 @@ function welcome() {
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
         el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'annual.html?example' }, 'Or look around an example league first.'))),
       deadline.card),
-    el('img', { class: 'stage-profile', src: 'assets/art/stage-profile.svg', alt: '' })),
+    el('img', { class: 'hero-landscape', src: 'assets/art/alps.svg', alt: '' })),
     ...guide.coverSections(),
   ];
 }
