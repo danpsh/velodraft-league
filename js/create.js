@@ -15,7 +15,7 @@ function heading() {
   return el('div', { class: 'page-head' },
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
-      el('h1', { class: 'title' }, 'Challenge a rival'),
+      el('h1', { class: 'title' }, 'Challenge a friend'),
       el('p', { class: 'lede' }, 'A league is you against one opponent. Create it here, then send them the invite link. Each Grand Tour draft opens when its start list is out, from late April for the Giro. The season-long league drafts Jan 8 – 17.')));
 }
 
@@ -95,7 +95,7 @@ function form(user) {
 
 watchUser((user) => {
   showUser(user);
-  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Challenge a rival', href: 'create.html', active: true }] });
+  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Challenge a friend', href: 'create.html', active: true }] });
   if (user) render(app, heading(), form(user));
   else render(app, heading(), signInCard('Sign in with your Google account to create a league.'));
 });

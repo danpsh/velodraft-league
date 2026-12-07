@@ -1296,7 +1296,7 @@ a.match-chip:hover { border-color: var(--ink); }
   .board-sq { grid-row: auto; grid-column: auto; min-height: 96px; }
 }
 
-/* Nudge your rival (draft room). */
+/* Nudge your friend (draft room). */
 .draft-status__turn { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; }
 .draft-status .nudge { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
 
@@ -1533,7 +1533,7 @@ a.match-chip:hover { border-color: var(--ink); }
 .hype-finale__title { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(32px, 4vw, 48px); line-height: 1; text-transform: uppercase; }
 .hype-finale__note { font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
-/* ---------- Home: your rivalries (signed in) ---------- */
+/* ---------- Home: your leagues (signed in) ---------- */
 
 .rival-band { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; padding: 26px 28px 22px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 18px; }
 .rival-band__row { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-end; justify-content: space-between; }

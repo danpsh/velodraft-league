@@ -89,7 +89,7 @@ function joinForm(invite, user, problems) {
         render(node,
           notice(USED),
           el('div', { class: 'form-actions' },
-            el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a rival'),
+            el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'),
             el('a', { class: 'btn', href: 'index.html' }, 'Your leagues')));
         return;
       }
@@ -107,7 +107,7 @@ function codeCard() {
     class: 'input', id: 'invite-code', type: 'text', autocomplete: 'off', spellcheck: 'false',
     placeholder: 'Paste the invite link or code',
   });
-  const hint = el('p', { class: 'field__hint', id: 'invite-code-hint' }, 'Your rival’s invite link ends in a 24-letter code. Either one works.');
+  const hint = el('p', { class: 'field__hint', id: 'invite-code-hint' }, 'Your friend’s invite link ends in a 24-letter code. Either one works.');
   input.setAttribute('aria-describedby', 'invite-code-hint');
   const form = el('form', { class: 'stack stack--tight', novalidate: true },
     el('label', { class: 'field__label', for: 'invite-code' }, 'Invite link or code'),
@@ -117,7 +117,7 @@ function codeCard() {
     event.preventDefault();
     const found = inviteCodeFrom(input.value);
     if (!found) {
-      hint.textContent = 'That is not an invite link or code. Copy the whole link your rival sent and paste it here.';
+      hint.textContent = 'That is not an invite link or code. Copy the whole link your friend sent and paste it here.';
       hint.classList.add('field__hint--error');
       input.focus();
       return;
@@ -127,7 +127,7 @@ function codeCard() {
   return el('section', { class: 'card' },
     el('p', { class: 'card__label' }, 'Join a league'),
     el('h1', { class: 'card__title' }, 'Got an invite?'),
-    el('p', { class: 'card__text' }, 'Open the link your rival sent you, or paste it below.'),
+    el('p', { class: 'card__text' }, 'Open the link your friend sent you, or paste it below.'),
     form);
 }
 

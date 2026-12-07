@@ -74,7 +74,7 @@ function paint() {
   }
   render(ui.list, items.length ? items : el('li', { class: 'chat-empty' },
     el('p', {}, 'No messages yet.'),
-    el('p', {}, `Say hello to ${state.players.filter((p) => p.uid !== state.user.uid).map((p) => p.name)[0] || 'your rival'}. Once the season starts, VeloDraft posts each race result here too.`)));
+    el('p', {}, `Say hello to ${state.players.filter((p) => p.uid !== state.user.uid).map((p) => p.name)[0] || 'your friend'}. Once the season starts, VeloDraft posts each race result here too.`)));
   if (nearBottom || !ui.painted) ui.list.scrollTop = ui.list.scrollHeight;
   ui.painted = true;
   const last = state.messages[state.messages.length - 1];
@@ -88,7 +88,7 @@ function showProblem(message) {
 function composer() {
   const input = el('textarea', {
     class: 'input chat-input', id: 'chat-input', rows: 1, maxlength: MESSAGE_MAX,
-    placeholder: 'Message your rival', 'aria-label': 'Message',
+    placeholder: 'Message your friend', 'aria-label': 'Message',
   });
   const count = el('span', { class: 'chat-count', 'aria-live': 'polite' });
   const button = el('button', { class: 'btn btn--primary chat-send', type: 'submit' }, 'Send');
@@ -147,7 +147,7 @@ async function open(user) {
     if (league.memberIds.length !== 2) {
       render(app, el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'Chat'),
-        el('p', { class: 'card__text' }, 'The chat opens when your rival joins the league.'),
+        el('p', { class: 'card__text' }, 'The chat opens when your friend joins the league.'),
         el('a', { class: 'btn', href: `league.html?id=${encodeURIComponent(league.id)}` }, 'Back to the league')));
       return;
     }

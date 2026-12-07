@@ -1,4 +1,4 @@
-// The "Nudge your rival" message in the draft room. Pure functions, tested in
+// The "Nudge your friend" message in the draft room. Pure functions, tested in
 // tests/dashboard.test.mjs.
 //
 // Kinds:

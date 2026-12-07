@@ -22,7 +22,7 @@ export function cleanMessage(text) {
 }
 
 // One post per scored race, dated the race's last scored day:
-// "Paris-Nice · Rival wins the day by 78, 146 to 224."
+// "Paris-Nice · Friend wins the day by 78, 146 to 224."
 //   results  raceResults() rows; players [{ uid, name, slot }]; labelOf(race) a display name
 export function resultPosts(results, players, labelOf = (race) => race) {
   const [a, b] = players;
