@@ -345,9 +345,15 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
 
-        // One swap added to the end of `moves`. The `prev` arguments are
-        // the document before this write (empty for the league's first swap).
-        function validSwap(L, D, prevMoves, prevDropped, prevHeld, prevCounts, prevFirst, prevDone) {
+        // One swap added to the end of `moves`. `prev` is the document before
+        // this write (an empty one for the league's first swap).
+        function validSwap(L, D, prev) {
+          let prevMoves = prev.moves;
+          let prevDropped = prev.dropped;
+          let prevHeld = prev.held;
+          let prevCounts = prev.counts;
+          let prevFirst = prev.get('first', {});
+          let prevDone = prev.get('done', {});
           let d = request.resource.data;
           let m = d.moves[prevMoves.size()];
           let used = request.auth.uid + '_' + m.window;
@@ -407,16 +413,14 @@ service cloud.firestore {
                ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'createdAt', 'updatedAt'])
           && request.resource.data.game == gameId
           && request.resource.data.createdAt == request.time
-          && (validSwap(league(), draft(), [], [], {}, {}, {}, {})
+          && (validSwap(league(), draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })
               || (request.resource.data.moves == [] && request.resource.data.dropped == []
                   && request.resource.data.held == {} && request.resource.data.counts == {}
                   && validDone(league(), draft(), {}, {}, {})));
         allow update: if isPlayer()
           && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(
                  ['moves', 'dropped', 'held', 'counts', 'first', 'updatedAt'])
-               && validSwap(league(), draft(), resource.data.moves, resource.data.dropped,
-                            resource.data.held, resource.data.counts,
-                            resource.data.get('first', {}), resource.data.get('done', {})))
+               && validSwap(league(), draft(), resource.data))
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'first', 'updatedAt'])
                   && validDone(league(), draft(), resource.data.get('first', {}),
                                resource.data.get('done', {}), resource.data.counts)));
