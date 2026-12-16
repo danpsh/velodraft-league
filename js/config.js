@@ -27,3 +27,11 @@ export const RIDER_POOL_URL = 'data/annual-2027-riders.json';
 export const RIDER_TEAMS_URL = 'data/annual-2027-teams.json';
 // The season's races with dates and tiers (also what the results scraper reads).
 export const RACE_CALENDAR_URL = 'data/annual-2027-races.json';
+
+// Each Grand Tour's start list and stage results, one file per race, written
+// by the results scraper (see claude/scraper-notes.md in the project):
+//   { race, season, updated, startlist: [{ name, team }],
+//     stages: [{ stage, date, results: [12 names], gc: [10], points: [3],
+//                mountains: [3], youth: [3] }] }
+// A missing file means the start list is not out yet.
+export const GT_FEED_URL = (game) => `data/gt-2027-${game}.json`;

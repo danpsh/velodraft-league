@@ -10,6 +10,10 @@ import {
   buildLobby, buildStart, buildPick, pickProblem, buildSetup,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
+import {
+  restSwapProblem, buildRestSwap, buildRestDone, openRestDay, restTurn,
+  injuryProblem, buildInjuryRequest, buildInjuryClear, buildInjuryApprove, injuryStillValid,
+} from './gt-model.js';
 
 // A league with its display name ("Daniel vs Tanner"); see leagueTitle.
 const titled = (league) => ({ ...league, name: leagueTitle(league) });
@@ -222,6 +226,67 @@ export async function finishSwaps(league, gameId, user, first) {
     const next = buildDone({ transfers, uid: user.uid, windowId: window.id, first, now: serverTimestamp() });
     if (transfers) transaction.update(ref, next);
     else transaction.set(ref, next);
+  });
+}
+
+// ----- Grand Tour swaps -----
+// Same document as the Annual transfers (leagues/{id}/transfers/{game}), with
+// rest-day swaps, "done" per rest day and one injury request at a time.
+
+// Runs `build(draft, transfers)` in a transaction and writes what it returns.
+async function gtWrite(league, game, build) {
+  const ref = transfersRef(league.id, game);
+  await runTransaction(db, async (transaction) => {
+    const draftSnapshot = await transaction.get(draftRef(league.id, game));
+    const snapshot = await transaction.get(ref);
+    const draft = draftSnapshot.exists() ? draftSnapshot.data() : null;
+    const transfers = snapshot.exists() ? snapshot.data() : null;
+    const next = build(draft, transfers);
+    if (transfers) transaction.update(ref, next);
+    else transaction.set(ref, next);
+  });
+}
+
+export function makeRestSwap(league, game, user, out, incoming, first) {
+  return gtWrite(league, game, (draft, transfers) => {
+    const problem = restSwapProblem({ game, draft, transfers, league, uid: user.uid, out, incoming, first });
+    if (problem) throw notAllowed(problem);
+    return buildRestSwap({ game, draft, transfers, uid: user.uid, out, incoming, rest: openRestDay(game), first, now: serverTimestamp() });
+  });
+}
+
+export function finishRestSwaps(league, game, user, first) {
+  return gtWrite(league, game, (draft, transfers) => {
+    const rest = openRestDay(game);
+    if (!rest) throw notAllowed('No rest day is open right now.');
+    const turn = restTurn({ transfers, windowId: rest.id, first, memberIds: league.memberIds });
+    if (turn.turn !== user.uid) throw notAllowed('It is not your turn.');
+    return buildRestDone({ game, transfers, uid: user.uid, rest, first, now: serverTimestamp() });
+  });
+}
+
+export function askInjurySwap(league, game, user, out, incoming, afterStage) {
+  return gtWrite(league, game, (draft, transfers) => {
+    const problem = injuryProblem({ game, draft, transfers, league, uid: user.uid, out, incoming, afterStage });
+    if (problem) throw notAllowed(problem);
+    return buildInjuryRequest({ game, draft, transfers, uid: user.uid, out, incoming, afterStage, now: serverTimestamp() });
+  });
+}
+
+export function clearInjurySwap(league, game) {
+  return gtWrite(league, game, (draft, transfers) => {
+    if (!transfers || !transfers.injury) throw notAllowed('There is no injury swap waiting.');
+    return buildInjuryClear({ now: serverTimestamp() });
+  });
+}
+
+export function approveInjurySwap(league, game, user) {
+  return gtWrite(league, game, (draft, transfers) => {
+    const i = transfers && transfers.injury;
+    if (!i) throw notAllowed('There is no injury swap waiting.');
+    if (i.by === user.uid) throw notAllowed('Your friend has to approve your injury swap.');
+    if (!injuryStillValid({ draft, transfers, league })) throw notAllowed('That swap no longer works: one of the riders has changed hands since. Decline it, and it can be asked again.');
+    return buildInjuryApprove({ draft, transfers, now: serverTimestamp() });
   });
 }
 

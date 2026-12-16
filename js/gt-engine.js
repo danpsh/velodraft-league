@@ -202,3 +202,18 @@ export function computeGrandTour({ owners, picks, moves = [], stages }) {
 export function gtSeatForPick(n) {
   return Math.floor(n / 2) % 2 === 0 ? (n % 2) : 1 - (n % 2);
 }
+
+// Every rider's points in the race so far, whoever holds him: stage points
+// plus the latest GC and jersey standings. Map(rider key -> points).
+export function gtRiderPoints(stages) {
+  const pts = new Map();
+  const add = (name, n) => { const key = riderKey(name); if (key && n) pts.set(key, (pts.get(key) || 0) + n); };
+  const list = [...(stages || [])].sort((a, b) => a.stage - b.stage);
+  for (const st of list) clean(st.results).forEach((n, i) => add(n, GT_POINTS.stage[i] || 0));
+  const final = list.slice().reverse().find((st) => filled(st.gc));
+  if (final) {
+    clean(final.gc).forEach((n, i) => add(n, GT_POINTS.gc[i] || 0));
+    for (const j of JERSEYS) clean(final[j.id]).forEach((n, i) => add(n, GT_POINTS.jersey[i] || 0));
+  }
+  return pts;
+}

@@ -1,14 +1,23 @@
-// Grand Tour dashboard. For now it shows the example league
-// (gt.html?example): two made-up players and a made-up draft, scored on the
-// real 2026 Vuelta a España (built by tools/build-gt-example.mjs). It reads a
-// file, never touches the database, and needs no sign-in. Real Grand Tour
-// leagues will use the same view once their drafts exist.
+// Grand Tour dashboard.
+//   gt.html?league=ID&game=giro   a league's Grand Tour: its draft and swaps
+//                                 from the database, scored on the shared
+//                                 results feed, live
+//   gt.html (or ?example)         the example league: two made-up players and
+//                                 a made-up draft, scored on the real 2026
+//                                 Vuelta (built by tools/build-gt-example.mjs)
 import { watchUser } from './firebase.js';
+import { getLeague, watchDraft, watchTransfers } from './data.js';
+import { loadGtFeed } from './feed.js';
+import { describeLeague } from './league-model.js';
+import { riderKey } from './draft-model.js';
+import {
+  gtCalendar, isGrandTour, gtMoves, openRestDay, nextRestDay, racePhase, latestStage, draftWindowState,
+} from './gt-model.js';
 import { computeGrandTour, JERSEYS, GT_TIER_SIZE } from './gt-engine.js';
 import { pickPairs } from './dashboard-model.js';
 import { dateRange } from './season-model.js';
 import {
-  el, render, loading, notice, mountShell, showUser, managerTag, setNav, mainTabs,
+  el, render, loading, notice, mountShell, showUser, managerTag, setNav, mainTabs, leagueNav, signInCard, friendlyError,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -31,11 +40,11 @@ function scoreboard(data, players, race) {
   const leader = players.find((p) => p.uid === data.leader);
   const done = data.latest === race.stages;
   // "You win", "Friend wins": the example's first player is called You.
-  const verb = (name) => (name === 'You' ? (done ? 'win' : 'lead') : (done ? 'wins' : 'leads'));
+  const verb = (name) => (name === 'You' || /\(you\)$/.test(name) ? (done ? 'win' : 'lead') : (done ? 'wins' : 'leads'));
   const line = !data.stagesDone
     ? 'No stages raced yet.'
     : leader
-      ? `${leader.name} ${verb(leader.name)} by ${data.lead} · after stage ${data.latest} of ${race.stages}`
+      ? `${/\(you\)$/.test(leader.name) ? 'You' : leader.name} ${verb(leader.name)} by ${data.lead} · after stage ${data.latest} of ${race.stages}`
       : `Level after stage ${data.latest} of ${race.stages}`;
   const side = (p) => {
     const parts = data.parts[p.uid];
@@ -266,13 +275,13 @@ function swapsCard(moves, players) {
   if (!moves || !moves.length) return null;
   const playerOf = Object.fromEntries(players.map((p) => [p.uid, p]));
   return el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'Rest-day swaps'),
-    el('p', { class: 'field__hint' }, 'Up to 3 swaps each on every rest day. A rider swapped in scores from the next stage, in full.'),
+    el('p', { class: 'card__label' }, 'Swaps'),
+    el('p', { class: 'field__hint' }, 'Up to 3 swaps each on every rest day, plus injury swaps. A rider swapped in scores from the next stage, in full.'),
     el('ul', { class: 'result-list' }, moves.map((m) => el('li', {},
       el('span', { class: 'result-list__date' }, `S${m.afterStage}`),
       el('span', { class: 'result-list__main' },
         el('span', { class: 'result-list__rider' }, dot(playerOf[m.uid]), `${m.inName} in`),
-        el('span', { class: 'result-list__race' }, `${m.outName} out · rest day after stage ${m.afterStage}`)),
+        el('span', { class: 'result-list__race' }, `${m.outName} out · ${m.window === 'injury' ? 'injury swap' : 'rest day'} after stage ${m.afterStage}`)),
       el('span', { class: 'result-list__pts' }, '')))));
 }
 
@@ -361,8 +370,110 @@ async function openExample() {
   }
 }
 
+// ----- A league's Grand Tour -----
+
+const params = new URLSearchParams(location.search);
+const leagueId = params.get('league');
+const GAME = isGrandTour(params.get('game')) ? params.get('game') : null;
+const live = { league: null, user: null, draft: undefined, transfers: undefined, feed: null, stops: [] };
+
+const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+// What needs doing now, above the score: draft, swaps or an injury request.
+function nextUp(cal, me, players) {
+  const { draft, transfers } = live;
+  const id = encodeURIComponent(leagueId);
+  const swapsHref = `gt-swaps.html?league=${id}&game=${GAME}`;
+  const friend = players.find((p) => p.uid !== me);
+  const injury = transfers && transfers.injury;
+  if (injury) {
+    const mine = injury.by === me;
+    return notice(mine
+      ? `Your injury swap (${injury.outName} out, ${injury.inName} in) is waiting for ${friend ? friend.name : 'your friend'} to approve.`
+      : `${friend ? friend.name : 'Your friend'} asked for an injury swap: ${injury.outName} out, ${injury.inName} in.`,
+    { action: el('a', { class: 'btn btn--small btn--primary', href: swapsHref }, mine ? 'See it' : 'Approve or decline') });
+  }
+  const rest = draft && draft.status === 'done' ? openRestDay(GAME) : null;
+  if (rest) {
+    return notice(`Rest day ${rest.number}: up to 3 swaps each, the player behind goes first.`,
+      { good: true, action: el('a', { class: 'btn btn--small btn--primary', href: swapsHref }, 'Make your swaps') });
+  }
+  return null;
+}
+
+function paintLeague() {
+  const { league, user, draft, transfers, feed } = live;
+  if (draft === undefined || transfers === undefined || !feed) return;
+  const cal = gtCalendar(GAME);
+  const id = encodeURIComponent(leagueId);
+  const view = describeLeague(league, user.uid);
+  const players = view.players.map((p) => ({ uid: p.uid, name: p.uid === user.uid ? `${p.name} (you)` : p.name, slot: p.slot }));
+  const head = (sub) => el('div', { class: 'page-head' },
+    el('div', {},
+      el('p', { class: 'eyebrow' }, `${league.season || 2027} ${cal.name} · ${dateRange(cal.start, cal.end)} · ${league.name}`),
+      el('h1', { class: 'title' }, cal.name)),
+    sub || null);
+
+  if (!draft || draft.status !== 'done') {
+    const state = draftWindowState(GAME);
+    const text = state === 'soon'
+      ? `The ${cal.short} draft opens ${dateRange(ymd(cal.draftOpens))}, three days before stage 1. The dashboard fills in once you have both drafted.`
+      : state === 'open'
+        ? `The ${cal.short} draft is open until stage 1 starts on ${dateRange(cal.start)}. The dashboard fills in once you have both drafted 20 riders.`
+        : `The ${cal.short} draft was not finished before stage 1, so this league sits out the ${cal.short}.`;
+    render(app, head(), el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Draft first'),
+      el('p', { class: 'card__text' }, text),
+      state === 'closed' ? null : el('a', { class: 'btn btn--primary', href: `draft.html?league=${id}&game=${GAME}` }, 'Open the draft room')));
+    return;
+  }
+
+  const teamOf = new Map((feed.startlist || []).map((r) => [riderKey(r.name), r.team]));
+  const picks = draft.picks.map((p) => ({ ...p, team: teamOf.get(p.key) || '' }));
+  const { view: dash } = gtDashboard({
+    players, picks, moves: gtMoves(transfers), stages: feed.stages, race: { name: cal.name, stages: 21 }, me: user.uid,
+  });
+  const phase = racePhase(GAME);
+  const rest = nextRestDay(GAME);
+  const latest = latestStage(feed.stages);
+  const sub = el('p', { class: 'field__hint' },
+    phase === 'before' ? `Stage 1 on ${dateRange(cal.start)}.` : phase === 'after' ? 'The race is over.' : `After stage ${latest} of 21.`,
+    rest && phase !== 'after' ? ` Rest day ${rest.number}: ${dateRange(rest.day)}.` : '');
+  render(app, head(sub), nextUp(cal, user.uid, players), dash);
+}
+
+async function openLeague(user) {
+  live.stops.forEach((stop) => stop());
+  live.stops = [];
+  render(app, loading('Opening the Grand Tour'));
+  try {
+    const league = await getLeague(leagueId);
+    if (!league || !league.games || !league.games[GAME]) {
+      render(app, notice('This league does not exist, does not play this race, or you are not one of its two players.'),
+        el('a', { class: 'btn', href: 'index.html' }, 'Your leagues'));
+      return;
+    }
+    Object.assign(live, { league, user, draft: undefined, transfers: undefined, feed: null });
+    document.title = `${gtCalendar(GAME).name} · ${league.name} · VeloDraft League`;
+    leagueNav(league, user.uid, 'dashboard', { game: GAME });
+    loadGtFeed(GAME).then((feed) => { live.feed = feed; paintLeague(); },
+      (error) => { console.error(error); render(app, notice('The race results could not be loaded right now. Reload to try again.')); });
+    live.stops.push(watchDraft(league.id, GAME, (d) => { live.draft = d; paintLeague(); },
+      (error) => render(app, notice(friendlyError(error) || 'Lost the connection. Reload the page.'))));
+    live.stops.push(watchTransfers(league.id, GAME, (t) => { live.transfers = t; paintLeague(); },
+      (error) => render(app, notice(friendlyError(error) || 'Lost the connection. Reload the page.'))));
+  } catch (error) {
+    render(app, notice(friendlyError(error) || 'Could not open the Grand Tour.'));
+  }
+}
+
 watchUser((user) => {
   showUser(user);
+  if (leagueId && GAME) {
+    if (user) openLeague(user);
+    else render(app, signInCard('Sign in to see your Grand Tour.'));
+    return;
+  }
   setNav({ tabs: mainTabs('example', { signedIn: !!user }) });
   if (!app.dataset.example) {
     app.dataset.example = 'shown';

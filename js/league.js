@@ -1,13 +1,14 @@
 // League home: the invite link while the second spot is open, then the
 // league's Grand Tours (dates, draft openings, countdown), your next step,
 // the score, the latest chat, and the season-long league if it plays one.
+import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
 import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import { leagueGlance } from './glance-model.js';
 import { loadRaceResults } from './league-results.js';
-import { seasonMoment, shortName, dateRange, leagueGrandTours } from './season-model.js';
+import { seasonMoment, shortName, dateRange, leagueGrandTours, GRAND_TOURS } from './season-model.js';
 import { deadlineCard } from './pitch.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
@@ -139,21 +140,28 @@ function grandToursCard(league) {
   const tours = leagueGrandTours(league.games);
   if (!tours.length) return null;
   const stateText = (gt) => ({
-    next: `Draft ${gt.draftWhen}, closes at stage 1`,
+    next: draftWindowState(gt.game) === 'open' ? 'Draft open now, closes at stage 1' : `Draft ${gt.draftWhen}, closes at stage 1`,
     later: `Draft ${gt.draftWhen}`,
     on: 'Racing now',
     done: 'Finished',
   })[gt.state];
+  const id = encodeURIComponent(league.id);
+  const pending = !league.memberIds || league.memberIds.length < 2;
+  // While a draft window is open the row says so and goes to the draft room.
+  const draftOpen = (gt) => draftWindowState(gt.game) === 'open';
+  const href = (gt) => (draftOpen(gt) ? `draft.html?league=${id}&game=${gt.game}` : `gt.html?league=${id}&game=${gt.game}`);
   return el('section', { class: 'card gt-league' },
     el('p', { class: 'card__label' }, 'Grand Tours'),
     el('ul', { class: 'gt-league__list' }, tours.map((gt) => el('li', { class: `gt-league__row gt-league__row--${gt.state} gt-league__row--${gt.game}` },
-      el('span', { class: 'gt-league__name' }, gt.name),
+      pending
+        ? el('span', { class: 'gt-league__name' }, gt.name)
+        : el('a', { class: 'gt-league__name', href: href(gt) }, gt.name, draftOpen(gt) ? el('span', { class: 'gt-league__open' }, ' · Draft open') : null),
       el('span', { class: 'gt-league__when' }, gt.when),
       el('span', { class: 'gt-league__state' }, stateText(gt)),
       gt.state === 'next'
         ? el('span', { class: 'gt-league__count' }, el('strong', {}, String(gt.days)), gt.days === 1 ? ' day' : ' days')
         : el('span', { class: 'gt-league__count' })))),
-    el('p', { class: 'field__hint' }, 'Each draft is 20 riders a side, snake order. ', el('a', { href: 'rules.html#format' }, 'How scoring works')));
+    el('p', { class: 'field__hint' }, 'Each draft is 20 riders a side, from the start list. ', el('a', { href: 'rules.html#format' }, 'How scoring works')));
 }
 
 // The score so far, with each player's share of the points.
@@ -208,9 +216,10 @@ function show(league, user, annualDraft) {
   const banners = [];
   if (params.get('created')) banners.push(notice('League created. Send the invite link below to your friend.', { good: true }));
   const playsGt = ['giro', 'tour', 'vuelta'].some((g) => league.games && league.games[g]);
+  const firstGt = GRAND_TOURS.find((gt) => league.games && league.games[gt.game]);
   if (params.get('joined')) {
     banners.push(notice(playsGt
-      ? 'You are in. Each Grand Tour draft opens three days before stage 1, once the start list is out: May 5 – 8 for the Giro.'
+      ? `You are in. Each Grand Tour draft opens three days before stage 1, once the start list is out: ${firstGt.draftWhen} for the ${firstGt.short}.`
       : 'You are in. Annual drafts run Jan 8 \u2013 17: agree the setup in the draft room whenever you are both ready.', { good: true }));
   }
 
