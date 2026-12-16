@@ -299,9 +299,55 @@ service cloud.firestore {
             : (w == 'tour' ? timestamp.date(2027, 7, 2) : timestamp.date(2027, 9, 4));
         }
 
-        // One swap added to the end of `moves`. The four `prev` arguments are
+        // The window open right now, or '' between windows.
+        function openNow() {
+          return (request.time >= windowOpens('giro') && request.time < windowCloses('giro')) ? 'giro'
+            : ((request.time >= windowOpens('tour') && request.time < windowCloses('tour')) ? 'tour'
+            : ((request.time >= windowOpens('vuelta') && request.time < windowCloses('vuelta')) ? 'vuelta' : ''));
+        }
+
+        // Turns within a window: the player who goes first (the one with
+        // fewer points, recorded in `first` by the window's first write) and
+        // the other player take one swap each in turn. A player who is done
+        // (said so, or used all 3) is skipped. Returns whose turn it is, or ''.
+        function turnOf(L, w, first, counts, done) {
+          let F = first[w];
+          let O = L.memberIds[0] == F ? L.memberIds[1] : L.memberIds[0];
+          let cF = counts.get(F + '_' + w, 0);
+          let cO = counts.get(O + '_' + w, 0);
+          let doneF = done.get(F + '_' + w, false) || cF >= 3;
+          let doneO = done.get(O + '_' + w, false) || cO >= 3;
+          return doneF ? (doneO ? '' : O) : (doneO ? F : (cF <= cO ? F : O));
+        }
+
+        // `first` gains this window's first player once, and never changes.
+        function validFirst(L, w, prevFirst) {
+          let d = request.resource.data;
+          return d.first is map
+            && d.first.diff(prevFirst).affectedKeys().hasOnly([w])
+            && d.first[w] in L.memberIds
+            && prevFirst.get(w, d.first[w]) == d.first[w];
+        }
+
+        // Saying you are done swapping in the open window, on your turn.
+        function validDone(L, D, prevFirst, prevDone, prevCounts) {
+          let d = request.resource.data;
+          let w = openNow();
+          let mine = request.auth.uid + '_' + w;
+          return gameId == 'annual'
+            && D.status == 'done'
+            && w != ''
+            && validFirst(L, w, prevFirst)
+            && d.done is map
+            && d.done.diff(prevDone).affectedKeys().hasOnly([mine])
+            && d.done[mine] == true
+            && turnOf(L, w, d.first, prevCounts, prevDone) == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+
+        // One swap added to the end of `moves`. The `prev` arguments are
         // the document before this write (empty for the league's first swap).
-        function validSwap(L, D, prevMoves, prevDropped, prevHeld, prevCounts) {
+        function validSwap(L, D, prevMoves, prevDropped, prevHeld, prevCounts, prevFirst, prevDone) {
           let d = request.resource.data;
           let m = d.moves[prevMoves.size()];
           let used = request.auth.uid + '_' + m.window;
@@ -321,6 +367,10 @@ service cloud.firestore {
             && validName(m.inName, 80)
             && m.outPick is int
             && m.inKey != m.outKey
+            // One swap each in turn, the player with fewer points first.
+            && validFirst(L, m.window, prevFirst)
+            && request.resource.data.get('done', {}) == prevDone
+            && turnOf(L, m.window, d.first, prevCounts, prevDone) == request.auth.uid
             // Three swaps per player per window, and only your own counter moves.
             && d.counts.diff(prevCounts).affectedKeys().hasOnly([used])
             && d.counts[used] == prevCounts.get(used, 0) + 1
@@ -352,17 +402,24 @@ service cloud.firestore {
         allow read: if isPlayer();
         allow create: if isPlayer()
           && request.resource.data.keys().hasOnly(
-               ['game', 'moves', 'dropped', 'held', 'counts', 'createdAt', 'updatedAt'])
+               ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'done', 'createdAt', 'updatedAt'])
           && request.resource.data.keys().hasAll(
-               ['game', 'moves', 'dropped', 'held', 'counts', 'createdAt', 'updatedAt'])
+               ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'createdAt', 'updatedAt'])
           && request.resource.data.game == gameId
           && request.resource.data.createdAt == request.time
-          && validSwap(league(), draft(), [], [], {}, {});
+          && (validSwap(league(), draft(), [], [], {}, {}, {}, {})
+              || (request.resource.data.moves == [] && request.resource.data.dropped == []
+                  && request.resource.data.held == {} && request.resource.data.counts == {}
+                  && validDone(league(), draft(), {}, {}, {})));
         allow update: if isPlayer()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-               ['moves', 'dropped', 'held', 'counts', 'updatedAt'])
-          && validSwap(league(), draft(), resource.data.moves, resource.data.dropped,
-                       resource.data.held, resource.data.counts);
+          && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['moves', 'dropped', 'held', 'counts', 'first', 'updatedAt'])
+               && validSwap(league(), draft(), resource.data.moves, resource.data.dropped,
+                            resource.data.held, resource.data.counts,
+                            resource.data.get('first', {}), resource.data.get('done', {})))
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'first', 'updatedAt'])
+                  && validDone(league(), draft(), resource.data.get('first', {}),
+                               resource.data.get('done', {}), resource.data.counts)));
         allow delete: if false;
       }
 

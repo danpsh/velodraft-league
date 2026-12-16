@@ -5,12 +5,15 @@
 // Rules
 // - There is one window before each Grand Tour. It opens four days before the
 //   race starts and closes when the race's first day begins (00:00 UTC).
-// - Each player can make three swaps in each window.
+// - Each player can make three swaps in each window, one at a time in turn:
+//   the player with fewer points goes first (if level, whoever picked second
+//   in the draft). A player can say they are done; then the other player
+//   carries on alone.
 // - A swap drops one of your riders and brings in a rider nobody holds.
 // - Swaps take effect when the race starts: the outgoing rider scores for you
 //   up to the day before, the incoming rider from the first day on. A dropped
 //   rider keeps the points he scored while he was yours.
-import { riderKey } from './draft-model.js';
+import { riderKey, otherMember } from './draft-model.js';
 
 const DAY = 86400000;
 
@@ -44,6 +47,33 @@ export function swapsUsed(transfers, uid, windowId) {
   return ((transfers && transfers.counts) || {})[countKey(uid, windowId)] || 0;
 }
 
+// Who goes first in a window: once recorded (by the window's first swap or
+// "done"), that; before then, the player with fewer points (`totals`: uid ->
+// points), or if level, whoever picked second in the draft.
+export function firstInWindow({ transfers, windowId, totals, draft, memberIds }) {
+  const recorded = transfers && transfers.first && transfers.first[windowId];
+  if (recorded) return recorded;
+  const [a, b] = memberIds || [];
+  const ta = (totals && totals[a]) || 0;
+  const tb = (totals && totals[b]) || 0;
+  if (ta !== tb) return ta < tb ? a : b;
+  return otherMember(memberIds, draft && draft.firstUid) || a;
+}
+
+// Whose turn it is in a window, and who is done. Same as firestore.rules.
+export function windowTurn({ transfers, windowId, first, memberIds }) {
+  const other = otherMember(memberIds, first);
+  const counts = (transfers && transfers.counts) || {};
+  const doneMap = (transfers && transfers.done) || {};
+  const used = (uid) => counts[countKey(uid, windowId)] || 0;
+  const isDone = (uid) => !!doneMap[countKey(uid, windowId)] || used(uid) >= SWAPS_PER_WINDOW;
+  let turn = null;
+  if (!isDone(first) && !isDone(other)) turn = used(first) <= used(other) ? first : other;
+  else if (!isDone(first)) turn = first;
+  else if (!isDone(other)) turn = other;
+  return { first, turn, done: { [first]: isDone(first), [other]: isDone(other) } };
+}
+
 // Who holds which rider right now, from the finished draft plus every swap.
 // Returns { holders: Map(key -> { uid, name, outPick }), rosters: { uid: [...] } }
 // where outPick is the rider's position in the draft's pick list, or -1 for a
@@ -68,12 +98,17 @@ export function rosterState(draft, transfers) {
 // Returns a message if `uid` cannot make this swap right now, otherwise null.
 // `out` is one of the player's current riders (from rosterState); `incoming`
 // is { name }.
-export function swapProblem({ draft, transfers, league, uid, out, incoming, now = Date.now() }) {
+export function swapProblem({ draft, transfers, league, uid, out, incoming, first, now = Date.now() }) {
   if (!draft || draft.status !== 'done') return 'Transfers open once the draft is complete.';
   const window = openWindow(now);
   if (!window) return 'No transfer window is open right now.';
   if (swapsUsed(transfers, uid, window.id) >= SWAPS_PER_WINDOW) {
     return `You have used all ${SWAPS_PER_WINDOW} swaps for this window.`;
+  }
+  if (first) {
+    const t = windowTurn({ transfers, windowId: window.id, first, memberIds: league.memberIds });
+    if (t.done[uid]) return 'You are done swapping in this window.';
+    if (t.turn !== uid) return 'It is not your turn to swap. You take turns, one swap each.';
   }
   const { holders } = rosterState(draft, transfers);
   const mine = out && holders.get(out.key);
@@ -90,8 +125,8 @@ export function swapProblem({ draft, transfers, league, uid, out, incoming, now 
 
 // The transfers document after one more swap. `transfers` is the current
 // document, or null before the league's first swap.
-export function buildSwap({ draft, transfers, uid, out, incoming, now, windowId }) {
-  const current = transfers || { moves: [], dropped: [], held: {}, counts: {} };
+export function buildSwap({ draft, transfers, uid, out, incoming, now, windowId, first }) {
+  const current = { moves: [], dropped: [], held: {}, counts: {}, first: {}, ...(transfers || {}) };
   const inName = String(incoming.name).replace(/\s+/g, ' ').trim();
   const inKey = riderKey(inName);
   const { holders } = rosterState(draft, transfers);
@@ -109,9 +144,21 @@ export function buildSwap({ draft, transfers, uid, out, incoming, now, windowId 
     dropped,
     held,
     counts: { ...current.counts, [key]: (current.counts[key] || 0) + 1 },
+    first: { ...current.first, [windowId]: current.first[windowId] || first },
     updatedAt: now,
   };
-  return transfers ? next : { game: 'annual', ...next, createdAt: now };
+  return transfers ? next : { game: 'annual', ...next, done: {}, createdAt: now };
+}
+
+// Saying you are done swapping in a window (on your turn).
+export function buildDone({ transfers, uid, windowId, first, now }) {
+  const current = { first: {}, done: {}, ...(transfers || {}) };
+  const next = {
+    first: { ...current.first, [windowId]: current.first[windowId] || first },
+    done: { ...current.done, [countKey(uid, windowId)]: true },
+    updatedAt: now,
+  };
+  return transfers ? next : { game: 'annual', moves: [], dropped: [], held: {}, counts: {}, ...next, createdAt: now };
 }
 
 // Roster rows for the scoring engine: the draft picks in order, then each

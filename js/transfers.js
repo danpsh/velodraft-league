@@ -1,13 +1,14 @@
 // Annual League transfers. Before each Grand Tour there is a window in which
 // each player can swap up to three riders for riders nobody holds.
 import { watchUser } from './firebase.js';
-import { getLeague, getDraft, watchTransfers, makeSwap } from './data.js';
+import { getLeague, getDraft, watchTransfers, makeSwap, finishSwaps } from './data.js';
+import { loadRaceResults } from './league-results.js';
 import { loadRiderPool, loadAnnualFeed } from './feed.js';
 import { describeLeague, SEASON } from './league-model.js';
 import { leftOutKeys, riderKey } from './draft-model.js';
 import { scoreResults, riderTotals } from './annual-engine.js';
 import {
-  SWAPS_PER_WINDOW, openWindow, nextWindow, swapsUsed, rosterState, transferLog,
+  SWAPS_PER_WINDOW, openWindow, nextWindow, swapsUsed, rosterState, transferLog, firstInWindow, windowTurn,
 } from './transfer-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -32,6 +33,7 @@ const state = {
   search: '',
   armed: null,
   busy: false,
+  totals: null,         // uid -> league points now, to see who swaps first
 };
 let stopWatching = null;
 let ui = null;
@@ -48,13 +50,26 @@ async function swap(incoming) {
   const out = state.out;
   state.busy = true; state.armed = null; paint();
   try {
-    await makeSwap(state.league, GAME, state.user, out, incoming);
+    await makeSwap(state.league, GAME, state.user, out, incoming, view().first);
     state.out = null;
     state.search = '';
     ui.search.value = '';
     say(`${incoming.name} is in for ${out.name}. The swap takes effect when the race starts.`, true);
   } catch (error) {
     say(error && error.code === 'draft/not-allowed' ? error.message : (friendlyError(error) || 'Could not make that swap.'));
+  } finally {
+    state.busy = false; paint();
+  }
+}
+
+async function done() {
+  if (state.busy) return;
+  state.busy = true; paint();
+  try {
+    await finishSwaps(state.league, GAME, state.user, view().first);
+    say('Done for this window. Your friend can carry on swapping.', true);
+  } catch (error) {
+    say(error && error.code === 'draft/not-allowed' ? error.message : (friendlyError(error) || 'Could not save that.'));
   } finally {
     state.busy = false; paint();
   }
@@ -81,10 +96,14 @@ function view() {
   const upcoming = nextWindow(now);
   const used = open ? swapsUsed(state.transfers, state.user.uid, open.id) : 0;
   const roster = rosterState(state.draft, state.transfers);
+  const memberIds = state.league.memberIds;
+  const first = open ? firstInWindow({ transfers: state.transfers, windowId: open.id, totals: state.totals, draft: state.draft, memberIds }) : null;
+  const turn = open ? windowTurn({ transfers: state.transfers, windowId: open.id, first, memberIds }) : null;
   return {
-    open, upcoming, used,
+    open, upcoming, used, first, turn,
+    myTurn: !!turn && turn.turn === state.user.uid,
     left: open ? Math.max(0, SWAPS_PER_WINDOW - used) : 0,
-    canSwap: !!open && used < SWAPS_PER_WINDOW,
+    canSwap: !!open && used < SWAPS_PER_WINDOW && !!turn && turn.turn === state.user.uid && state.totals !== null,
     holders: roster.holders,
     rosters: roster.rosters,
   };
@@ -108,7 +127,36 @@ function paintWindow(v) {
   render(ui.window, el('section', { class: 'hero hero--compact' },
     el('p', { class: 'hero__label' }, label),
     el('p', { class: 'draft-status__pick' }, title),
-    el('p', { class: 'hero__note' }, text)));
+    el('p', { class: 'hero__note' }, text)),
+  v.open ? turnCard(v) : null);
+}
+
+// Whose turn it is: one swap each in turn, fewer points first.
+function turnCard(v) {
+  if (state.totals === null) return el('section', { class: 'card' }, el('p', { class: 'card__text' }, 'Working out who swaps first…'));
+  const me = state.user.uid;
+  const firstName = v.first === me ? 'You' : nameOf(v.first);
+  const [a, b] = state.league.memberIds;
+  const level = (state.totals[a] || 0) === (state.totals[b] || 0);
+  const why = `${firstName} ${v.first === me ? 'go' : 'goes'} first: ${level ? 'level on points, so whoever picked second in the draft' : 'fewer points when the window opened'}. Then you take turns, one swap each.`;
+  let label; let text; let action = null; let tone = '';
+  if (!v.turn.turn) {
+    label = 'Window finished'; text = 'You are both done swapping in this window.';
+  } else if (v.myTurn) {
+    tone = ' turn-card--mine';
+    label = 'Your turn';
+    text = `Make one swap, or say you are done for this window. ${v.left} of ${SWAPS_PER_WINDOW} left.`;
+    action = el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: done }, 'I’m done swapping');
+  } else if (v.turn.done[me]) {
+    label = `${nameOf(v.turn.turn)}'s turn`; text = `You are done for this window. ${nameOf(v.turn.turn)} can keep swapping until they are done too.`;
+  } else {
+    label = `${nameOf(v.turn.turn)}'s turn`; text = `Waiting for ${nameOf(v.turn.turn)} to make a swap or say they are done.`;
+  }
+  return el('section', { class: `card turn-card${tone}` },
+    el('p', { class: 'card__label' }, label),
+    el('p', { class: 'card__text' }, text),
+    el('p', { class: 'field__hint' }, why),
+    action);
 }
 
 function rosterList(player, v, mine) {
@@ -278,6 +326,11 @@ async function open(user) {
     state.transfers = undefined;
     build();
     loadRiders();
+    // League points now, to see who swaps first in an open window.
+    state.totals = null;
+    loadRaceResults(league, Object.values(state.players))
+      .then((r) => { state.totals = (r.score && r.score.totals) || {}; paint(); })
+      .catch((error) => { console.error(error); state.totals = {}; paint(); });
     if (stopWatching) stopWatching();
     stopWatching = watchTransfers(league.id, GAME,
       (transfers) => { state.transfers = transfers; paint(); },
