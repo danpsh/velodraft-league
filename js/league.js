@@ -6,7 +6,7 @@ import { watchUser } from './firebase.js';
 import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
-import { leagueGlance } from './glance-model.js';
+import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
 import { loadRaceResults } from './league-results.js';
 import { seasonMoment, shortName, dateRange, leagueGrandTours, GRAND_TOURS } from './season-model.js';
 import { deadlineCard } from './pitch.js';
@@ -134,6 +134,30 @@ function nextStepCard(league, view, glance) {
     action);
 }
 
+// The Grand Tour that's on (its draft or its race), as a "Your move" card on
+// the overview: the draft, rest-day swaps, an injury swap to answer.
+const GT_TARGETS = {
+  'gt-draft': { page: 'draft.html', label: 'Open the draft room' },
+  'gt-swaps': { page: 'gt-swaps.html', label: 'Open swaps' },
+  gt: { page: 'gt.html', label: 'Open the dashboard' },
+};
+async function gtStepCard(league, uid) {
+  const game = currentGrandTour();
+  if (!game || !league.games || !league.games[game] || league.memberIds.length < 2) return null;
+  const draft = await getDraft(league.id, game);
+  const transfers = draft && draft.status === 'done' ? await getTransfers(league.id, game).catch(() => null) : null;
+  const glance = gtGlance({ league, uid, game, draft, transfers });
+  if (!glance) return null;
+  const target = GT_TARGETS[glance.target];
+  const tone = glance.tone === 'info' ? 'info' : glance.tone;
+  const label = tone === 'mine' ? 'Your move' : tone === 'wait' ? 'Waiting on your friend' : 'Now';
+  return el('section', { class: `next-step next-step--${tone}` },
+    el('div', { class: 'next-step__body' },
+      el('p', { class: 'next-step__label' }, label),
+      el('p', { class: 'next-step__text' }, glance.text)),
+    el('a', { class: `btn btn--small ${tone === 'mine' ? 'btn--dark' : ''}`, href: `${target.page}?league=${encodeURIComponent(league.id)}&game=${game}` }, target.label));
+}
+
 // The league's Grand Tours: dates, when each draft opens, and a countdown to
 // the next one.
 function grandToursCard(league) {
@@ -224,6 +248,8 @@ function show(league, user, annualDraft) {
   }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
+  const gtStep = el('div', { class: 'league-home__step' });
+  if (!view.isPending) gtStepCard(league, user.uid).then((card) => render(gtStep, card), (error) => console.error(error));
   // Leagues without a Grand Tour keep the season-long countdown card.
   const deadline = playsGt ? null : deadlineCard({ label: 'Next deadline', id: 'league-deadline', annual: true });
   const annualGame = view.games.find((g) => g.id === 'annual');
@@ -240,6 +266,7 @@ function show(league, user, annualDraft) {
       statusBadge(view.isPending)),
     el('div', { class: 'stack league-home' },
       view.isPending && view.isOwner ? inviteCard(league) : null,
+      gtStep,
       step,
       grandToursCard(league),
       deadline ? deadline.card : null,

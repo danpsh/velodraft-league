@@ -1379,7 +1379,8 @@ a.match-chip:hover { border-color: var(--ink); }
   .turnbar__row { padding: 7px 14px; }
   .turnbar__next { margin-left: 0; flex-basis: 100%; font-size: 12px; }
   .rider-row, .rider-head { grid-template-columns: 22px minmax(0, 1fr) 44px 80px; gap: 8px; }
-  .draft-panel--riders .rider-row, .draft-panel--riders .rider-head { grid-template-columns: 18px minmax(0, 1fr) 40px 108px; gap: 6px; }
+  .draft-panel--riders .rider-row, .draft-panel--riders .rider-head { grid-template-columns: 16px minmax(0, 1fr) 40px 120px; gap: 6px; }
+  .draft-panel--riders .star { width: 42px; height: 42px; }
   .rider-row__actions { gap: 4px; }
   .star { width: 32px; height: 36px; font-size: 16px; }
   .rider-row--custom { grid-template-columns: minmax(0, 1fr) 80px; }
@@ -2184,4 +2185,53 @@ a.gt-league__name:hover { text-decoration: underline; }
 .game-card--closed { opacity: .5; cursor: not-allowed; }
 
 /* A rider ProCyclingStats lists as out of the race (DNF, DNS…). */
-.swap-list__out { margin-left: 6px; font: 600 11px/1 var(--mono, monospace); color: var(--red, #cf2e2e); text-transform: uppercase; }
+.swap-list__out { margin-left: 6px; font: 600 12px/1 var(--mono, monospace); color: var(--red, #cf2e2e); text-transform: uppercase; }
+
+/* ---------- Phones (mobile pass, Dec 2026) ---------- */
+
+/* Each line of a competition card's dates on its own line. */
+.game-card__when { display: block; }
+
+/* Tap targets: 44px where a thumb is likely to land. */
+.star { width: 44px; height: 44px; }
+.filter-chip { min-height: 40px; padding: 8px 14px; }
+.rules-jump a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; }
+.setup-more summary { min-height: 44px; align-items: center; }
+.chat-msg__delete { padding: 10px 8px; margin: -10px -4px; }
+.league-score__link { display: inline-flex; align-items: center; min-height: 40px; white-space: nowrap; }
+a.gt-league__name, a.league-card__name { display: inline-block; padding: 6px 0; }
+
+/* No text under 12px. */
+.site-tab__badge, .rider-row__note, .rider-row__meta, .board__num, .win-tag, .rider-head { font-size: 12px; }
+
+/* The team filter can't be wider than its card. */
+.input--select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.draft-panel > * { min-width: 0; }
+
+/* A Grand Tour row on a league's overview is a link: say so. */
+a.gt-league__name::after { content: " →"; }
+
+.leagues-head__challenge { width: 100%; justify-content: center; }
+@media (max-width: 720px) {
+  .leagues-head__challenge.narrow-only { display: inline-flex; }
+  /* The home page's "Challenge a friend" moves out of the header (where it
+     needed a row of its own) to the top of the page. */
+  .site-header__action:has(a[href="create.html"]) { display: none; }
+}
+
+@media (max-width: 640px) {
+  /* The header scrolls away instead of staying pinned: on a phone it took a
+     sixth of the screen, more with the draft room's turn bar under it. */
+  .site-header { position: relative; }
+  /* Team names on one line in rider lists, so rows stay short. */
+  .rider-row__team { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+}
+.home-head__aside { display: inline-flex; align-items: center; min-height: 40px; }
+@media (max-width: 400px) {
+  /* Small phones: rider names wrap between words, not mid-word. */
+  .draft-panel--riders .rider-row__name { font-size: 15px; overflow-wrap: break-word; hyphens: auto; }
+  /* and the list number goes, to give names the room. */
+  .draft-panel--riders .rider-row, .draft-panel--riders .rider-head { grid-template-columns: minmax(0, 1fr) 40px 120px; }
+  .draft-panel--riders .rider-row__rank, .draft-panel--riders .rider-head > span:first-child { display: none; }
+  .draft-panel--riders .rider-row__actions .btn { padding-left: 10px; padding-right: 10px; }
+}

@@ -163,7 +163,10 @@ export function mountShell() {
     tabsRow);
 
   // Bars pinned under the header need to know how tall it is.
-  const measure = () => document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+  // On phones the header scrolls away with the page (see the CSS), so a bar
+  // pinned "under the header" sits at the very top there.
+  const measure = () => document.documentElement.style.setProperty('--header-h',
+    `${getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0}px`);
   measure();
   if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(header);
 
@@ -196,6 +199,13 @@ export function setNav(next = {}) {
   }, t.label, t.badge ? el('span', { class: 'site-tab__badge' }, t.badge) : null)));
   render(noteHost, note || null);
   tabsRow.hidden = !tabs.length;
+  // Phones show the tabs in one row that scrolls sideways: bring the current
+  // tab into view, so "Swaps" isn't cut off at the edge.
+  const on = tabsHost.querySelector('.site-tab--on');
+  if (on && tabsHost.scrollWidth > tabsHost.clientWidth) {
+    // Only as far as needed to show it whole (plus the fade at the edge).
+    tabsHost.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - tabsHost.clientWidth + 32);
+  }
   render(matchHost, chip
     ? el(chip.href ? 'a' : 'span', { class: 'match-chip', href: chip.href || null, title: chip.href ? 'Your leagues' : null },
       matchup(chip.players))

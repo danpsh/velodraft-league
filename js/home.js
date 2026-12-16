@@ -192,7 +192,8 @@ async function showLeagues(user) {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season`),
       el('h1', { class: 'title' }, 'Your leagues')),
-    countdown);
+    countdown,
+    el('a', { class: 'btn btn--primary leagues-head__challenge narrow-only', href: 'create.html' }, 'Challenge a friend'));
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
   // "Your move": with two or more leagues, everything waiting on you in one
   // place. With one league its card already says so.

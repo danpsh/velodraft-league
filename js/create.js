@@ -23,10 +23,10 @@ function heading() {
 
 // When each competition runs or drafts, for its card.
 const GAME_DATES = {
-  giro: 'May 8 – 30 · draft May 5 – 8',
-  tour: 'Jul 2 – 25 · draft Jun 29 – Jul 2',
-  vuelta: 'Sep 4 – 26 · draft Sep 1 – 4',
-  annual: 'Optional · 60 races · draft Jan 8 – 17',
+  giro: ['May 8 – 30', 'Draft May 5 – 8'],
+  tour: ['Jul 2 – 25', 'Draft Jun 29 – Jul 2'],
+  vuelta: ['Sep 4 – 26', 'Draft Sep 1 – 4'],
+  annual: ['Optional · 60 races', 'Draft Jan 8 – 17'],
 };
 
 // One short screen: your name, what you'll play, and (tucked away) an
@@ -74,7 +74,9 @@ function form(user) {
       el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>
         el('label', { class: `game-card game-card--${game.id}${closed ? ' game-card--closed' : ''}` }, box,
           el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.short),
-          el('span', { class: 'game-card__when' }, closed ? 'Draft closed for 2027' : GAME_DATES[game.id]))))),
+          closed
+            ? el('span', { class: 'game-card__when' }, 'Draft closed for 2027')
+            : GAME_DATES[game.id].map((line) => el('span', { class: 'game-card__when' }, line)))))),
     el('details', { class: 'setup-more' },
       el('summary', {}, 'League name', el('span', { class: 'setup-more__summary' }, 'optional')),
       el('div', { class: 'field' },
