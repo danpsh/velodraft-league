@@ -65,3 +65,55 @@ test('the example Vuelta league scores and stays close to the end', () => {
   assert.equal(r.stagesDone, 20);
   assert.ok(r.totals.you > 400 && r.totals.friend > 400);
 });
+
+// ----- Grand Tour leagues: calendar and swaps (js/gt-model.js) -----
+import {
+  gtCalendar, draftWindowState, openRestDay, racePhase, stagesSoFar,
+  buildRestSwap, buildInjuryRequest, buildInjuryApprove, injuryProblem, outOfRace,
+} from '../js/gt-model.js';
+
+test('Grand Tour calendar: draft window, rest days and race phase', () => {
+  const at = (iso) => Date.parse(iso);
+  assert.equal(draftWindowState('giro', at('2027-05-04T23:00:00Z')), 'soon');
+  assert.equal(draftWindowState('giro', at('2027-05-05T00:00:00Z')), 'open');
+  assert.equal(draftWindowState('giro', at('2027-05-08T09:59:00Z')), 'open');
+  assert.equal(draftWindowState('giro', at('2027-05-08T10:00:00Z')), 'closed');
+  assert.equal(gtCalendar('tour').rests.length, 3);
+  assert.equal(gtCalendar('tour').rests[0].afterStage, 3);
+  assert.equal(openRestDay('vuelta', at('2027-09-12T19:00:00Z')), null);
+  assert.equal(openRestDay('vuelta', at('2027-09-12T21:00:00Z')).id, 'rest1');
+  assert.equal(openRestDay('vuelta', at('2027-09-14T09:59:00Z')).afterStage, 9);
+  assert.equal(openRestDay('vuelta', at('2027-09-14T10:00:00Z')), null);
+  assert.equal(racePhase('vuelta', at('2027-09-15T12:00:00Z')), 'on');
+  assert.equal(racePhase('vuelta', at('2027-09-27T00:00:00Z')), 'after');
+});
+
+test('stages show once their day is over', () => {
+  const stages = [{ stage: 1, date: '2027-09-04' }, { stage: 2, date: '2027-09-05' }];
+  assert.equal(stagesSoFar(stages, Date.parse('2027-09-05T12:00:00Z')).length, 1);
+  assert.equal(stagesSoFar(stages, Date.parse('2027-09-05T19:00:00Z')).length, 2);
+});
+
+test('rest-day swap and injury swap documents', () => {
+  const picks = [
+    { key: 'a1', name: 'A1', uid: 'a' }, { key: 'b1', name: 'B1', uid: 'b' },
+    { key: 'b2', name: 'B2', uid: 'b' }, { key: 'a2', name: 'A2', uid: 'a' },
+  ];
+  const draft = { status: 'done', picks, keys: picks.map((p) => p.key) };
+  const league = { memberIds: ['a', 'b'], excluded: [] };
+  const rest = { id: 'rest1', afterStage: 9 };
+  const t1 = buildRestSwap({ game: 'vuelta', draft, transfers: null, uid: 'a', out: { key: 'a1' }, incoming: { name: 'Free One' }, rest, first: 'a', now: 1 });
+  assert.deepEqual(t1.moves[0], { uid: 'a', window: 'rest1', outKey: 'a1', outName: 'A1', outPick: 0, inKey: 'free one', inName: 'Free One', afterStage: 9 });
+  assert.equal(t1.lastAfter, 9);
+  assert.equal(t1.injury, null);
+  const ask = buildInjuryRequest({ game: 'vuelta', draft, transfers: t1, uid: 'b', out: { key: 'b2' }, incoming: { name: 'Fresh' }, afterStage: 12, now: 2 });
+  const t2 = { ...t1, ...ask };
+  assert.equal(t2.injury.by, 'b');
+  assert.equal(injuryProblem({ game: 'vuelta', draft, transfers: t2, league, uid: 'a', out: { key: 'a2' }, incoming: { name: 'X' }, afterStage: 12, now: Date.parse('2027-09-17T20:00:00Z') }),
+    'There is already an injury swap waiting for approval.');
+  const t3 = { ...t2, ...buildInjuryApprove({ draft, transfers: t2, now: 3 }) };
+  assert.equal(t3.moves[1].window, 'injury');
+  assert.equal(t3.held.fresh, 'b');
+  assert.ok(t3.dropped.includes('b2'));
+  assert.ok(outOfRace(t3).has('b2'));
+});

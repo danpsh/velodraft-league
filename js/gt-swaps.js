@@ -16,7 +16,7 @@ import { rosterState, swapsUsed } from './transfer-model.js';
 import { GT_SWAPS_PER_REST_DAY, dateRange } from './season-model.js';
 import {
   gtCalendar, isGrandTour, openRestDay, nextRestDay, racePhase, latestStage, gtMoves, restFirst, restTurn,
-  injuryStillValid,
+  injuryStillValid, outOfRace,
 } from './gt-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -246,7 +246,8 @@ function paintIncoming(v) {
   render(ui.incomingTitle, v.mode === 'injury' ? `Bring in for ${state.out.name} (injured)` : `Bring in for ${state.out.name}`);
   const leftOut = leftOutKeys(state.league, state.draft);
   const query = riderKey(state.search);
-  const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key));
+  const injured = outOfRace(state.transfers);
+  const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key) && !injured.has(r.key));
   const matches = query ? free.filter((r) => r.key.includes(query) || (r.teamKey && r.teamKey.includes(query))) : free;
   const rows = matches.slice(0, query ? matches.length : 40).map((rider) => riderRow({
     name: rider.name, team: rider.team, pts: state.points.get(rider.key) || 0, action: inButton(rider, v),

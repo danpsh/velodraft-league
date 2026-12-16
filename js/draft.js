@@ -440,7 +440,7 @@ function paintLobby(v) {
           el('li', {}, 'Pick whenever it is your turn: you don’t both need to be online. A pick is final once you confirm it.'),
           el('li', {}, 'Star riders to build your queue, so you are ready when you are on the clock.'),
           el('li', {}, 'Undo the last pick only if your friend agrees.')),
-        el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#grand-tours' : 'rules.html#season' }, 'All the rules'))))));
+        el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#format' : 'rules.html#season' }, 'All the rules'))))));
 }
 
 const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');

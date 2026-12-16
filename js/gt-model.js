@@ -130,7 +130,14 @@ function riderProblem({ draft, transfers, league, uid, out, incoming }) {
   if (key === out.key) return 'Choose a different rider to bring in.';
   if ((league.excluded || []).includes(key) || ((draft && draft.excluded) || []).includes(key)) return `${name} is left out of this draft.`;
   if (holders.has(key)) return `${holders.get(key).name} is already on a roster.`;
+  if (outOfRace(transfers).has(key)) return `${name} was swapped out injured, so he can’t come back in.`;
   return null;
+}
+
+// Riders swapped out in an injury swap: out of the race, so nobody can bring
+// them back in.
+export function outOfRace(transfers) {
+  return new Set(((transfers && transfers.moves) || []).filter((m) => m.window === 'injury').map((m) => m.outKey));
 }
 
 // Returns a message if `uid` cannot make this rest-day swap now, else null.

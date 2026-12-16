@@ -44,7 +44,7 @@ function scoreboard(data, players, race) {
   const line = !data.stagesDone
     ? 'No stages raced yet.'
     : leader
-      ? `${leader.name} ${verb(leader.name)} by ${data.lead} · after stage ${data.latest} of ${race.stages}`
+      ? `${/\(you\)$/.test(leader.name) ? 'You' : leader.name} ${verb(leader.name)} by ${data.lead} · after stage ${data.latest} of ${race.stages}`
       : `Level after stage ${data.latest} of ${race.stages}`;
   const side = (p) => {
     const parts = data.parts[p.uid];
