@@ -15,11 +15,21 @@ export function riderKey(name) {
   return norm(name);
 }
 
+// The pick orders players can choose in the draft room. Drafts made before
+// the choice existed use 'one-two'.
+export const DRAFT_ORDERS = [
+  { id: 'snake', name: 'Snake', pattern: 'A B · B A · A B · B A', about: 'The order reverses every round, so the second picker gets two in a row each time.' },
+  { id: 'one-two', name: 'One, then two', pattern: 'A · B B · A B A B', about: 'First pick, then two picks for the other player, then you take turns. The original VeloDraft order.' },
+  { id: 'alternate', name: 'Take turns', pattern: 'A B · A B · A B', about: 'One pick each, all the way through. Simplest, but it favours whoever picks first.' },
+];
+export const DEFAULT_ORDER = 'snake';
+export const orderOf = (draft) => (draft && draft.order) || 'one-two';
+
 // Which seat makes pick number `n` (counting from 0): 0 is whoever picks
-// first, 1 is the other player. The first player takes one rider, the other
-// takes the next two, then they alternate. Same order as the original
-// VeloDraft draft room.
-export function seatForPick(n) {
+// first, 1 is the other player.
+export function seatForPick(n, order = 'one-two') {
+  if (order === 'snake') return Math.floor(n / 2) % 2 === 0 ? n % 2 : 1 - (n % 2);
+  if (order === 'alternate') return n % 2;
   if (n === 0) return 0;
   if (n === 1 || n === 2) return 1;
   return n % 2 === 1 ? 0 : 1;
@@ -30,9 +40,9 @@ export function otherMember(memberIds, uid) {
 }
 
 // The uid on the clock for pick `n`, or null if that is not knowable yet.
-export function pickerFor(n, firstUid, memberIds) {
+export function pickerFor(n, firstUid, memberIds, order = 'one-two') {
   if (!firstUid || !memberIds || memberIds.length !== 2) return null;
-  return seatForPick(n) === 0 ? firstUid : otherMember(memberIds, firstUid);
+  return seatForPick(n, order) === 0 ? firstUid : otherMember(memberIds, firstUid);
 }
 
 // Coin flip: returns the uid that picks first.
@@ -41,11 +51,12 @@ export function flipCoin(memberIds, random = Math.random) {
 }
 
 // The draft document written by the first coin flip.
-export function buildLobby({ gameId, firstUid, uid, now, excluded = [] }) {
+export function buildLobby({ gameId, firstUid, uid, now, excluded = [], order = 'one-two' }) {
   return {
     game: gameId,
     status: 'lobby',
     firstUid,
+    order: validOrder(order),
     flippedBy: uid,
     total: totalPicks(gameId),
     picks: [],
@@ -68,6 +79,15 @@ export function draftList(keys) {
 // were created) or in the draft room.
 export function leftOutKeys(league, draft) {
   return new Set([...((league && league.excluded) || []), ...((draft && draft.excluded) || [])]);
+}
+
+const validOrder = (order) => (DRAFT_ORDERS.some((o) => o.id === order) ? order : DEFAULT_ORDER);
+
+// Proposing (or changing) the setup in the lobby: who picks first, the pick
+// order and who is left out. Whoever changes it last can't start the draft;
+// the other player starts it, which is how they agree.
+export function buildSetup({ firstUid, order, excluded, uid, now }) {
+  return { firstUid, order: validOrder(order), excluded: draftList(excluded), flippedBy: uid, updatedAt: now };
 }
 
 // Changing the draft list in the lobby. It counts as a flip: whoever changes
@@ -93,7 +113,7 @@ export function pickProblem(draft, league, uid, rider) {
   const made = draft.picks.length;
   if (made >= draft.total) return 'The draft is complete.';
   if (draft.undo) return 'An undo request is waiting for an answer.';
-  if (pickerFor(made, draft.firstUid, league.memberIds) !== uid) return 'It is not your pick.';
+  if (pickerFor(made, draft.firstUid, league.memberIds, orderOf(draft)) !== uid) return 'It is not your pick.';
   const name = String((rider && rider.name) || '').replace(/\s+/g, ' ').trim();
   const key = riderKey(name);
   if (!key) return 'Choose a rider.';
@@ -155,7 +175,7 @@ export function describeDraft(draft, league, uid) {
   const picks = draft ? draft.picks : [];
   const total = draft ? draft.total : 0;
   const made = picks.length;
-  const onClock = status === 'live' ? pickerFor(made, draft.firstUid, memberIds) : null;
+  const onClock = status === 'live' ? pickerFor(made, draft.firstUid, memberIds, orderOf(draft)) : null;
   const undo = draft && draft.undo && made > 0
     ? { by: draft.undo.by, mine: draft.undo.by === uid, pick: { ...picks[made - 1], overall: made } }
     : null;
@@ -170,6 +190,7 @@ export function describeDraft(draft, league, uid) {
     made,
     left: Math.max(0, total - made),
     firstUid: draft ? draft.firstUid : null,
+    order: orderOf(draft),
     flippedBy: draft ? draft.flippedBy : null,
     canStart: status === 'lobby' && draft.flippedBy !== uid && memberIds.includes(uid),
     onClock,
@@ -291,7 +312,7 @@ export function boardRounds(v, memberIds) {
   const rounds = [];
   const count = [0, 0];
   for (let n = 0; n < v.total; n += 1) {
-    const seat = seatForPick(n);
+    const seat = seatForPick(n, v.order);
     const k = count[seat];
     count[seat] += 1;
     if (!rounds[k]) rounds[k] = { round: k + 1, cells: [null, null] };

@@ -7,7 +7,7 @@ import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
 import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
-  buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin, buildDraftList,
+  buildLobby, buildStart, buildPick, pickProblem, buildSetup,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
 
@@ -85,7 +85,7 @@ function draftRef(leagueId, gameId) {
   return doc(db, 'leagues', leagueId, 'drafts', gameId);
 }
 
-// The draft for one competition, or null if nobody has flipped the coin yet.
+// The draft for one competition, or null if nobody has sent a setup yet.
 export async function getDraft(leagueId, gameId) {
   const snapshot = await getDoc(draftRef(leagueId, gameId));
   return snapshot.exists() ? snapshot.data() : null;
@@ -99,25 +99,20 @@ export function watchDraft(leagueId, gameId, onChange, onError) {
     onError);
 }
 
-// Flips the coin for first pick. The first flip also creates the draft.
-export async function flipForFirstPick(league, gameId, user, excluded = []) {
+// Proposes the draft setup: who picks first, the pick order and who is left
+// out. The first proposal creates the draft in the lobby; later ones change
+// it. Whoever proposed last waits for the other player to start the draft.
+export async function saveDraftSetup(league, gameId, user, { firstUid, order, excluded }) {
   const ref = draftRef(league.id, gameId);
-  const firstUid = flipCoin(league.memberIds);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
     const now = serverTimestamp();
     if (!snapshot.exists()) {
-      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now, excluded }));
+      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now, excluded, order }));
     } else {
-      transaction.update(ref, buildFlip({ firstUid, uid: user.uid, now }));
+      transaction.update(ref, buildSetup({ firstUid, order, excluded, uid: user.uid, now }));
     }
   });
-  return firstUid;
-}
-
-// Changes who is left out of a draft, in the lobby, before it starts.
-export async function setDraftList(leagueId, gameId, user, excluded) {
-  await updateDoc(draftRef(leagueId, gameId), buildDraftList({ uid: user.uid, now: serverTimestamp(), excluded }));
 }
 
 export async function startDraft(leagueId, gameId) {

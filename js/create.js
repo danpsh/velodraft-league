@@ -21,9 +21,9 @@ function heading() {
 
 // When each competition runs or drafts, for its card.
 const GAME_DATES = {
-  giro: 'May 8 – 30 · draft late April',
-  tour: 'Jul 2 – 25 · draft late June',
-  vuelta: 'Sep 4 – 26 · draft late August',
+  giro: 'May 8 – 30 · draft May 5 – 8',
+  tour: 'Jul 2 – 25 · draft Jun 29 – Jul 2',
+  vuelta: 'Sep 4 – 26 · draft Sep 1 – 4',
   annual: 'Optional · 60 races · draft Jan 8 – 17',
 };
 

@@ -39,6 +39,6 @@ export function howSteps({ first = null } = {}) {
   return el('ol', { class: 'how-steps' },
     first ? step('1', first.title, first.text)
       : step('1', 'Challenge a friend', 'Start a league and send the link. One friend, no strangers, no twelve-team waiver wars.'),
-    step('2', 'Draft 20 riders', 'When a Grand Tour’s start list is out, flip a coin for first pick and snake through the live draft room.'),
+    step('2', 'Draft 20 riders', 'In the three days before stage 1, once the start list is out, agree who picks first and the order, then draft.'),
     step('3', 'Score every stage', 'Stage finishes, the GC and the three jerseys all score, for 21 days. Three swaps on each rest day.'));
 }

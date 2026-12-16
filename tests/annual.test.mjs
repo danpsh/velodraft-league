@@ -425,3 +425,23 @@ test('a finish under a longer or shorter form of a drafted name scores, when the
   assert.deepEqual(pts('a'), ['Jefferson Cepeda:30', 'Juan Ayuso:30']);
   assert.deepEqual(pts('b'), ['Ivo Oliveira:27', 'Magnus Cort:24']);
 });
+
+test('pick orders: snake, one-then-two and take turns', async () => {
+  const { seatForPick, pickerFor, describeDraft, buildLobby, buildSetup, boardRounds } = await import('../js/draft-model.js');
+  const seats = (order) => Array.from({ length: 8 }, (_, n) => seatForPick(n, order)).join('');
+  assert.equal(seats('snake'), '01100110');
+  assert.equal(seats('one-two'), '01101010');
+  assert.equal(seats('alternate'), '01010101');
+  assert.equal(seats(undefined), '01101010', 'drafts made before orders existed keep the old order');
+  assert.equal(pickerFor(3, 'tan', ['dan', 'tan'], 'snake'), 'tan');
+  const lobby = buildLobby({ gameId: 'annual', firstUid: 'tan', uid: 'dan', now: 1, order: 'snake' });
+  assert.equal(lobby.order, 'snake');
+  assert.equal(buildLobby({ gameId: 'annual', firstUid: 'tan', uid: 'dan', now: 1, order: 'nonsense' }).order, 'snake');
+  assert.deepEqual(buildSetup({ firstUid: 'dan', order: 'alternate', excluded: ['tadej pogacar'], uid: 'tan', now: 2 }),
+    { firstUid: 'dan', order: 'alternate', excluded: ['tadej pogacar'], flippedBy: 'tan', updatedAt: 2 });
+  const live = { ...lobby, status: 'live', picks: [{ key: 'a', name: 'A', uid: 'tan' }, { key: 'b', name: 'B', uid: 'dan' }] };
+  const league = { memberIds: ['dan', 'tan'] };
+  assert.equal(describeDraft(live, league, 'dan').onClock, 'dan', 'snake: the second picker takes picks 2 and 3');
+  const rounds = boardRounds(describeDraft(live, league, 'dan'), league.memberIds);
+  assert.deepEqual(rounds.slice(0, 2).map((r) => r.cells.map((c) => c.overall)), [[1, 2], [4, 3]]);
+});

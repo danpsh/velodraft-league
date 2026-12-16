@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickerFor, totalPicks,
-  buildUndoRequest, buildUndoClear, buildUndoApprove, buildDraftList,
+  buildUndoRequest, buildUndoClear, buildUndoApprove, buildDraftList, buildSetup,
 } from '../js/draft-model.js';
 
 const GAMES = { annual: true, giro: true, tour: true, vuelta: true };
@@ -342,4 +342,37 @@ test('the draft room can leave Pogačar out: at the flip, or changed in the lobb
 test('a draft that leaves nobody out can pick him', async () => {
   await liveDraft();
   await assertSucceeds(pick('dan', 'Tadej Pogačar'));
+});
+
+test('players choose who picks first and the pick order; the other player agrees by starting', async () => {
+  const setup = (uid, firstUid, order, excluded = []) => buildSetup({ firstUid, order, excluded, uid, now: serverTimestamp() });
+  const created = buildLobby({ gameId: 'annual', firstUid: 'tan', uid: 'dan', now: serverTimestamp(), order: 'snake' });
+  await assertSucceeds(setDoc(draftDoc(dbFor('dan')), created));
+  // Only known orders.
+  await assertFails(updateDoc(draftDoc(dbFor('tan')), { ...setup('tan', 'tan', 'snake'), order: 'random' }));
+  // Tanner changes the order: now Dan has to start.
+  await assertSucceeds(updateDoc(draftDoc(dbFor('tan')), setup('tan', 'tan', 'alternate')));
+  await assertFails(start('tan'));
+  await assertSucceeds(updateDoc(draftDoc(dbFor('dan')), setup('dan', 'tan', 'snake')));
+  await assertSucceeds(start('tan'));
+  // Snake with Tanner first: T, D, D, T, T, D …
+  await assertFails(pick('dan', 'Rider 0'));
+  await assertSucceeds(pick('tan', 'Rider 0'));
+  await assertSucceeds(pick('dan', 'Rider 1'));
+  await assertSucceeds(pick('dan', 'Rider 2'));
+  await assertFails(pick('dan', 'Rider 3'));
+  await assertSucceeds(pick('tan', 'Rider 3'));
+  await assertSucceeds(pick('tan', 'Rider 4'));
+  // The order can't change once the draft is live.
+  await assertFails(updateDoc(draftDoc(dbFor('dan')), setup('dan', 'tan', 'alternate')));
+});
+
+test('take turns: one pick each', async () => {
+  await setDoc(draftDoc(dbFor('dan')), buildLobby({ gameId: 'annual', firstUid: 'dan', uid: 'dan', now: serverTimestamp(), order: 'alternate' }));
+  await start('tan');
+  await assertSucceeds(pick('dan', 'Rider 0'));
+  await assertFails(pick('dan', 'Rider 1'));
+  await assertSucceeds(pick('tan', 'Rider 1'));
+  await assertSucceeds(pick('dan', 'Rider 2'));
+  await assertSucceeds(pick('tan', 'Rider 3'));
 });

@@ -2154,3 +2154,20 @@ body.board-big { overflow: hidden; }
 }
 @media (max-width: 340px) { .game-cards { grid-template-columns: minmax(0, 1fr); } }
 .draft-lobby__wide { grid-column: 1 / -1; }
+
+/* Draft room lobby: agree who picks first and the pick order. */
+.draft-setup { display: grid; gap: 4px; }
+.choices { display: grid; gap: 8px; }
+.choices--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice { position: relative; display: block; padding: 12px 14px 12px 42px; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); cursor: pointer; }
+.choice input { position: absolute; left: 14px; top: 15px; width: 18px; height: 18px; accent-color: var(--ink); }
+.choice:has(input:checked) { background: var(--yellow); }
+.choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.choice__body { display: grid; gap: 2px; }
+.choice__name { font-family: var(--display); font-weight: 700; font-size: 18px; text-transform: uppercase; line-height: 1.15; }
+.choice__pattern { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; }
+.choice__about { font-size: 14px; color: var(--muted-2); }
+.choice:has(input:checked) .choice__about { color: var(--ink); }
+.draft-agree--mine { background: var(--yellow); }
+.draft-lobby .stack { display: grid; gap: 16px; }
+.draft-agree--mine .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
