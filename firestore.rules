@@ -8,14 +8,17 @@ rules_version = '2';
 // Data layout
 //   leagues/{leagueId}   one 1-on-1 league. Only its players can read it.
 //   leagues/{leagueId}/drafts/{gameId}
-//                        the draft for one competition (gameId 'annual'):
+//                        the draft for one competition (gameId 'annual',
+//                        'giro', 'tour' or 'vuelta'):
 //                        who picks first, and the picks in order. Only the
 //                        league's players can read it, and each can add only
 //                        their own pick, on their turn. The last pick can be
 //                        undone if the other player approves.
 //   leagues/{leagueId}/transfers/{gameId}
-//                        every Annual League swap: three per player in each
-//                        window before a Grand Tour.
+//                        every swap. Annual League: three per player in each
+//                        window before a Grand Tour. Grand Tours: three per
+//                        player on each rest day, plus injury swaps that the
+//                        other player approves.
 //   invites/{code}       a small preview of a league for its invite link.
 //                        The code is long and random, and invites cannot be
 //                        listed, so only someone holding the link can read one.
@@ -48,6 +51,53 @@ service cloud.firestore {
       return excluded is list
         && excluded.size() <= 1
         && excluded.hasOnly(['tadej pogacar']);
+    }
+
+    // The 2027 Grand Tour calendar (js/gt-model.js has the same dates):
+    //   opens   the draft window opens (00:00 UTC, three days before)
+    //   start   stage 1 starts, which closes the draft (10:00 UTC)
+    //   end     the day after the last stage
+    //   rests   each rest day (00:00 UTC); its swap window runs from 20:00
+    //           UTC the evening before to 10:00 UTC on the next stage day
+    //   after   the stage each rest day follows
+    // The rules tests swap this whole block for dates around the test's time.
+    // GT-CALENDAR-START
+    function gtCal() {
+      return {
+        'giro': {
+          'opens': timestamp.date(2027, 5, 5),
+          'start': timestamp.date(2027, 5, 8) + duration.value(10, 'h'),
+          'end': timestamp.date(2027, 5, 31),
+          'rests': { 'rest1': timestamp.date(2027, 5, 17), 'rest2': timestamp.date(2027, 5, 24) },
+          'after': { 'rest1': 9, 'rest2': 15 }
+        },
+        'tour': {
+          'opens': timestamp.date(2027, 6, 29),
+          'start': timestamp.date(2027, 7, 2) + duration.value(10, 'h'),
+          'end': timestamp.date(2027, 7, 26),
+          'rests': { 'rest1': timestamp.date(2027, 7, 5), 'rest2': timestamp.date(2027, 7, 12),
+                     'rest3': timestamp.date(2027, 7, 19) },
+          'after': { 'rest1': 3, 'rest2': 9, 'rest3': 15 }
+        },
+        'vuelta': {
+          'opens': timestamp.date(2027, 9, 1),
+          'start': timestamp.date(2027, 9, 4) + duration.value(10, 'h'),
+          'end': timestamp.date(2027, 9, 27),
+          'rests': { 'rest1': timestamp.date(2027, 9, 13), 'rest2': timestamp.date(2027, 9, 20) },
+          'after': { 'rest1': 9, 'rest2': 15 }
+        }
+      };
+    }
+    // GT-CALENDAR-END
+
+    function isGrandTour(gameId) {
+      return gameId in ['giro', 'tour', 'vuelta'];
+    }
+
+    // A Grand Tour draft can only be set up and made in its window.
+    function draftWindowOpen(gameId) {
+      return !isGrandTour(gameId)
+        || (request.time >= gtCal()[gameId].opens && request.time < gtCal()[gameId].start);
     }
 
     // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
@@ -123,9 +173,10 @@ service cloud.firestore {
 
       // ----- Drafts -----
       match /drafts/{gameId} {
-        // Picks per draft: 30 riders each in the Annual League.
+        // Picks per draft: 30 riders each in the Annual League, 20 in a
+        // Grand Tour.
         function draftTotal() {
-          return gameId == 'annual' ? 60 : 0;
+          return gameId == 'annual' ? 60 : (isGrandTour(gameId) ? 40 : 0);
         }
 
         // Who makes pick number n (counting from 0), for the draft's order:
@@ -150,7 +201,7 @@ service cloud.firestore {
           let d = request.resource.data;
           return L.memberIds.size() == 2
             && L.status == 'active'
-            && gameId in ['annual']
+            && gameId in ['annual', 'giro', 'tour', 'vuelta']
             && L.games[gameId] == true
             && d.keys().hasOnly(['game', 'status', 'firstUid', 'flippedBy', 'total',
                                  'picks', 'keys', 'excluded', 'order', 'createdAt', 'updatedAt'])
@@ -266,15 +317,15 @@ service cloud.firestore {
         }
 
         allow read: if isPlayer();
-        allow create: if isPlayer() && validLobby(league());
-        allow update: if isPlayer()
+        allow create: if isPlayer() && draftWindowOpen(gameId) && validLobby(league());
+        allow update: if isPlayer() && draftWindowOpen(gameId)
           && (validFlip(league()) || validStart()
               || validUndoRequest() || validUndoClear() || validUndoApprove()
               || validPick(league()));
         allow delete: if false;
       }
 
-      // ----- Transfers (Annual League) -----
+      // ----- Transfers -----
       // One document per league holds every swap. A swap drops one of your
       // riders and brings in a rider nobody holds. Three swaps per player in
       // each window; a window opens four days before a Grand Tour and closes
@@ -345,85 +396,221 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
 
-        // One swap added to the end of `moves`. `prev` is the document before
-        // this write (an empty one for the league's first swap).
+        // The rider changes for one move `m` by `owner`: the outgoing rider
+        // is the owner's right now (one of their draft picks that has not
+        // been dropped, or a rider they brought in), and the incoming rider is
+        // held by nobody and not left out. `prev` is the document before.
+        function validChange(L, D, prev, m, owner) {
+          let d = request.resource.data;
+          let heldDiff = d.held.diff(prev.held);
+          return validName(m.outKey, 80)
+            && validName(m.outName, 80)
+            && validName(m.inKey, 80)
+            && validName(m.inName, 80)
+            && m.outPick is int
+            && m.inKey != m.outKey
+            && (m.outPick >= 0
+                ? (D.picks[m.outPick].key == m.outKey
+                   && D.picks[m.outPick].uid == owner
+                   && !(m.outKey in prev.dropped)
+                   && d.dropped == prev.dropped.concat([m.outKey])
+                   && heldDiff.removedKeys().size() == 0)
+                : (prev.held.get(m.outKey, '') == owner
+                   && d.dropped == prev.dropped
+                   && heldDiff.removedKeys().hasOnly([m.outKey])
+                   && heldDiff.removedKeys().size() == 1))
+            && !(m.inKey in prev.held)
+            && (!(m.inKey in D.keys) || m.inKey in prev.dropped)
+            && !(m.inKey in L.get('excluded', []))
+            && !(m.inKey in D.get('excluded', []))
+            && heldDiff.addedKeys().hasOnly([m.inKey])
+            && heldDiff.addedKeys().size() == 1
+            && heldDiff.changedKeys().size() == 0
+            && d.held[m.inKey] == owner;
+        }
+
+        // One Annual League swap added to the end of `moves`. `prev` is the
+        // document before this write (an empty one for the league's first).
         function validSwap(L, D, prev) {
-          let prevMoves = prev.moves;
-          let prevDropped = prev.dropped;
-          let prevHeld = prev.held;
           let prevCounts = prev.counts;
-          let prevFirst = prev.get('first', {});
           let prevDone = prev.get('done', {});
           let d = request.resource.data;
-          let m = d.moves[prevMoves.size()];
+          let m = d.moves[prev.moves.size()];
           let used = request.auth.uid + '_' + m.window;
-          let heldDiff = d.held.diff(prevHeld);
           return gameId == 'annual'
             && D.status == 'done'
-            && d.moves == prevMoves.concat([m])
+            && d.moves == prev.moves.concat([m])
             && m.keys().hasOnly(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName'])
             && m.keys().hasAll(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName'])
             && m.uid == request.auth.uid
             && m.window in ['giro', 'tour', 'vuelta']
             && request.time >= windowOpens(m.window)
             && request.time < windowCloses(m.window)
-            && validName(m.outKey, 80)
-            && validName(m.outName, 80)
-            && validName(m.inKey, 80)
-            && validName(m.inName, 80)
-            && m.outPick is int
-            && m.inKey != m.outKey
             // One swap each in turn, the player with fewer points first.
-            && validFirst(L, m.window, prevFirst)
-            && request.resource.data.get('done', {}) == prevDone
+            && validFirst(L, m.window, prev.get('first', {}))
+            && d.get('done', {}) == prevDone
             && turnOf(L, m.window, d.first, prevCounts, prevDone) == request.auth.uid
             // Three swaps per player per window, and only your own counter moves.
             && d.counts.diff(prevCounts).affectedKeys().hasOnly([used])
             && d.counts[used] == prevCounts.get(used, 0) + 1
             && d.counts[used] <= 3
-            // The outgoing rider is yours right now: either one of your draft
-            // picks that has not been dropped, or a rider you brought in.
-            && (m.outPick >= 0
-                ? (D.picks[m.outPick].key == m.outKey
-                   && D.picks[m.outPick].uid == request.auth.uid
-                   && !(m.outKey in prevDropped)
-                   && d.dropped == prevDropped.concat([m.outKey])
-                   && heldDiff.removedKeys().size() == 0)
-                : (prevHeld.get(m.outKey, '') == request.auth.uid
-                   && d.dropped == prevDropped
-                   && heldDiff.removedKeys().hasOnly([m.outKey])
-                   && heldDiff.removedKeys().size() == 1))
-            // The incoming rider is held by nobody and not left out.
-            && !(m.inKey in prevHeld)
-            && (!(m.inKey in D.keys) || m.inKey in prevDropped)
-            && !(m.inKey in L.get('excluded', []))
-            && !(m.inKey in D.get('excluded', []))
-            && heldDiff.addedKeys().hasOnly([m.inKey])
-            && heldDiff.addedKeys().size() == 1
-            && heldDiff.changedKeys().size() == 0
-            && d.held[m.inKey] == request.auth.uid
+            && validChange(L, D, prev, m, request.auth.uid)
+            && d.updatedAt == request.time;
+        }
+
+        // ----- Grand Tour swaps -----
+
+        // Whether rest day `w` of this Grand Tour is open for swaps now.
+        function restOpen(w) {
+          let cal = gtCal()[gameId];
+          return w in cal.rests
+            && request.time >= cal.rests[w] - duration.value(4, 'h')
+            && request.time < cal.rests[w] + duration.value(34, 'h');
+        }
+
+        // The rest day open now, or ''.
+        function openRest() {
+          return restOpen('rest1') ? 'rest1' : (restOpen('rest2') ? 'rest2' : (restOpen('rest3') ? 'rest3' : ''));
+        }
+
+        // Whether the race is on (stage 1 started, the last stage not over).
+        function raceOn() {
+          return request.time >= gtCal()[gameId].start && request.time < gtCal()[gameId].end;
+        }
+
+        // One rest-day swap, like an Annual swap but on a rest day, taking
+        // effect after that rest day's stage.
+        function validRestSwap(L, D, prev) {
+          let prevCounts = prev.counts;
+          let prevDone = prev.get('done', {});
+          let d = request.resource.data;
+          let m = d.moves[prev.moves.size()];
+          let used = request.auth.uid + '_' + m.window;
+          return isGrandTour(gameId)
+            && D.status == 'done'
+            && d.moves == prev.moves.concat([m])
+            && m.keys().hasOnly(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName', 'afterStage'])
+            && m.keys().hasAll(['uid', 'window', 'outKey', 'outName', 'outPick', 'inKey', 'inName', 'afterStage'])
+            && m.uid == request.auth.uid
+            && m.window in ['rest1', 'rest2', 'rest3']
+            && restOpen(m.window)
+            && m.afterStage == gtCal()[gameId].after[m.window]
+            && m.afterStage >= prev.get('lastAfter', 0)
+            && d.lastAfter == m.afterStage
+            && validFirst(L, m.window, prev.get('first', {}))
+            && d.get('done', {}) == prevDone
+            && turnOf(L, m.window, d.first, prevCounts, prevDone) == request.auth.uid
+            && d.counts.diff(prevCounts).affectedKeys().hasOnly([used])
+            && d.counts[used] == prevCounts.get(used, 0) + 1
+            && d.counts[used] <= 3
+            && validChange(L, D, prev, m, request.auth.uid)
+            && d.updatedAt == request.time;
+        }
+
+        // Saying you are done swapping on the open rest day, on your turn.
+        function validRestDone(L, D, prev) {
+          let d = request.resource.data;
+          let w = openRest();
+          let mine = request.auth.uid + '_' + w;
+          let prevDone = prev.get('done', {});
+          return isGrandTour(gameId)
+            && D.status == 'done'
+            && w != ''
+            && validFirst(L, w, prev.get('first', {}))
+            && d.done is map
+            && d.done.diff(prevDone).affectedKeys().hasOnly([mine])
+            && d.done[mine] == true
+            && turnOf(L, w, d.first, prev.counts, prevDone) == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+
+        // Asking for an injury swap while the race is on. Nothing changes on
+        // the rosters until the other player approves.
+        function validInjuryRequest(D, prev) {
+          let i = request.resource.data.injury;
+          return isGrandTour(gameId)
+            && D.status == 'done'
+            && raceOn()
+            && prev.get('injury', null) == null
+            && i.keys().hasOnly(['by', 'outKey', 'outName', 'outPick', 'inKey', 'inName', 'afterStage'])
+            && i.keys().hasAll(['by', 'outKey', 'outName', 'outPick', 'inKey', 'inName', 'afterStage'])
+            && i.by == request.auth.uid
+            && validName(i.outKey, 80)
+            && validName(i.outName, 80)
+            && validName(i.inKey, 80)
+            && validName(i.inName, 80)
+            && i.outPick is int
+            && i.afterStage is int
+            && i.afterStage >= 1
+            && i.afterStage <= 20
+            && i.afterStage >= prev.get('lastAfter', 0)
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        // Declining (the other player) or cancelling (the player who asked).
+        function validInjuryClear(prev) {
+          return isGrandTour(gameId)
+            && prev.get('injury', null) != null
+            && request.resource.data.injury == null
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        // Approving: only the other player, while the race is on. The swap is
+        // made for the player who asked, exactly as asked.
+        function validInjuryApprove(L, D, prev) {
+          let i = prev.get('injury', null);
+          let d = request.resource.data;
+          let m = d.moves[prev.moves.size()];
+          return isGrandTour(gameId)
+            && i != null
+            && i.by != request.auth.uid
+            && raceOn()
+            && d.moves == prev.moves.concat([m])
+            && m == { 'uid': i.by, 'window': 'injury', 'outKey': i.outKey, 'outName': i.outName,
+                      'outPick': i.outPick, 'inKey': i.inKey, 'inName': i.inName, 'afterStage': i.afterStage }
+            && i.afterStage >= prev.get('lastAfter', 0)
+            && d.lastAfter == i.afterStage
+            && d.injury == null
+            && validChange(L, D, prev, m, i.by)
             && d.updatedAt == request.time;
         }
 
         allow read: if isPlayer();
         allow create: if isPlayer()
           && request.resource.data.keys().hasOnly(
-               ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'done', 'createdAt', 'updatedAt'])
+               ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'done', 'injury', 'lastAfter',
+                'createdAt', 'updatedAt'])
           && request.resource.data.keys().hasAll(
                ['game', 'moves', 'dropped', 'held', 'counts', 'first', 'createdAt', 'updatedAt'])
           && request.resource.data.game == gameId
           && request.resource.data.createdAt == request.time
-          && (validSwap(league(), draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })
+          && ((request.resource.data.get('injury', null) == null
+               && (validSwap(league(), draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })
+                   || validRestSwap(league(), draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })))
               || (request.resource.data.moves == [] && request.resource.data.dropped == []
                   && request.resource.data.held == {} && request.resource.data.counts == {}
-                  && validDone(league(), draft(), {}, {}, {})));
+                  && request.resource.data.get('lastAfter', 0) == 0
+                  && ((request.resource.data.get('injury', null) == null
+                       && (validDone(league(), draft(), {}, {}, {})
+                           || validRestDone(league(), draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })))
+                      || (request.resource.data.first == {} && request.resource.data.get('done', {}) == {}
+                          && validInjuryRequest(draft(), { 'moves': [], 'dropped': [], 'held': {}, 'counts': {} })))));
         allow update: if isPlayer()
           && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(
                  ['moves', 'dropped', 'held', 'counts', 'first', 'updatedAt'])
                && validSwap(league(), draft(), resource.data))
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['moves', 'dropped', 'held', 'counts', 'first', 'lastAfter', 'updatedAt'])
+               && validRestSwap(league(), draft(), resource.data))
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'first', 'updatedAt'])
-                  && validDone(league(), draft(), resource.data.get('first', {}),
-                               resource.data.get('done', {}), resource.data.counts)));
+                  && (validDone(league(), draft(), resource.data.get('first', {}),
+                                resource.data.get('done', {}), resource.data.counts)
+                      || validRestDone(league(), draft(), resource.data)))
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['injury', 'updatedAt'])
+                  && (validInjuryRequest(draft(), resource.data) || validInjuryClear(resource.data)))
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['moves', 'dropped', 'held', 'injury', 'lastAfter', 'updatedAt'])
+               && validInjuryApprove(league(), draft(), resource.data)));
         allow delete: if false;
       }
 
