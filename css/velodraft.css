@@ -2171,3 +2171,8 @@ body.board-big { overflow: hidden; }
 .draft-agree--mine { background: var(--yellow); }
 .draft-lobby .stack { display: grid; gap: 16px; }
 .draft-agree--mine .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* Transfers: whose turn it is. */
+.turn-card { margin-bottom: 16px; }
+.turn-card--mine { background: var(--yellow); }
+.turn-card .btn { margin-top: 6px; }

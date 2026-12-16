@@ -12,7 +12,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore';
 import { pickerFor, riderKey } from '../js/draft-model.js';
-import { buildSwap, rosterState } from '../js/transfer-model.js';
+import { buildSwap, buildDone, rosterState } from '../js/transfer-model.js';
 
 const MEMBERS = ['dan', 'tan'];
 let env;
@@ -87,19 +87,23 @@ async function current() {
   return data;
 }
 // The same write the site makes for a swap. `tamper` can alter it first.
-async function swap(uid, outKey, inName, { windowId = 'giro', tamper = (w) => w } = {}) {
+// Who goes first is recorded by the window's first write; by default the
+// player making it.
+async function swap(uid, outKey, inName, { windowId = 'giro', tamper = (w) => w, first = null } = {}) {
   const transfers = await current();
+  first = first || (transfers && transfers.first && transfers.first[windowId]) || uid;
   const { holders } = rosterState(draft, transfers);
   const out = holders.get(outKey) || { key: outKey };
   let write;
   try {
-    write = buildSwap({ draft, transfers, uid, out, incoming: { name: inName }, now: serverTimestamp(), windowId });
+    write = buildSwap({ draft, transfers, uid, out, incoming: { name: inName }, now: serverTimestamp(), windowId, first });
   } catch {
     // The site would never build this swap (the rider is not held); send the
     // nearest thing a tampering client could.
-    const base = transfers || { moves: [], dropped: [], held: {}, counts: {} };
+    const base = { moves: [], dropped: [], held: {}, counts: {}, first: {}, ...(transfers || {}) };
     write = {
-      ...(transfers ? {} : { game: 'annual', createdAt: serverTimestamp() }),
+      ...(transfers ? {} : { game: 'annual', createdAt: serverTimestamp(), done: {} }),
+      first: { ...base.first, [windowId]: base.first[windowId] || first },
       moves: [...base.moves, { uid, window: windowId, outKey, outName: outKey, outPick: -1, inKey: riderKey(inName), inName }],
       dropped: base.dropped, held: { ...base.held, [riderKey(inName)]: uid },
       counts: { ...base.counts, [`${uid}_${windowId}`]: (base.counts[`${uid}_${windowId}`] || 0) + 1 },
@@ -107,6 +111,15 @@ async function swap(uid, outKey, inName, { windowId = 'giro', tamper = (w) => w 
     };
   }
   write = tamper(write, transfers);
+  const ref = transfersDoc(dbFor(uid));
+  return transfers ? updateDoc(ref, write) : setDoc(ref, write);
+}
+
+// Saying you are done swapping in the open (Giro) window.
+async function done(uid, { first = null, tamper = (w) => w } = {}) {
+  const transfers = await current();
+  first = first || (transfers && transfers.first && transfers.first.giro) || uid;
+  const write = tamper(buildDone({ transfers, uid, windowId: 'giro', first, now: serverTimestamp() }));
   const ref = transfersDoc(dbFor(uid));
   return transfers ? updateDoc(ref, write) : setDoc(ref, write);
 }
@@ -126,7 +139,7 @@ test('only the league\'s players can read or write transfers', async () => {
   await assertFails(deleteDoc(transfersDoc(dbFor('dan'))));
   const transfers = await current();
   await assertFails(updateDoc(transfersDoc(dbFor('eve')),
-    buildSwap({ draft, transfers, uid: 'eve', out: { key: 'd2' }, incoming: { name: 'X Rider' }, now: serverTimestamp(), windowId: 'giro' })));
+    buildSwap({ draft, transfers, uid: 'eve', out: { key: 'd2' }, incoming: { name: 'X Rider' }, now: serverTimestamp(), windowId: 'giro', first: 'dan' })));
 });
 
 test('no swaps outside an open window', async () => {
@@ -171,18 +184,46 @@ test('the incoming rider must be free and allowed', async () => {
 });
 
 test('three swaps per player in a window, counted separately for each player', async () => {
+  // Tanner says he is done, so Dan swaps alone.
   await assertSucceeds(swap('dan', 'd1', 'In One'));
+  await assertSucceeds(done('tan'));
   await assertSucceeds(swap('dan', 'd2', 'In Two'));
   await assertSucceeds(swap('dan', 'd3', 'In Three'));
   await assertFails(swap('dan', 'd4', 'In Four'));
   // Lying about the count does not help.
   await assertFails(swap('dan', 'd4', 'In Four', { tamper: (w) => ({ ...w, counts: { ...w.counts, dan_giro: 1 } }) }));
   await assertFails(swap('dan', 'd4', 'In Four', { tamper: (w) => ({ ...w, counts: { ...w.counts, dan_giro: 3 } }) }));
-  await assertSucceeds(swap('tan', 't1', 'In Five'));
-  // Nor does touching the other player's count.
-  await assertFails(swap('tan', 't2', 'In Six', { tamper: (w) => ({ ...w, counts: { ...w.counts, dan_giro: 0 } }) }));
+  // Done is done.
+  await assertFails(swap('tan', 't1', 'In Five'));
   const transfers = await current();
-  if (transfers.counts.dan_giro !== 3 || transfers.counts.tan_giro !== 1) throw new Error('counts wrong');
+  if (transfers.counts.dan_giro !== 3 || transfers.counts.tan_giro) throw new Error('counts wrong');
+});
+
+test('one swap each in turn, whoever goes first; the order is fixed once set', async () => {
+  // Tanner (fewer points) goes first.
+  await assertFails(swap('dan', 'd1', 'In One', { first: 'tan' }));
+  await assertSucceeds(swap('tan', 't1', 'In One', { first: 'tan' }));
+  await assertFails(swap('tan', 't2', 'In Two'));            // not his turn
+  // Nobody can rewrite who went first.
+  await assertFails(swap('dan', 'd1', 'In Two', { tamper: (w) => ({ ...w, first: { giro: 'dan' } }) }));
+  await assertSucceeds(swap('dan', 'd1', 'In Two'));
+  await assertSucceeds(swap('tan', 't2', 'In Three'));
+  // Done only on your turn, only for yourself, and nothing else changes.
+  await assertFails(done('tan'));
+  await assertFails(done('dan', { tamper: (w) => ({ ...w, done: { tan_giro: true } }) }));
+  await assertFails(done('dan', { tamper: (w) => ({ ...w, counts: {} }) }));
+  await assertSucceeds(done('dan'));
+  // Tanner carries on alone, up to his three.
+  await assertSucceeds(swap('tan', 't3', 'In Four'));
+  await assertFails(swap('dan', 'd2', 'In Five'));
+  await assertFails(swap('tan', 't4', 'In Six'));
+});
+
+test('the window\'s first write can be "done"', async () => {
+  await assertFails(done('dan', { first: 'tan' }));
+  await assertSucceeds(done('tan', { first: 'tan' }));
+  await assertSucceeds(swap('dan', 'd1', 'In One'));
+  await assertSucceeds(swap('dan', 'd2', 'In Two'));
 });
 
 test('a dropped rider is free again, and a rider brought in can be swapped out later', async () => {
@@ -200,6 +241,7 @@ test('a dropped rider is free again, and a rider brought in can be swapped out l
 
 test('a swap cannot change anything else', async () => {
   await swap('dan', 'd1', 'Free Rider');
+  await done('tan');
   const tampers = [
     (w) => ({ ...w, moves: [{ ...w.moves[0], inName: 'Rewritten' }, w.moves[1]] }),
     (w) => ({ ...w, moves: [...w.moves, { ...w.moves[1], outKey: 'd9', inKey: 'bonus', inName: 'Bonus' }] }),
@@ -210,6 +252,7 @@ test('a swap cannot change anything else', async () => {
     (w) => ({ ...w, game: 'giro' }),
     (w) => ({ ...w, moves: w.moves.map((m, i) => (i === 1 ? { ...m, extra: true } : m)) }),
   ];
+  tampers.push((w) => ({ ...w, done: { dan_giro: true } }));
   for (const tamper of tampers) {
     await assertFails(swap('dan', 'd2', 'Second In', { tamper }));
   }

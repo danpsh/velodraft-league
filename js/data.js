@@ -5,7 +5,7 @@ import {
 } from './firebase.js';
 import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
-import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
+import { swapProblem, buildSwap, buildDone, windowTurn, openWindow } from './transfer-model.js';
 import {
   buildLobby, buildStart, buildPick, pickProblem, buildSetup,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
@@ -192,18 +192,34 @@ export function watchTransfers(leagueId, gameId, onChange, onError) {
 
 // Swaps `out` (one of the player's riders) for `incoming` ({ name }).
 // Throws an Error with a readable message if the swap is not allowed.
-export async function makeSwap(league, gameId, user, out, incoming) {
+export async function makeSwap(league, gameId, user, out, incoming, first) {
   const ref = transfersRef(league.id, gameId);
   await runTransaction(db, async (transaction) => {
     const draftSnapshot = await transaction.get(draftRef(league.id, gameId));
     const snapshot = await transaction.get(ref);
     const draft = draftSnapshot.exists() ? draftSnapshot.data() : null;
     const transfers = snapshot.exists() ? snapshot.data() : null;
-    const problem = swapProblem({ draft, transfers, league, uid: user.uid, out, incoming });
+    const problem = swapProblem({ draft, transfers, league, uid: user.uid, out, incoming, first });
     if (problem) throw notAllowed(problem);
     const next = buildSwap({
-      draft, transfers, uid: user.uid, out, incoming, now: serverTimestamp(), windowId: openWindow().id,
+      draft, transfers, uid: user.uid, out, incoming, now: serverTimestamp(), windowId: openWindow().id, first,
     });
+    if (transfers) transaction.update(ref, next);
+    else transaction.set(ref, next);
+  });
+}
+
+// Says you are done swapping in the open window, so your friend carries on.
+export async function finishSwaps(league, gameId, user, first) {
+  const ref = transfersRef(league.id, gameId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const transfers = snapshot.exists() ? snapshot.data() : null;
+    const window = openWindow();
+    if (!window) throw notAllowed('No transfer window is open right now.');
+    const turn = windowTurn({ transfers, windowId: window.id, first, memberIds: league.memberIds });
+    if (turn.turn !== user.uid) throw notAllowed('It is not your turn.');
+    const next = buildDone({ transfers, uid: user.uid, windowId: window.id, first, now: serverTimestamp() });
     if (transfers) transaction.update(ref, next);
     else transaction.set(ref, next);
   });

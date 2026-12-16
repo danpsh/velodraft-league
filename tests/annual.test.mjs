@@ -445,3 +445,29 @@ test('pick orders: snake, one-then-two and take turns', async () => {
   const rounds = boardRounds(describeDraft(live, league, 'dan'), league.memberIds);
   assert.deepEqual(rounds.slice(0, 2).map((r) => r.cells.map((c) => c.overall)), [[1, 2], [4, 3]]);
 });
+
+test('transfer windows: fewer points goes first, then one swap each in turn', async () => {
+  const { firstInWindow, windowTurn, buildSwap, buildDone, swapProblem } = await import('../js/transfer-model.js');
+  const memberIds = ['dan', 'tan'];
+  const draft = { status: 'done', firstUid: 'dan', picks: [{ key: 'a', name: 'A', uid: 'dan' }, { key: 'b', name: 'B', uid: 'tan' }, { key: 'c', name: 'C', uid: 'tan' }, { key: 'd', name: 'D', uid: 'dan' }] };
+  assert.equal(firstInWindow({ transfers: null, windowId: 'giro', totals: { dan: 900, tan: 700 }, draft, memberIds }), 'tan');
+  assert.equal(firstInWindow({ transfers: null, windowId: 'giro', totals: { dan: 5, tan: 5 }, draft, memberIds }), 'tan', 'level: whoever picked second');
+  assert.equal(firstInWindow({ transfers: { first: { giro: 'dan' } }, windowId: 'giro', totals: { dan: 900, tan: 1 }, draft, memberIds }), 'dan', 'once recorded it stays');
+  const now = Date.UTC(2027, 4, 5);
+  const league = { memberIds, excluded: [] };
+  // Dan can't go first.
+  assert.match(swapProblem({ draft, transfers: null, league, uid: 'dan', out: { key: 'a' }, incoming: { name: 'X' }, first: 'tan', now }), /not your turn/);
+  let t = buildSwap({ draft, transfers: null, uid: 'tan', out: { key: 'b' }, incoming: { name: 'X' }, now: 1, windowId: 'giro', first: 'tan' });
+  assert.deepEqual(t.first, { giro: 'tan' });
+  assert.equal(windowTurn({ transfers: t, windowId: 'giro', first: 'tan', memberIds }).turn, 'dan');
+  t = { ...t, ...buildSwap({ draft, transfers: t, uid: 'dan', out: { key: 'a' }, incoming: { name: 'Y' }, now: 2, windowId: 'giro', first: 'tan' }) };
+  assert.equal(windowTurn({ transfers: t, windowId: 'giro', first: 'tan', memberIds }).turn, 'tan');
+  // Tanner is done: Dan carries on alone.
+  t = { ...t, ...buildDone({ transfers: t, uid: 'tan', windowId: 'giro', first: 'tan', now: 3 }) };
+  const w = windowTurn({ transfers: t, windowId: 'giro', first: 'tan', memberIds });
+  assert.equal(w.turn, 'dan');
+  assert.equal(w.done.tan, true);
+  // A first write that is "done" creates the document.
+  const created = buildDone({ transfers: null, uid: 'tan', windowId: 'giro', first: 'tan', now: 4 });
+  assert.deepEqual(Object.keys(created).sort(), ['counts', 'createdAt', 'done', 'dropped', 'first', 'game', 'held', 'moves', 'updatedAt']);
+});
