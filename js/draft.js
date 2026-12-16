@@ -378,6 +378,14 @@ function setupCard(v) {
 }
 
 function paintLobby(v) {
+  // A Grand Tour draft still going when stage 1 starts can't be finished.
+  if (IS_GT && state.window === 'closed' && v.status === 'live') {
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Draft closed'),
+      el('p', { class: 'card__text' }, `Stage 1 has started and the draft was not finished, so this league sits out the ${CAL.short}.`),
+      el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
   if (v.status === 'live' || v.status === 'done') { render(ui.lobby); return; }
   const each = PICKS_EACH[GAME];
   const opponent = Object.values(state.players).find((p) => p.uid !== state.user.uid);
@@ -645,6 +653,16 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 function paint() {
   if (!ui || state.draft === undefined) return;
   const v = view();
+  if (IS_GT && state.window === 'closed' && v.status === 'live') {
+    // Too late to finish: no picking, just say so.
+    ui.board.hidden = true;
+    ui.turnbar.hidden = true;
+    render(ui.status);
+    render(ui.undo);
+    setTabBadge('draft', null);
+    paintLobby(v);
+    return;
+  }
   const running = v.status === 'live' || v.status === 'done';
   ui.board.hidden = !running;
   ui.board.dataset.tab = v.status === 'done' && state.tab === 'riders' ? 'rosters' : state.tab;

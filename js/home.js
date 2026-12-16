@@ -4,9 +4,10 @@ import { watchUser } from './firebase.js';
 import { listMyLeagues, getDraft, getTransfers } from './data.js';
 import { loadAnnualFeed, loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, SEASON } from './league-model.js';
-import { leagueGlance } from './glance-model.js';
+import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
 import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
+import { scheduleFromCalendar } from './dashboard-model.js';
 import { seasonMoment, shortName, dateRange, nextGrandTour } from './season-model.js';
 import { seasonGuide } from './guide.js';
 import { deadlineCard } from './pitch.js';
@@ -116,12 +117,41 @@ const TARGETS = {
   draft: (id) => `draft.html?league=${encodeURIComponent(id)}`,
   transfers: (id) => `transfers.html?league=${encodeURIComponent(id)}`,
   dashboard: (id) => `annual.html?league=${encodeURIComponent(id)}`,
+  'gt-draft': (id, g) => `draft.html?league=${encodeURIComponent(id)}&game=${g.game}`,
+  'gt-swaps': (id, g) => `gt-swaps.html?league=${encodeURIComponent(id)}&game=${g.game}`,
+  gt: (id, g) => `gt.html?league=${encodeURIComponent(id)}&game=${g.game}`,
 };
+const glanceHref = (id, glance) => TARGETS[glance.target](id, glance);
+
+// The line for the Grand Tour that is on now (its draft or its race), if the
+// league plays it.
+async function gtLine(league, uid) {
+  const game = currentGrandTour();
+  if (!game || !league.games || !league.games[game] || league.memberIds.length < 2) return null;
+  const draft = await getDraft(league.id, game);
+  const transfers = draft && draft.status === 'done' ? await getTransfers(league.id, game).catch(() => null) : null;
+  return gtGlance({ league, uid, game, draft, transfers });
+}
 
 // Fills in a league card's one-line status. Anything that cannot be read just
 // leaves the line empty: the card still works without it.
 async function fillGlance(league, uid, slot, onGlance = () => {}) {
-  if (league.memberIds.length < 2 || !league.games || !league.games.annual) return;
+  if (league.memberIds.length < 2 || !league.games) return;
+  const lines = [];
+  const show = (glance) => {
+    onGlance(league, glance);
+    lines.push(el('a', { class: `glance glance--${glance.tone}`, href: glanceHref(league.id, glance) },
+      glance.tone === 'mine' ? el('span', { class: 'glance__dot', 'aria-hidden': 'true' }) : null,
+      glance.text));
+    render(slot, lines);
+  };
+  try {
+    const gt = await gtLine(league, uid);
+    if (gt) show(gt);
+  } catch (error) {
+    console.error(error);
+  }
+  if (!league.games.annual) return;
   try {
     const draft = await getDraft(league.id, 'annual');
     let transfers = null;
@@ -133,7 +163,7 @@ async function fillGlance(league, uid, slot, onGlance = () => {}) {
         score = computeAnnual({
           owners: league.memberIds,
           entries: entriesWithTransfers(draft, transfers),
-          schedule: feed.schedule,
+          schedule: feed.schedule && feed.schedule.length ? feed.schedule : scheduleFromCalendar(calendar ? calendar.races : []),
           results: feed.results,
           defaultYear: feed.year,
         });
@@ -144,11 +174,7 @@ async function fillGlance(league, uid, slot, onGlance = () => {}) {
       }
     }
     const glance = leagueGlance({ league, uid, draft, transfers, score });
-    if (!glance) return;
-    onGlance(league, glance);
-    render(slot, el('a', { class: `glance glance--${glance.tone}`, href: TARGETS[glance.target](league.id) },
-      glance.tone === 'mine' ? el('span', { class: 'glance__dot', 'aria-hidden': 'true' }) : null,
-      glance.text));
+    if (glance) show(glance);
   } catch (error) {
     console.error(error);
   }
@@ -177,7 +203,7 @@ async function showLeagues(user) {
   const addMove = (league, glance) => {
     if (glance.tone !== 'mine' || leagueCount < 2) return;
     moveList.append(el('li', {},
-      el('a', { class: 'your-move__item', href: TARGETS[glance.target](league.id) },
+      el('a', { class: 'your-move__item', href: glanceHref(league.id, glance) },
         el('span', { class: 'your-move__league' }, league.name),
         el('span', { class: 'your-move__text' }, glance.text),
         el('span', { class: 'your-move__go', 'aria-hidden': 'true' }, '→'))));
