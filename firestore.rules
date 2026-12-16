@@ -564,20 +564,22 @@ service cloud.firestore {
         }
 
         // Approving: only the other player, while the race is on. The swap is
-        // made for the player who asked, exactly as asked.
+        // made for the player who asked, exactly as asked; if rest-day swaps
+        // were made while it waited, it takes effect after the latest of them.
         function validInjuryApprove(L, D, prev) {
           let i = prev.get('injury', null);
           let d = request.resource.data;
           let m = d.moves[prev.moves.size()];
+          let last = prev.get('lastAfter', 0);
+          let after = i.afterStage >= last ? i.afterStage : last;
           return isGrandTour(gameId)
             && i != null
             && i.by != request.auth.uid
             && raceOn()
             && d.moves == prev.moves.concat([m])
             && m == { 'uid': i.by, 'window': 'injury', 'outKey': i.outKey, 'outName': i.outName,
-                      'outPick': i.outPick, 'inKey': i.inKey, 'inName': i.inName, 'afterStage': i.afterStage }
-            && i.afterStage >= prev.get('lastAfter', 0)
-            && d.lastAfter == i.afterStage
+                      'outPick': i.outPick, 'inKey': i.inKey, 'inName': i.inName, 'afterStage': after }
+            && d.lastAfter == after
             && d.injury == null
             && validChange(L, D, prev, m, i.by)
             && d.updatedAt == request.time;

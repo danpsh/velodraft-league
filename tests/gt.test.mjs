@@ -117,3 +117,11 @@ test('rest-day swap and injury swap documents', () => {
   assert.ok(t3.dropped.includes('b2'));
   assert.ok(outOfRace(t3).has('b2'));
 });
+
+test('a longer or shorter form of a rostered name scores for that rider', () => {
+  const picks = [{ key: 'derek gee', name: 'Derek Gee', uid: 'a' }, { key: 'b one', name: 'B One', uid: 'b' }];
+  const stages = [{ stage: 1, date: '2027-09-04', results: ['Derek Gee-West', 'B One'], gc: ['Derek Gee-West'], points: [], mountains: [], youth: [] }];
+  const r = computeGrandTour({ owners: ['a', 'b'], picks, moves: [], stages });
+  assert.equal(r.totals.a, 12 + 40);
+  assert.equal(r.totals.b, 10);
+});

@@ -231,17 +231,26 @@ export function buildInjuryClear({ now }) {
 export function buildInjuryApprove({ draft, transfers, now }) {
   const i = transfers.injury;
   const { dropped, held } = change({ draft, transfers, uid: i.by, out: { key: i.outKey }, incoming: { name: i.inName } });
+  const afterStage = injuryEffectiveStage(transfers);
   return {
     moves: [...(transfers.moves || []), {
       uid: i.by, window: 'injury', outKey: i.outKey, outName: i.outName, outPick: i.outPick,
-      inKey: i.inKey, inName: i.inName, afterStage: i.afterStage,
+      inKey: i.inKey, inName: i.inName, afterStage,
     }],
     dropped,
     held,
     injury: null,
-    lastAfter: i.afterStage,
+    lastAfter: afterStage,
     updatedAt: now,
   };
+}
+
+// The stage an approved injury swap takes effect after: as asked, or after
+// the latest swap if rest-day swaps were made while it waited (swaps never
+// go back in time).
+export function injuryEffectiveStage(transfers) {
+  const i = transfers && transfers.injury;
+  return i ? Math.max(i.afterStage, (transfers && transfers.lastAfter) || 0) : 0;
 }
 
 // The approver can only approve a request that still works (the rider might

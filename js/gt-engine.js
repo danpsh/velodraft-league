@@ -8,6 +8,7 @@
 // A rider counts for whoever has him on the stage in question.
 import { riderKey } from './draft-model.js';
 import { GT_POINTS } from './season-model.js';
+import { sameRider } from './annual-engine.js';
 
 export const JERSEYS = [
   { id: 'points', label: 'Points', short: 'Points' },
@@ -66,8 +67,38 @@ function snapshotOf(stage) {
 //             neutralised) is listed but scores nothing
 // Returns { totals, parts, leader, lead, stagesDone, latest, days, rosters,
 //   standings, freeAgents, stats, tiers }; see the comments below.
-export function computeGrandTour({ owners, picks, moves = [], stages }) {
+// Results recorded under a longer or shorter form of a rostered rider's name
+// ("Derek Gee-West" for "Derek Gee") count for that rider, on the same terms
+// as the Annual League (see linkNameForms in annual-engine.js): exactly one
+// roster name fits, the roster's own form never appears in the results, and
+// no other form fits it too. Returns the stages with those names rewritten.
+export function linkGtNames(stages, rosterNames) {
+  const roster = new Map();
+  for (const n of rosterNames) if (!roster.has(riderKey(n))) roster.set(riderKey(n), n);
+  const fields = ['results', 'gc', ...JERSEYS.map((j) => j.id)];
+  const seen = new Set();
+  for (const st of stages || []) for (const f of fields) for (const n of clean(st[f])) if (n) seen.add(riderKey(n));
+  const claims = new Map();
+  for (const m of seen) {
+    if (roster.has(m)) continue;
+    const fits = [...roster.keys()].filter((r) => sameRider(r, m));
+    if (fits.length !== 1 || seen.has(fits[0])) continue;
+    (claims.get(fits[0]) || claims.set(fits[0], []).get(fits[0])).push(m);
+  }
+  const alias = new Map();
+  for (const [r, forms] of claims) if (forms.length === 1) alias.set(forms[0], roster.get(r));
+  if (!alias.size) return stages;
+  const fix = (n) => (n && alias.has(riderKey(n)) ? alias.get(riderKey(n)) : n);
+  return (stages || []).map((st) => {
+    const out = { ...st };
+    for (const f of fields) if (Array.isArray(st[f])) out[f] = st[f].map(fix);
+    return out;
+  });
+}
+
+export function computeGrandTour({ owners, picks, moves = [], stages: rawStages }) {
   const stints = gtStints(picks, moves);
+  const stages = linkGtNames(rawStages, stints.map((s) => s.name));
   const ownerAt = (key, s) => stints.find((x) => x.key === key && x.from <= s && s <= x.to) || null;
   const list = [...(stages || [])].sort((a, b) => a.stage - b.stage);
   const zero = () => Object.fromEntries(owners.map((o) => [o, 0]));
