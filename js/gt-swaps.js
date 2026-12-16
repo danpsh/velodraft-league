@@ -16,7 +16,7 @@ import { rosterState, swapsUsed } from './transfer-model.js';
 import { GT_SWAPS_PER_REST_DAY, dateRange } from './season-model.js';
 import {
   gtCalendar, isGrandTour, openRestDay, nextRestDay, racePhase, latestStage, gtMoves, restFirst, restTurn,
-  injuryStillValid, outOfRace, injuryEffectiveStage,
+  injuryStillValid, outOfRace, injuryEffectiveStage, leftRace,
 } from './gt-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -117,6 +117,12 @@ function injurySwap(rider) {
   }, `Asked ${friend ? friend.name : 'your friend'} to approve: ${out.name} out, ${rider.name} in from stage ${v.latest + 1}.`, 'Could not ask for that swap.');
 }
 
+// Your riders ProCyclingStats lists as out of the race.
+function myOut(v) {
+  const gone = leftRace(state.feed.stages);
+  return (v.rosters[state.user.uid] || []).filter((r) => gone.has(r.key));
+}
+
 // ----- Top of the page: where things stand -----
 
 function paintStatus(v) {
@@ -143,9 +149,11 @@ function paintStatus(v) {
     el('p', { class: 'hero__note' }, text)),
   v.injury ? injuryCard(v) : null,
   v.rest ? turnCard(v) : null,
-  v.mode === 'injury' ? el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, 'Injury swap'),
-    el('p', { class: 'card__text' }, `Is one of your riders out of the race? Choose him below and a rider to bring in. He scores from stage ${v.latest + 1} if ${(friendOf(state.user.uid) || { name: 'your friend' }).name} approves.`)) : null);
+  v.mode === 'injury' ? el('section', { class: 'card' + (myOut(v).length ? ' turn-card turn-card--mine' : '') },
+    el('p', { class: 'card__label' }, myOut(v).length ? `${myOut(v).map((r) => r.name).join(', ')} left the race` : 'Injury swap'),
+    el('p', { class: 'card__text' }, myOut(v).length
+      ? `ProCyclingStats lists him as out. Tap Injured next to him, then choose a rider to bring in: he scores from stage ${v.latest + 1} if ${(friendOf(state.user.uid) || { name: 'your friend' }).name} approves.`
+      : `Is one of your riders out of the race? Choose him below and a rider to bring in. He scores from stage ${v.latest + 1} if ${(friendOf(state.user.uid) || { name: 'your friend' }).name} approves.`)) : null);
 }
 
 function injuryCard(v) {
@@ -154,6 +162,11 @@ function injuryCard(v) {
   const mine = i.by === me;
   const valid = injuryStillValid({ draft: state.draft, transfers: state.transfers, league: state.league });
   const what = `${i.outName} out, ${i.inName} in, from stage ${injuryEffectiveStage(state.transfers) + 1}`;
+  // What ProCyclingStats says about the rider going out, to help the answer.
+  const left = leftRace(state.feed.stages).get(riderKey(i.outName));
+  const evidence = left
+    ? `ProCyclingStats lists ${i.outName} as ${left.status} on stage ${left.stage}.`
+    : `ProCyclingStats doesn’t list ${i.outName} as out of the race (yet).`;
   if (mine) {
     return el('section', { class: 'card turn-card' },
       el('p', { class: 'card__label' }, 'Injury swap waiting'),
@@ -164,6 +177,7 @@ function injuryCard(v) {
   return el('section', { class: 'card turn-card turn-card--mine' },
     el('p', { class: 'card__label' }, `${nameOf(i.by)} asks for an injury swap`),
     el('p', { class: 'card__text' }, what + '.'),
+    el('p', { class: 'field__hint' }, evidence),
     valid ? null : el('p', { class: 'field__hint' }, 'One of these riders has changed hands since, so it can’t be approved. Decline it and it can be asked again.'),
     el('div', { class: 'form-actions' },
       el('button', { class: 'btn btn--small btn--primary', type: 'button', disabled: state.busy || !valid,
@@ -205,13 +219,18 @@ function turnCard(v) {
 
 function rosterList(player, v, mine) {
   const pts = (r) => state.points.get(r.key) || 0;
-  const riders = (v.rosters[player.uid] || []).slice().sort((x, y) => pts(y) - pts(x) || x.name.localeCompare(y.name));
+  const gone = leftRace(state.feed.stages);
+  // Riders out of the race first, then by points.
+  const riders = (v.rosters[player.uid] || []).slice()
+    .sort((x, y) => (gone.has(y.key) ? 1 : 0) - (gone.has(x.key) ? 1 : 0) || pts(y) - pts(x) || x.name.localeCompare(y.name));
   return el('section', { class: 'card' },
     el('div', { class: 'roster__head' }, managerTag(player), el('span', { class: 'roster__count' }, `${riders.length} riders`)),
     el('ul', { class: 'swap-list' }, riders.map((rider) => {
       const chosen = state.out && state.out.key === rider.key;
+      const left = gone.get(rider.key);
       return el('li', { class: chosen ? 'swap-list__chosen' : null },
-        el('span', { class: 'swap-list__name' }, rider.name),
+        el('span', { class: 'swap-list__name' }, rider.name,
+          left ? el('span', { class: 'swap-list__out' }, ` ${left.status} stage ${left.stage}`) : null),
         el('span', { class: 'roster__pts' }, String(pts(rider))),
         mine && v.canSwap
           ? el('button', {
@@ -247,7 +266,8 @@ function paintIncoming(v) {
   const leftOut = leftOutKeys(state.league, state.draft);
   const query = riderKey(state.search);
   const injured = outOfRace(state.transfers);
-  const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key) && !injured.has(r.key));
+  const gone = leftRace(state.feed.stages);
+  const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key) && !injured.has(r.key) && !gone.has(r.key));
   const matches = query ? free.filter((r) => r.key.includes(query) || (r.teamKey && r.teamKey.includes(query))) : free;
   const rows = matches.slice(0, query ? matches.length : 40).map((rider) => riderRow({
     name: rider.name, team: rider.team, pts: state.points.get(rider.key) || 0, action: inButton(rider, v),
