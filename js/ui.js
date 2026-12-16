@@ -230,7 +230,7 @@ export function leagueNav(league, uid, current, { note = '' } = {}) {
   const onAnnual = current !== 'league';
   const segments = view.games.map((g) => (g.id === 'annual'
     ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual, title: 'The season-long Annual League' }
-    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_STARTS[g.id] || 'Soon', title: 'Starts ' + (GT_STARTS[g.id] || 'soon') + '. The draft opens when the start list is published.' }));
+    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_STARTS[g.id] || 'Soon', title: 'Starts ' + (GT_STARTS[g.id] || 'soon') + '. The draft runs in the three days before stage 1, once the start list is published.' }));
   const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
   if (!view.isPending && league.games && league.games.annual) {
     tabs.push(

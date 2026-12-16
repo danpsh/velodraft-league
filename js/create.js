@@ -1,8 +1,8 @@
-// Create a league: name it, pick competitions, get an invite link.
+// Create a league: your name, what you'll play, then the invite link.
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
 import {
-  GAMES, LIMITS, SEASON, EXCLUDABLE_RIDERS, cleanName, validateLeagueInput,
+  GAMES, LIMITS, SEASON, cleanName, validateLeagueInput, autoLeagueName,
 } from './league-model.js';
 import {
   el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav, mainTabs,
@@ -16,61 +16,68 @@ function heading() {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
       el('h1', { class: 'title' }, 'Challenge a friend'),
-      el('p', { class: 'lede' }, 'A league is you against one friend. Create it here, then send them the invite link. Each Grand Tour draft opens when its start list is out, from late April for the Giro. The season-long Annual League is optional; its draft runs Jan 8 – 17.')));
+      el('p', { class: 'lede' }, 'Pick what you’ll play, then send your friend the invite link.')));
 }
 
+// When each competition runs or drafts, for its card.
+const GAME_DATES = {
+  giro: 'May 8 – 30 · draft May 5 – 8',
+  tour: 'Jul 2 – 25 · draft Jun 29 – Jul 2',
+  vuelta: 'Sep 4 – 26 · draft Sep 1 – 4',
+  annual: 'Optional · 60 races · draft Jan 8 – 17',
+};
+
+// One short screen: your name, what you'll play, and (tucked away) an
+// optional league name. Nothing is ticked for you. Who is left out of a
+// draft (Pogačar) is chosen in the draft room.
 function form(user) {
   const problems = el('div');
-  const leagueName = el('input', {
-    class: 'input', id: 'league-name', type: 'text', maxlength: LIMITS.leagueName,
-    required: true, autocomplete: 'off', placeholder: 'Daniel vs Tanner',
-  });
   const managerName = el('input', {
     class: 'input', id: 'manager-name', type: 'text', maxlength: LIMITS.managerName,
     required: true, autocomplete: 'nickname', value: suggestedName(user),
   });
+  const leagueName = el('input', {
+    class: 'input', id: 'league-name', type: 'text', maxlength: LIMITS.leagueName,
+    autocomplete: 'off', placeholder: 'Daniel vs Tanner',
+  });
+  const autoNote = el('p', { class: 'field__hint' });
+  const showAuto = () => {
+    const name = cleanName(managerName.value, LIMITS.managerName) || 'You';
+    autoNote.textContent = `Leave it empty and it’s named for you both: “${name} vs …”, then “${name} vs Tanner” once your friend joins.`;
+  };
+  managerName.addEventListener('input', showAuto);
+  showAuto();
   const boxes = GAMES.map((game) => {
-    // The Grand Tours are ticked; the season-long Annual League is optional.
-    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, checked: game.id !== 'annual' });
+    // Nothing is ticked: you choose.
+    const box = el('input', { type: 'checkbox', name: 'games', value: game.id });
     return { game, box };
   });
-  const excludeBoxes = EXCLUDABLE_RIDERS.map((rider) => {
-    const box = el('input', { type: 'checkbox', name: 'excluded', value: rider.key, checked: true });
-    return { rider, box };
-  });
-  const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, 'Create league');
+  const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
   // A problem shows next to the field it is about.
   const nameProblem = el('div');
   const managerProblem = el('div');
   const gamesProblem = el('div');
 
-  const node = el('form', { class: 'card', novalidate: true },
+  const node = el('form', { class: 'card setup', novalidate: true },
     el('div', { class: 'field' },
-      el('label', { class: 'field__label', for: 'league-name' }, 'League name'),
-      nameProblem,
-      leagueName),
-    el('div', { class: 'field' },
-      el('label', { class: 'field__label', for: 'manager-name' }, 'Your name in this league'),
+      el('label', { class: 'field__label', for: 'manager-name' }, 'Your name'),
       managerProblem,
       managerName,
       el('p', { class: 'field__hint' }, 'This is what your friend sees.')),
     el('fieldset', { class: 'fieldset' },
-      el('legend', {}, 'Competitions'),
+      el('legend', {}, 'What will you play?'),
       gamesProblem,
-      el('div', { class: 'checks' }, boxes.map(({ game, box }) =>
-        el('label', { class: 'check' }, box,
-          el('span', {},
-            el('span', { class: 'check__name' }, game.name),
-            el('span', { class: 'check__note' }, game.note))))),
-      el('p', { class: 'field__hint' }, 'Rules and scoring are the same for every league.')),
-    el('fieldset', { class: 'fieldset' },
-      el('legend', {}, 'Draft list'),
-      el('div', { class: 'checks' }, excludeBoxes.map(({ rider, box }) =>
-        el('label', { class: 'check' }, box,
-          el('span', {},
-            el('span', { class: 'check__name' }, `Leave out ${rider.name}`),
-            el('span', { class: 'check__note' }, 'Recommended. He scored far more than anyone else last season, so whoever wins the coin flip for first pick would start well ahead. Untick to allow him.'))))),
-      el('p', { class: 'field__hint' }, 'This cannot be changed after the league is created.')),
+      el('div', { class: 'game-cards' }, boxes.map(({ game, box }) =>
+        el('label', { class: `game-card game-card--${game.id}` }, box,
+          el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.short),
+          el('span', { class: 'game-card__when' }, GAME_DATES[game.id]))))),
+    el('details', { class: 'setup-more' },
+      el('summary', {}, 'League name', el('span', { class: 'setup-more__summary' }, 'optional')),
+      el('div', { class: 'field' },
+        el('label', { class: 'field__label visually-hidden', for: 'league-name' }, 'League name (optional)'),
+        nameProblem,
+        leagueName,
+        autoNote)),
     el('div', { class: 'form-actions' },
       submit,
       el('a', { class: 'btn btn--quiet', href: 'index.html' }, 'Cancel')));
@@ -78,10 +85,11 @@ function form(user) {
   node.addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = {
-      leagueName: cleanName(leagueName.value, LIMITS.leagueName),
+      leagueName: cleanName(leagueName.value, LIMITS.leagueName) || autoLeagueName(managerName.value),
       managerName: cleanName(managerName.value, LIMITS.managerName),
       games: Object.fromEntries(boxes.map(({ game, box }) => [game.id, box.checked])),
-      excluded: excludeBoxes.filter(({ box }) => box.checked).map(({ rider }) => rider.key),
+      // Who is left out is chosen in each draft room, not here.
+      excluded: [],
     };
     const problem = validateLeagueInput(input);
     [problems, nameProblem, managerProblem, gamesProblem].forEach((host) => render(host));
@@ -101,7 +109,7 @@ function form(user) {
     } catch (error) {
       render(problems, notice(friendlyError(error) || 'Could not create the league.'));
       submit.disabled = false;
-      submit.textContent = 'Create league';
+      submit.textContent = 'Create and get invite link';
     }
   });
 

@@ -82,7 +82,7 @@ test('the nudge message names the rival, the pick and the link, and opens the me
   const url = 'https://danpsh.github.io/velodraft-league/draft.html?league=L1';
   const pick = nudgeMessage({ kind: 'pick', rival: 'Tanner', me: 'Daniel', pick: 7, total: 60, url });
   assert.equal(pick, `Tanner, you're on the clock in our VeloDraft draft. Pick 7 of 60, Daniel is waiting: ${url}`);
-  assert.match(nudgeMessage({ kind: 'start', rival: 'Tanner', url }), /^Tanner, the coin is flipped\. Start our VeloDraft draft.*league=L1$/);
+  assert.match(nudgeMessage({ kind: 'start', rival: 'Tanner', url }), /^Tanner, I've set up our VeloDraft draft\. Start it.*league=L1$/);
   assert.match(nudgeMessage({ kind: 'undo', rival: 'Tanner', url }), /undo a pick.*league=L1$/);
   const href = smsHref(pick);
   assert.ok(href.startsWith('sms:?&body=Tanner%2C%20you'));

@@ -2104,3 +2104,70 @@ body.board-big { overflow: hidden; }
   .wide-only { display: none; }
   .narrow-only { display: inline; }
 }
+
+/* The score panel on league dashboards and the examples: light, like the
+   rest of the page (it used to be black). The panel's own colours follow. */
+.hero.score {
+  --soft-on-dark: var(--muted);
+  --night-line: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+}
+.hero.score .hero__label, .hero.score .gap__label { color: var(--muted); }
+.hero.score .hero__note, .hero.score .gap__facts { color: var(--muted-2); }
+.hero.score .score__name .dot { border-color: var(--ink); }
+.hero.score .gap__line { stroke: var(--ink); }
+.hero.score .gap__zero { stroke: #a89f86; }
+.hero.score .gap__area--0 { opacity: .35; }
+.hero.score .gap__area--1 { fill: var(--blue); opacity: .3; }
+.hero.score .gap__end { color: var(--ink); }
+.hero.score .gap__end--0 { color: var(--red); }
+.hero.score .gap__end--1 { color: var(--blue); }
+.hero.score .share__part--0 { background: var(--red); }
+.hero.score .share__part--1 { background: var(--blue); }
+.hero.score .week__race--live { border-color: var(--ink); background: var(--yellow); }
+.hero.score .week__race--live .week__when { color: var(--ink); }
+
+/* Challenge a friend: one short screen. */
+.setup { display: grid; gap: 6px; }
+.game-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-card { position: relative; display: grid; gap: 4px; padding: 14px 14px 14px 44px; border: 2px solid var(--ink); border-left-width: 8px; border-radius: 8px; background: var(--card); cursor: pointer; }
+.game-card input { position: absolute; left: 14px; top: 16px; width: 20px; height: 20px; accent-color: var(--ink); }
+.game-card--giro { border-left-color: #e6447f; }
+.game-card--tour { border-left-color: var(--yellow); }
+.game-card--vuelta { border-left-color: #d61f26; }
+.game-card--annual { border-left-color: var(--muted); border-style: dashed; border-left-style: solid; }
+.game-card:has(input:checked) { background: var(--tint); box-shadow: inset 0 0 0 1px var(--ink); }
+.game-card:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.game-card__name { font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; line-height: 1.1; }
+.game-card__when { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.setup-more { margin: 8px 0 4px; border-top: 1px solid var(--line); padding-top: 12px; }
+.setup-more summary { cursor: pointer; font-family: var(--display); font-weight: 600; font-size: 15px; text-transform: uppercase; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.setup-more__summary { font-family: var(--mono); font-size: 12px; font-weight: 400; text-transform: none; color: var(--muted); }
+.setup-more[open] summary { margin-bottom: 12px; }
+.btn--wide { flex: 1 1 auto; justify-content: center; }
+@media (max-width: 560px) {
+  .game-card { padding: 12px 10px 12px 38px; }
+  .game-card input { left: 10px; top: 14px; }
+  .game-card__name { font-size: 18px; }
+}
+@media (max-width: 340px) { .game-cards { grid-template-columns: minmax(0, 1fr); } }
+.draft-lobby__wide { grid-column: 1 / -1; }
+
+/* Draft room lobby: agree who picks first and the pick order. */
+.draft-setup { display: grid; gap: 4px; }
+.choices { display: grid; gap: 8px; }
+.choices--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice { position: relative; display: block; padding: 12px 14px 12px 42px; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); cursor: pointer; }
+.choice input { position: absolute; left: 14px; top: 15px; width: 18px; height: 18px; accent-color: var(--ink); }
+.choice:has(input:checked) { background: var(--yellow); }
+.choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.choice__body { display: grid; gap: 2px; }
+.choice__name { font-family: var(--display); font-weight: 700; font-size: 18px; text-transform: uppercase; line-height: 1.15; }
+.choice__pattern { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; }
+.choice__about { font-size: 14px; color: var(--muted-2); }
+.choice:has(input:checked) .choice__about { color: var(--ink); }
+.draft-agree--mine { background: var(--yellow); }
+.draft-lobby .stack { display: grid; gap: 16px; }
+.draft-agree--mine .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }

@@ -17,7 +17,7 @@ export function leagueGlance({ league, uid, draft, transfers = null, score = nul
   const nameOf = (id) => (id === uid ? 'You' : ((league.members && league.members[id] && league.members[id].name) || 'Your friend'));
   const other = league.memberIds.find((id) => id !== uid);
 
-  if (!draft) return { tone: 'mine', target: 'draft', text: 'Annual draft: flip a coin for first pick' };
+  if (!draft) return { tone: 'mine', target: 'draft', text: 'Annual draft: choose who picks first' };
   const v = describeDraft(draft, league, uid);
   if (v.status === 'lobby') {
     const first = v.firstUid === uid ? 'you pick' : `${nameOf(v.firstUid)} picks`;

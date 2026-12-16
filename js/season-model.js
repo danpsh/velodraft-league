@@ -88,11 +88,12 @@ export function tierCounts(races) {
 }
 
 // The 2027 Grand Tours, in race order. Each league drafts its own 20 riders
-// per race once the start list is published (`draftWhen` says roughly when).
+// per race in the three days before stage 1, once the start list is out;
+// the draft window closes when stage 1 starts (`draftWhen`).
 export const GRAND_TOURS = [
-  { game: 'giro', slug: 'giro-d-italia', name: 'Giro d’Italia', short: 'Giro', draftWhen: 'late April', start: '2027-05-08', end: '2027-05-30' },
-  { game: 'tour', slug: 'tour-de-france', name: 'Tour de France', short: 'Tour', draftWhen: 'late June', start: '2027-07-02', end: '2027-07-25' },
-  { game: 'vuelta', slug: 'vuelta-a-espana', name: 'La Vuelta', short: 'Vuelta', draftWhen: 'late August', start: '2027-09-04', end: '2027-09-26' },
+  { game: 'giro', slug: 'giro-d-italia', name: 'Giro d’Italia', short: 'Giro', draftWhen: 'May 5 – 8', start: '2027-05-08', end: '2027-05-30' },
+  { game: 'tour', slug: 'tour-de-france', name: 'Tour de France', short: 'Tour', draftWhen: 'Jun 29 – Jul 2', start: '2027-07-02', end: '2027-07-25' },
+  { game: 'vuelta', slug: 'vuelta-a-espana', name: 'La Vuelta', short: 'Vuelta', draftWhen: 'Sep 1 – 4', start: '2027-09-04', end: '2027-09-26' },
 ];
 
 // Grand Tour scoring, the same for all three races (confirmed for 2027).
@@ -127,7 +128,7 @@ export function nextGrandTour(races, now = Date.now()) {
       title: `${current.name} starts ${dateRange(current.race.start)}`,
       tiles: [{ num: days(start), label: `days to the ${current.short}` }, { num: ahead.length, label: ahead.length === 1 ? 'Grand Tour to go' : 'Grand Tours to go' }],
       rows: [
-        [`${current.short} draft`, `Opens ${current.draftWhen}`],
+        [`${current.short} draft`, current.draftWhen],
         ...later.map((gt) => [gt.name, when(gt)]),
         annualRow,
       ].filter(Boolean),
@@ -139,7 +140,7 @@ export function nextGrandTour(races, now = Date.now()) {
     tiles: [{ num: days(end), label: days(end) === 1 ? 'day to go' : 'days to go' }, next ? { num: days(parse(next.race.start)), label: `days to the ${next.short}` } : null].filter(Boolean),
     rows: [
       [current.name, when(current)],
-      next ? [`${next.short} draft`, `Opens ${next.draftWhen}`] : null,
+      next ? [`${next.short} draft`, next.draftWhen] : null,
       ...later.map((gt) => [gt.name, when(gt)]),
     ].filter(Boolean),
   };

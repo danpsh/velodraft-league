@@ -4,7 +4,7 @@ import { watchUser } from './firebase.js';
 import { getLeague, getDraft, watchTransfers, makeSwap } from './data.js';
 import { loadRiderPool, loadAnnualFeed } from './feed.js';
 import { describeLeague, SEASON } from './league-model.js';
-import { riderKey } from './draft-model.js';
+import { leftOutKeys, riderKey } from './draft-model.js';
 import { scoreResults, riderTotals } from './annual-engine.js';
 import {
   SWAPS_PER_WINDOW, openWindow, nextWindow, swapsUsed, rosterState, transferLog,
@@ -146,7 +146,7 @@ function paintIncoming(v) {
   if (!state.out || !v.canSwap) { ui.incoming.hidden = true; return; }
   ui.incoming.hidden = false;
   render(ui.incomingTitle, `Bring in for ${state.out.name}`);
-  const leftOut = new Set(state.league.excluded || []);
+  const leftOut = leftOutKeys(state.league, state.draft);
   const query = riderKey(state.search);
   const free = state.riders.filter((r) => !v.holders.has(r.key) && !leftOut.has(r.key));
   // A search finds riders by name, or a whole team by its name.

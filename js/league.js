@@ -71,10 +71,10 @@ function gameRow(game, league, view, annualDraft) {
       note = 'The draft room opens once your friend has joined.';
     } else if (!annualDraft) {
       state = 'Ready to draft';
-      note = 'Flip a coin for first pick, then draft 30 riders each. Pick whenever it is your turn.';
+      note = 'Agree who picks first and the pick order, then draft 30 riders each. Pick whenever it is your turn.';
       action = el('a', { class: 'btn btn--primary btn--small', href: draftHref }, 'Draft room');
     } else if (annualDraft.status === 'lobby') {
-      state = 'Coin flipped';
+      state = 'Setup sent';
       note = 'First pick is decided. The draft starts when the other player confirms.';
       action = el('a', { class: 'btn btn--primary btn--small', href: draftHref }, 'Draft room');
     } else if (annualDraft.status === 'live') {
@@ -139,8 +139,8 @@ function grandToursCard(league) {
   const tours = leagueGrandTours(league.games);
   if (!tours.length) return null;
   const stateText = (gt) => ({
-    next: `Draft opens ${gt.draftWhen}, once the start list is out`,
-    later: `Draft opens ${gt.draftWhen}`,
+    next: `Draft ${gt.draftWhen}, closes at stage 1`,
+    later: `Draft ${gt.draftWhen}`,
     on: 'Racing now',
     done: 'Finished',
   })[gt.state];
@@ -210,8 +210,8 @@ function show(league, user, annualDraft) {
   const playsGt = ['giro', 'tour', 'vuelta'].some((g) => league.games && league.games[g]);
   if (params.get('joined')) {
     banners.push(notice(playsGt
-      ? 'You are in. Each Grand Tour draft opens when its start list is out, from late April for the Giro.'
-      : 'You are in. Annual drafts run Jan 8 \u2013 17: flip a coin in the draft room whenever you are both ready.', { good: true }));
+      ? 'You are in. Each Grand Tour draft opens three days before stage 1, once the start list is out: May 5 – 8 for the Giro.'
+      : 'You are in. Annual drafts run Jan 8 \u2013 17: agree the setup in the draft room whenever you are both ready.', { good: true }));
   }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
@@ -239,7 +239,7 @@ function show(league, user, annualDraft) {
       annualGame ? el('section', { class: 'card' },
         el('p', { class: 'card__label' }, playsGt ? 'Also: the season-long Annual League' : 'Annual League'),
         el('ul', { class: 'game-list' }, gameRow(annualGame, league, view, annualDraft))) : null,
-      el('p', { class: 'field__hint' }, excludedSummary(league) || 'Every rider can be drafted in this league.')),
+      excludedSummary(league) ? el('p', { class: 'field__hint' }, excludedSummary(league)) : null),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 
   if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());

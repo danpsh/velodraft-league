@@ -22,7 +22,7 @@ test('a league card says whose move it is', () => {
   assert.equal(leagueGlance({ league: { ...league, memberIds: ['dan'] }, uid: 'dan', draft: null }), null);
   assert.equal(leagueGlance({ league: { ...league, games: { annual: false, giro: true } }, uid: 'dan', draft: null }), null);
   assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: null }),
-    { tone: 'mine', target: 'draft', text: 'Annual draft: flip a coin for first pick' });
+    { tone: 'mine', target: 'draft', text: 'Annual draft: choose who picks first' });
   const lobby = { status: 'lobby', firstUid: 'tan', flippedBy: 'tan', picks: [], keys: [], total: 60 };
   assert.equal(leagueGlance({ league, uid: 'dan', draft: lobby }).text, 'Annual draft: Tanner picks first. Your turn to start it');
   assert.equal(leagueGlance({ league, uid: 'tan', draft: lobby }).text, 'Annual draft: you pick first. Waiting for Daniel to start');
@@ -102,7 +102,7 @@ test('the next Grand Tour: countdown to the Giro, then each race in turn', async
   assert.equal(dec7.title, 'Giro d’Italia starts May 8');
   assert.deepEqual(dec7.tiles, [{ num: 152, label: 'days to the Giro' }, { num: 3, label: 'Grand Tours to go' }]);
   assert.deepEqual(dec7.rows.map((r) => r[0]), ['Giro draft', 'Tour de France', 'La Vuelta', 'Season-long league']);
-  assert.equal(dec7.rows[0][1], 'Opens late April');
+  assert.equal(dec7.rows[0][1], 'May 5 – 8');
   const feb = nextGrandTour(races, Date.UTC(2027, 1, 1));
   assert.deepEqual(feb.rows.map((r) => r[0]), ['Giro draft', 'Tour de France', 'La Vuelta']);
   const may20 = nextGrandTour(races, Date.UTC(2027, 4, 20));

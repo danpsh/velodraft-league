@@ -3,11 +3,14 @@
 // together or spread over a few days.
 import { watchUser } from './firebase.js';
 import {
-  getLeague, watchDraft, flipForFirstPick, startDraft, makePick, requestUndo, clearUndo, approveUndo,
+  getLeague, watchDraft, saveDraftSetup, startDraft, makePick, requestUndo, clearUndo, approveUndo,
 } from './data.js';
 import { loadRiderPool } from './feed.js';
-import { describeLeague, excludedRiders, SEASON } from './league-model.js';
-import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp } from './draft-model.js';
+import { describeLeague, SEASON } from './league-model.js';
+import {
+  describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp, DRAFT_LEAVE_OUT, leftOutKeys,
+  DRAFT_ORDERS, DEFAULT_ORDER,
+} from './draft-model.js';
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -26,7 +29,7 @@ const state = {
   user: null,
   league: null,
   players: {},      // uid -> { uid, name, slot }
-  draft: undefined, // undefined = not loaded yet, null = no coin flip yet
+  draft: undefined, // undefined = not loaded yet, null = no setup sent yet
   pool: [],
   poolError: false,
   search: '',
@@ -43,6 +46,9 @@ const state = {
   queue: [],          // rider keys you starred, in the order you want them (this browser only)
   big: false,          // the board fills the screen
   forceTyped: false,   // the player chose to draft a typed name despite close matches
+  // The setup being chosen before it is first sent: who picks first, the
+  // pick order and who is left out. Once sent, the draft holds it.
+  setup: { firstUid: null, order: DEFAULT_ORDER, excluded: [] },
 };
 
 // Your queue lives in this browser only, per league: a light convenience,
@@ -107,14 +113,31 @@ function say(message, good = false) {
 
 // ----- Actions -----
 
-async function flip() {
+// The setup on screen: the draft's once it has been sent, else the one being
+// chosen here.
+function currentSetup() {
+  const d = state.draft;
+  if (d && d.status === 'lobby') return { firstUid: d.firstUid, order: d.order || 'one-two', excluded: d.excluded || [] };
+  return state.setup;
+}
+
+// Before it is sent a change stays on this screen; in the lobby it is saved
+// at once and makes you the one who proposed it.
+async function changeSetup(change) {
+  const next = { ...currentSetup(), ...change };
+  if (!state.draft || state.draft.status !== 'lobby') { state.setup = next; paint(); return; }
+  await sendSetup(next);
+}
+
+async function sendSetup(setup = currentSetup()) {
   if (state.busy) return;
+  if (!setup.firstUid) { say('Choose who picks first.'); return; }
   state.busy = true; paint();
   try {
-    await flipForFirstPick(state.league, GAME, state.user);
+    await saveDraftSetup(state.league, GAME, state.user, setup);
     say(null);
   } catch (error) {
-    say(friendlyError(error) || 'Could not flip the coin.');
+    say(friendlyError(error) || 'Could not save the draft setup.');
   } finally {
     state.busy = false; paint();
   }
@@ -188,7 +211,7 @@ function draftButton(rider, v) {
 function nextTurns(v, count = 3) {
   const out = [];
   for (let n = v.made + 1; n < v.total && out.length < count; n += 1) {
-    const uid = pickerFor(n, v.firstUid, state.league.memberIds);
+    const uid = pickerFor(n, v.firstUid, state.league.memberIds, v.order);
     out.push(`#${n + 1} ${uid === state.user.uid ? 'You' : nameOf(uid)}`);
   }
   return out.join(' · ');
@@ -296,12 +319,58 @@ function paintUndo(v) {
     el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: cancelUndo }, 'Decline')));
 }
 
+// The lobby: both players agree how the draft runs before it starts. One
+// sets who picks first, the pick order and the draft list and sends it; the
+// other starts the draft to agree, or changes it and sends it back.
+function setupCard(v) {
+  const setup = currentSetup();
+  const players = Object.values(state.players).sort((a, b) => a.slot - b.slot);
+  const busy = state.busy;
+  const radio = (name, value, checked, onChange, ...label) => {
+    const input = el('input', { type: 'radio', name, value, checked, disabled: busy });
+    input.addEventListener('change', () => { if (input.checked) onChange(value); });
+    return el('label', { class: 'choice' }, input, el('span', { class: 'choice__body' }, ...label));
+  };
+  const byLeague = new Set(state.league.excluded || []);
+  const leaveOut = DRAFT_LEAVE_OUT.map((rider) => {
+    const fixed = byLeague.has(rider.key);
+    const on = fixed || setup.excluded.includes(rider.key);
+    const box = el('input', { type: 'checkbox', name: 'leave-out', value: rider.key, checked: on, disabled: fixed || busy });
+    box.addEventListener('change', () => {
+      const next = new Set(setup.excluded);
+      if (box.checked) next.add(rider.key); else next.delete(rider.key);
+      changeSetup({ excluded: [...next] });
+    });
+    return el('label', { class: 'check' }, box,
+      el('span', {},
+        el('span', { class: 'check__name' }, `Leave out ${rider.name}`),
+        el('span', { class: 'check__note' }, fixed
+          ? 'Left out of this league when it was created.'
+          : 'He scored far more than anyone last season, so whoever has him could start well ahead.')));
+  });
+  return el('section', { class: 'card draft-setup' },
+    el('fieldset', { class: 'fieldset' },
+      el('legend', {}, 'Who picks first?'),
+      el('div', { class: 'choices choices--two' }, players.map((p) => radio('first', p.uid, setup.firstUid === p.uid,
+        (uid) => changeSetup({ firstUid: uid }),
+        el('span', { class: 'choice__name' }, p.uid === state.user.uid ? `${p.name} (you)` : p.name))))),
+    el('fieldset', { class: 'fieldset' },
+      el('legend', {}, 'Pick order'),
+      el('div', { class: 'choices' }, DRAFT_ORDERS.map((o) => radio('order', o.id, setup.order === o.id,
+        (id) => changeSetup({ order: id }),
+        el('span', { class: 'choice__name' }, o.name),
+        el('span', { class: 'choice__pattern' }, o.pattern),
+        el('span', { class: 'choice__about' }, o.about))))),
+    el('fieldset', { class: 'fieldset' },
+      el('legend', {}, 'Draft list'),
+      el('div', { class: 'checks' }, leaveOut)));
+}
+
 function paintLobby(v) {
   if (v.status === 'live' || v.status === 'done') { render(ui.lobby); return; }
   const each = PICKS_EACH[GAME];
-  const order = el('p', { class: 'card__text' },
-    `Whoever picks first takes one rider, the other player takes the next two, then you alternate. ${each} riders each.`);
   const opponent = Object.values(state.players).find((p) => p.uid !== state.user.uid);
+  const friend = opponent ? opponent.name : 'your friend';
 
   if (state.league.memberIds.length < 2) {
     render(ui.lobby, el('section', { class: 'card' },
@@ -311,42 +380,35 @@ function paintLobby(v) {
     return;
   }
 
+  let action;
   if (v.status === 'none') {
-    render(ui.lobby, el('div', { class: 'draft-lobby' },
-      el('section', { class: 'card' },
-        el('p', { class: 'card__label' }, 'Who picks first?'),
-        order,
-        el('p', { class: 'card__text' },
-          `Flip a coin to decide. ${opponent ? opponent.name : 'Your friend'} then starts the draft, or flips again.`),
-        el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: flip }, 'Flip a coin')),
+    action = el('section', { class: 'card draft-agree' },
+      el('p', { class: 'card__label' }, 'Agree on the setup'),
+      el('p', { class: 'card__text' }, `Choose the setup, then send it to ${friend}. They start the draft to agree, or change it and send it back.`),
+      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: () => sendSetup() }, `Send to ${friend}`));
+  } else if (v.canStart) {
+    action = el('section', { class: 'card draft-agree draft-agree--mine' },
+      el('p', { class: 'card__label' }, `${nameOf(v.flippedBy)} proposed this`),
+      el('p', { class: 'card__text' }, `Start the draft to agree. Or change the setup, and it goes back to ${friend} to start.`),
+      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: start }, 'Start the draft'));
+  } else {
+    action = el('section', { class: 'card draft-agree' },
+      el('p', { class: 'card__label' }, 'Sent'),
+      el('p', { class: 'card__text' }, `Waiting for ${friend} to start the draft. They can also change the setup and send it back.`),
+      el('div', { class: 'form-actions' }, nudgeButton('start', v)));
+  }
+  render(ui.lobby, el('div', { class: 'draft-lobby' },
+    setupCard(v),
+    el('div', { class: 'stack' },
+      action,
       el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'How the draft works'),
         el('ul', { class: 'fair-list draft-lobby__rules' },
           el('li', {}, `${each} riders each, from the same list. Riders are sorted by last season's points.`),
           el('li', {}, 'Pick whenever it is your turn: you don’t both need to be online. A pick is final once you confirm it.'),
           el('li', {}, 'Star riders to build your queue, so you are ready when you are on the clock.'),
-          el('li', {}, 'Undo the last pick only if your friend agrees.'),
-          el('li', {}, 'After the draft, the Annual League allows 3 swaps before each Grand Tour.')),
-        el('p', { class: 'field__hint' }, el('a', { href: 'rules.html#season' }, 'All the rules')))));
-    return;
-  }
-
-  // In the lobby with a coin-flip result.
-  const result = el('p', { class: 'draft-flip' }, managerTag(state.players[v.firstUid], { large: true }),
-    el('span', { class: 'draft-flip__text' }, 'picks first'));
-  const actions = v.canStart
-    ? el('div', { class: 'form-actions' },
-      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: start }, 'Start the draft'),
-      el('button', { class: 'btn', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again'))
-    : el('div', {},
-      el('p', { class: 'card__text' },
-        `Waiting for ${opponent ? opponent.name : 'your friend'} to start the draft. They can also flip again.`),
-      el('div', { class: 'form-actions' },
-        nudgeButton('start', v),
-        el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again')));
-  render(ui.lobby, el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, `Coin flip by ${nameOf(v.flippedBy)}`),
-    result, order, actions));
+          el('li', {}, 'Undo the last pick only if your friend agrees.')),
+        el('p', { class: 'field__hint' }, el('a', { href: 'rules.html#season' }, 'All the rules'))))));
 }
 
 const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
@@ -357,8 +419,12 @@ function paintRiders(v) {
   ui.shortToggle.setAttribute('aria-pressed', String(state.onlyShortlist));
   ui.shortToggle.textContent = `★ My queue${state.queue.length ? ` (${state.queue.length})` : ''}`;
   const query = riderKey(state.search);
-  const leftOut = new Set(state.league.excluded || []);
-  const open = state.pool.filter((r) => !v.taken.has(r.key)
+  const leftOut = leftOutKeys(state.league, state.draft);
+  // Riders left out in the draft room drop out of the ranking too.
+  const ranked = state.draft && (state.draft.excluded || []).length
+    ? state.pool.filter((r) => !leftOut.has(r.key)).map((r, i) => ({ ...r, rank: i + 1 }))
+    : state.pool;
+  const open = ranked.filter((r) => !v.taken.has(r.key)
     && (!state.team || r.team === state.team)
     && (!state.onlyShortlist || queued(r.key)));
   // The queue view lists your riders in your order, numbered 1, 2, 3…
@@ -389,7 +455,7 @@ function paintRiders(v) {
   const known = state.pool.some((r) => r.key === query);
   const isTeam = Boolean(query) && state.pool.some((r) => r.teamKey && r.teamKey.includes(query));
   if (leftOut.has(query)) {
-    extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
+    extras.push(el('p', { class: 'field__hint' }, `${DRAFT_LEAVE_OUT.find((r) => r.key === query).name} is left out of this draft.`));
   } else if (typed.length >= 3 && !known && !isTeam) {
     // Before offering a name that is not on the list, suggest listed riders
     // it is close to: a misspelt pick would never score.
@@ -418,7 +484,7 @@ function paintRiders(v) {
     }
   }
   if (!query && leftOut.size) {
-    extras.push(el('p', { class: 'field__hint' }, `Left out of this league: ${excludedRiders(state.league).map((r) => r.name).join(', ')}.`));
+    extras.push(el('p', { class: 'field__hint' }, `Left out of this draft: ${DRAFT_LEAVE_OUT.filter((r) => leftOut.has(r.key)).map((r) => r.name).join(', ')}.`));
   }
   if (!matches.length && !extras.length) {
     let empty = query ? 'No riders match that search.' : 'No riders left on the list.';

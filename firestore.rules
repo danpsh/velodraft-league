@@ -128,14 +128,23 @@ service cloud.firestore {
           return gameId == 'annual' ? 60 : 0;
         }
 
-        // Who makes pick number n (counting from 0). The first player takes
-        // one rider, the other takes the next two, then they alternate.
-        function onTheClock(n, firstUid, memberIds) {
+        // Who makes pick number n (counting from 0), for the draft's order:
+        //   snake      A B B A A B B A …
+        //   alternate  A B A B …
+        //   one-two    A B B A B A B … (drafts made before orders existed)
+        function onTheClock(n, firstUid, memberIds, order) {
           let otherUid = memberIds[0] == firstUid ? memberIds[1] : memberIds[0];
-          return (n == 0 || (n >= 3 && n % 2 == 1)) ? firstUid : otherUid;
+          let firstPicks = order == 'snake' ? (n % 4 == 0 || n % 4 == 3)
+            : order == 'alternate' ? n % 2 == 0
+            : (n == 0 || (n >= 3 && n % 2 == 1));
+          return firstPicks ? firstUid : otherUid;
         }
 
-        // The first coin flip creates the draft, in the lobby, with no picks.
+        function validOrder(order) {
+          return order in ['snake', 'one-two', 'alternate'];
+        }
+
+        // The first proposal creates the draft, in the lobby, with no picks.
         // Both players must be in the league and it must play this competition.
         function validLobby(L) {
           let d = request.resource.data;
@@ -144,7 +153,9 @@ service cloud.firestore {
             && gameId in ['annual']
             && L.games[gameId] == true
             && d.keys().hasOnly(['game', 'status', 'firstUid', 'flippedBy', 'total',
-                                 'picks', 'keys', 'createdAt', 'updatedAt'])
+                                 'picks', 'keys', 'excluded', 'order', 'createdAt', 'updatedAt'])
+            && validExcluded(d.get('excluded', []))
+            && validOrder(d.get('order', 'one-two'))
             && d.keys().hasAll(['game', 'status', 'firstUid', 'flippedBy', 'total',
                                 'picks', 'keys', 'createdAt', 'updatedAt'])
             && d.game == gameId
@@ -158,11 +169,15 @@ service cloud.firestore {
             && d.updatedAt == request.time;
         }
 
-        // Flipping again while still in the lobby.
+        // Changing the setup (who picks first, the order, who is left out)
+        // while still in the lobby. Whoever changed it last can't start: the
+        // other player starts the draft, which is how they agree.
         function validFlip(L) {
           let d = request.resource.data;
           return resource.data.status == 'lobby'
-            && d.diff(resource.data).affectedKeys().hasOnly(['firstUid', 'flippedBy', 'updatedAt'])
+            && d.diff(resource.data).affectedKeys().hasOnly(['firstUid', 'flippedBy', 'updatedAt', 'excluded', 'order'])
+            && validExcluded(d.get('excluded', []))
+            && validOrder(d.get('order', 'one-two'))
             && d.firstUid in L.memberIds
             && d.flippedBy == request.auth.uid
             && d.updatedAt == request.time;
@@ -182,7 +197,7 @@ service cloud.firestore {
 
           // One pick: exactly one rider added to the end, by the player whose
         // turn it is, as themselves, and not a rider who is already taken or
-        // one the league has left out.
+        // one the league or the draft room has left out.
         function validPick(L) {
           let d = request.resource.data;
           let n = resource.data.picks.size();
@@ -190,7 +205,7 @@ service cloud.firestore {
           return resource.data.status == 'live'
             && resource.data.get('undo', null) == null
             && n < resource.data.total
-            && request.auth.uid == onTheClock(n, resource.data.firstUid, L.memberIds)
+            && request.auth.uid == onTheClock(n, resource.data.firstUid, L.memberIds, resource.data.get('order', 'one-two'))
             && d.diff(resource.data).affectedKeys().hasOnly(['picks', 'keys', 'status', 'updatedAt'])
             && d.picks == resource.data.picks.concat([pick])
             && pick.keys().hasOnly(['key', 'name', 'uid'])
@@ -200,6 +215,7 @@ service cloud.firestore {
             && validName(pick.name, 80)
             && !(pick.key in resource.data.keys)
             && !(pick.key in L.get('excluded', []))
+            && !(pick.key in resource.data.get('excluded', []))
             && d.keys == resource.data.keys.concat([pick.key])
             && d.status == (n + 1 == resource.data.total ? 'done' : 'live')
             && d.updatedAt == request.time;
@@ -325,6 +341,7 @@ service cloud.firestore {
             && !(m.inKey in prevHeld)
             && (!(m.inKey in D.keys) || m.inKey in prevDropped)
             && !(m.inKey in L.get('excluded', []))
+            && !(m.inKey in D.get('excluded', []))
             && heldDiff.addedKeys().hasOnly([m.inKey])
             && heldDiff.addedKeys().size() == 1
             && heldDiff.changedKeys().size() == 0

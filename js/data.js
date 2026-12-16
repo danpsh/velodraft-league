@@ -4,12 +4,15 @@ import {
   onSnapshot, runTransaction, serverTimestamp, arrayUnion, addDoc, deleteDoc, orderBy, limit,
 } from './firebase.js';
 import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
-import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
+import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
 import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
-  buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
+  buildLobby, buildStart, buildPick, pickProblem, buildSetup,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
+
+// A league with its display name ("Daniel vs Tanner"); see leagueTitle.
+const titled = (league) => ({ ...league, name: leagueTitle(league) });
 
 function withId(snapshot) {
   return { id: snapshot.id, ...snapshot.data() };
@@ -39,7 +42,7 @@ export async function createLeague(user, { leagueName, managerName, games, exclu
 export async function listMyLeagues(uid) {
   const mine = query(collection(db, 'leagues'), where('memberIds', 'array-contains', uid));
   const snapshot = await getDocs(mine);
-  return snapshot.docs.map(withId).sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
+  return snapshot.docs.map(withId).map(titled).sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
 }
 
 // Returns the league, or null if it does not exist or the user is not one of
@@ -47,7 +50,7 @@ export async function listMyLeagues(uid) {
 export async function getLeague(leagueId) {
   try {
     const snapshot = await getDoc(doc(db, 'leagues', leagueId));
-    return snapshot.exists() ? withId(snapshot) : null;
+    return snapshot.exists() ? titled(withId(snapshot)) : null;
   } catch (error) {
     if (error && error.code === 'permission-denied') return null;
     throw error;
@@ -82,7 +85,7 @@ function draftRef(leagueId, gameId) {
   return doc(db, 'leagues', leagueId, 'drafts', gameId);
 }
 
-// The draft for one competition, or null if nobody has flipped the coin yet.
+// The draft for one competition, or null if nobody has sent a setup yet.
 export async function getDraft(leagueId, gameId) {
   const snapshot = await getDoc(draftRef(leagueId, gameId));
   return snapshot.exists() ? snapshot.data() : null;
@@ -96,20 +99,20 @@ export function watchDraft(leagueId, gameId, onChange, onError) {
     onError);
 }
 
-// Flips the coin for first pick. The first flip also creates the draft.
-export async function flipForFirstPick(league, gameId, user) {
+// Proposes the draft setup: who picks first, the pick order and who is left
+// out. The first proposal creates the draft in the lobby; later ones change
+// it. Whoever proposed last waits for the other player to start the draft.
+export async function saveDraftSetup(league, gameId, user, { firstUid, order, excluded }) {
   const ref = draftRef(league.id, gameId);
-  const firstUid = flipCoin(league.memberIds);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
     const now = serverTimestamp();
     if (!snapshot.exists()) {
-      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now }));
+      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now, excluded, order }));
     } else {
-      transaction.update(ref, buildFlip({ firstUid, uid: user.uid, now }));
+      transaction.update(ref, buildSetup({ firstUid, order, excluded, uid: user.uid, now }));
     }
   });
-  return firstUid;
 }
 
 export async function startDraft(leagueId, gameId) {

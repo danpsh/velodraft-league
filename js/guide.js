@@ -63,7 +63,7 @@ export function seasonGuide() {
   const steps = howSteps();
   const gtScoring = gtScoringTable();
 
-  const gtText = `Same friend, a fresh draft for each race. Once a start list is out, you each draft ${GT_PICKS} riders. Stage results, the GC and the jerseys all score.`;
+  const gtText = `Same friend, a fresh draft for each race. In the three days before stage 1, once the start list is out, you each draft ${GT_PICKS} riders. Stage results, the GC and the jerseys all score.`;
   const seasonText = 'Draft 30 riders in January and score in 60 races, Tour Down Under to Lombardia. Optional: tick it when you start a league.';
 
   // The cover: how it works, the Grand Tours, their scoring, then the
@@ -92,7 +92,7 @@ export function seasonGuide() {
         el('h2', { class: 'home-card__label' }, 'Fair by design'),
         el('ul', { class: 'fair-list' },
           el('li', {}, 'Both players draft from the same start list'),
-          el('li', {}, 'Coin flip for first pick, then a snake draft'),
+          el('li', {}, 'You agree who picks first and the pick order'),
           el('li', {}, 'Undo a pick only if your friend agrees'),
           el('li', {}, `${GT_SWAPS_PER_REST_DAY} swaps on each rest day`),
           el('li', {}, 'Only the two of you can see your league'))))),
