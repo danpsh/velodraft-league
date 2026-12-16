@@ -18,20 +18,22 @@ const draftAt = (made, extra = {}) => ({
   keys: [], ...extra,
 });
 
+const JAN10 = Date.UTC(2027, 0, 10);
+
 test('a league card says whose move it is', () => {
-  assert.equal(leagueGlance({ league: { ...league, memberIds: ['dan'] }, uid: 'dan', draft: null }), null);
-  assert.equal(leagueGlance({ league: { ...league, games: { annual: false, giro: true } }, uid: 'dan', draft: null }), null);
-  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: null }),
+  assert.equal(leagueGlance({ league: { ...league, memberIds: ['dan'] }, uid: 'dan', draft: null, now: JAN10 }), null);
+  assert.equal(leagueGlance({ league: { ...league, games: { annual: false, giro: true } }, uid: 'dan', draft: null, now: JAN10 }), null);
+  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: null, now: JAN10 }),
     { tone: 'mine', target: 'draft', text: 'Annual draft: choose who picks first' });
   const lobby = { status: 'lobby', firstUid: 'tan', flippedBy: 'tan', picks: [], keys: [], total: 60 };
-  assert.equal(leagueGlance({ league, uid: 'dan', draft: lobby }).text, 'Annual draft: Tanner picks first. Your turn to start it');
-  assert.equal(leagueGlance({ league, uid: 'tan', draft: lobby }).text, 'Annual draft: you pick first. Waiting for Daniel to start');
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: lobby, now: JAN10 }).text, 'Annual draft: Tanner picks first. Your turn to start it');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: lobby, now: JAN10 }).text, 'Annual draft: you pick first. Waiting for Daniel to start');
   // Pick 1 is Daniel's, picks 2 and 3 Tanner's.
-  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: draftAt(0) }),
+  assert.deepEqual(leagueGlance({ league, uid: 'dan', draft: draftAt(0), now: JAN10 }),
     { tone: 'mine', target: 'draft', text: 'Annual draft: your pick (pick 1 of 60)' });
-  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1) }).text, "Annual draft: Tanner's pick (pick 2 of 60)");
-  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1) }).tone, 'wait');
-  assert.equal(leagueGlance({ league, uid: 'tan', draft: draftAt(2, { undo: { by: 'dan' } }) }).text, 'Annual draft: Daniel asked to undo a pick');
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1), now: JAN10 }).text, "Annual draft: Tanner's pick (pick 2 of 60)");
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: draftAt(1), now: JAN10 }).tone, 'wait');
+  assert.equal(leagueGlance({ league, uid: 'tan', draft: draftAt(2, { undo: { by: 'dan' }, now: JAN10 }) }).text, 'Annual draft: Daniel asked to undo a pick');
 });
 
 test('after the draft: transfer window, then the score', () => {
@@ -113,4 +115,10 @@ test('the next Grand Tour: countdown to the Giro, then each race in turn', async
   assert.equal(nextGrandTour(races, Date.UTC(2027, 9, 1)).title, 'The 2027 Grand Tours are complete');
   assert.equal(GT_POINTS.stage.length, 12);
   assert.equal(GT_POINTS.stage[0] + GT_POINTS.gc[0] + GT_POINTS.jersey[0], 64);
+});
+
+test('after the Annual draft locks (Jan 18), an unfinished draft says nothing', () => {
+  const league = { memberIds: ['dan', 'tan'], members: { dan: { name: 'Daniel' }, tan: { name: 'Tanner' } }, games: { annual: true } };
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: null, now: Date.UTC(2027, 0, 18) }), null);
+  assert.equal(leagueGlance({ league, uid: 'dan', draft: null, now: Date.UTC(2027, 0, 17, 23) }).text, 'Annual draft: choose who picks first');
 });

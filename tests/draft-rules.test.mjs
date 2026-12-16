@@ -19,7 +19,8 @@ let env;
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-velodraft',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+    // Annual drafts lock on Jan 18, 2027; these tests run any time.
+    firestore: { rules: readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 1, 18)', 'timestamp.date(2100, 1, 1)') },
   });
 });
 after(async () => { await env.cleanup(); });

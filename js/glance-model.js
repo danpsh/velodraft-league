@@ -3,6 +3,7 @@
 import { describeDraft } from './draft-model.js';
 import { openWindow, swapsUsed, SWAPS_PER_WINDOW } from './transfer-model.js';
 import { gtCalendar, draftWindowState, racePhase, openRestDay, GT_GAMES } from './gt-model.js';
+import { annualDraftOpen } from './season-model.js';
 
 const day = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -18,6 +19,8 @@ export function leagueGlance({ league, uid, draft, transfers = null, score = nul
   const nameOf = (id) => (id === uid ? 'You' : ((league.members && league.members[id] && league.members[id].name) || 'Your friend'));
   const other = league.memberIds.find((id) => id !== uid);
 
+  // After the lock, a league without a finished draft sits the Annual out.
+  if ((!draft || draft.status !== 'done') && !annualDraftOpen(now)) return null;
   if (!draft) return { tone: 'mine', target: 'draft', text: 'Annual draft: choose who picks first' };
   const v = describeDraft(draft, league, uid);
   if (v.status === 'lobby') {
