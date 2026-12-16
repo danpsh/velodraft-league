@@ -41,7 +41,7 @@ export function flipCoin(memberIds, random = Math.random) {
 }
 
 // The draft document written by the first coin flip.
-export function buildLobby({ gameId, firstUid, uid, now }) {
+export function buildLobby({ gameId, firstUid, uid, now, excluded = [] }) {
   return {
     game: gameId,
     status: 'lobby',
@@ -50,9 +50,30 @@ export function buildLobby({ gameId, firstUid, uid, now }) {
     total: totalPicks(gameId),
     picks: [],
     keys: [],
+    excluded: draftList(excluded),
     createdAt: now,
     updatedAt: now,
   };
+}
+
+// The riders a draft can leave out, chosen in the draft room before it
+// starts. Only Pogačar for now; the database checks the same list.
+export const DRAFT_LEAVE_OUT = [{ key: 'tadej pogacar', name: 'Tadej Pogačar' }];
+export function draftList(keys) {
+  const wanted = new Set(keys || []);
+  return DRAFT_LEAVE_OUT.map((r) => r.key).filter((k) => wanted.has(k));
+}
+
+// Everyone left out of a draft: by the league (older leagues chose when they
+// were created) or in the draft room.
+export function leftOutKeys(league, draft) {
+  return new Set([...((league && league.excluded) || []), ...((draft && draft.excluded) || [])]);
+}
+
+// Changing the draft list in the lobby. It counts as a flip: whoever changes
+// it can't then start the draft alone.
+export function buildDraftList({ uid, now, excluded }) {
+  return { excluded: draftList(excluded), flippedBy: uid, updatedAt: now };
 }
 
 // A later flip, while still in the lobby.
@@ -78,7 +99,7 @@ export function pickProblem(draft, league, uid, rider) {
   if (!key) return 'Choose a rider.';
   if (name.length > 80) return 'That name is too long.';
   if (draft.keys.includes(key)) return `${name} has already been drafted.`;
-  if ((league.excluded || []).includes(key)) return `${name} is left out of this league.`;
+  if (leftOutKeys(league, draft).has(key)) return `${name} is left out of this draft.`;
   return null;
 }
 

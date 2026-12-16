@@ -2153,3 +2153,4 @@ body.board-big { overflow: hidden; }
   .game-card__name { font-size: 18px; }
 }
 @media (max-width: 340px) { .game-cards { grid-template-columns: minmax(0, 1fr); } }
+.draft-lobby__wide { grid-column: 1 / -1; }

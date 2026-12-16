@@ -2,7 +2,7 @@
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
 import {
-  GAMES, LIMITS, SEASON, EXCLUDABLE_RIDERS, cleanName, validateLeagueInput, autoLeagueName,
+  GAMES, LIMITS, SEASON, cleanName, validateLeagueInput, autoLeagueName,
 } from './league-model.js';
 import {
   el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav, mainTabs,
@@ -27,8 +27,9 @@ const GAME_DATES = {
   annual: 'Optional · 60 races · draft Jan 8 – 17',
 };
 
-// One short screen: your name, what you'll play, the draft list, and (tucked
-// away) an optional league name. Nothing is ticked for you.
+// One short screen: your name, what you'll play, and (tucked away) an
+// optional league name. Nothing is ticked for you. Who is left out of a
+// draft (Pogačar) is chosen in the draft room.
 function form(user) {
   const problems = el('div');
   const managerName = el('input', {
@@ -51,10 +52,6 @@ function form(user) {
     const box = el('input', { type: 'checkbox', name: 'games', value: game.id });
     return { game, box };
   });
-  const excludeBoxes = EXCLUDABLE_RIDERS.map((rider) => {
-    const box = el('input', { type: 'checkbox', name: 'excluded', value: rider.key });
-    return { rider, box };
-  });
   const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
   // A problem shows next to the field it is about.
   const nameProblem = el('div');
@@ -74,14 +71,6 @@ function form(user) {
         el('label', { class: `game-card game-card--${game.id}` }, box,
           el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.short),
           el('span', { class: 'game-card__when' }, GAME_DATES[game.id]))))),
-    el('fieldset', { class: 'fieldset' },
-      el('legend', {}, 'Draft list'),
-      el('div', { class: 'checks' }, excludeBoxes.map(({ rider, box }) =>
-        el('label', { class: 'check' }, box,
-          el('span', {},
-            el('span', { class: 'check__name' }, `Leave out ${rider.name}`),
-            el('span', { class: 'check__note' }, 'He scored far more than anyone last season, so whoever picks first could start well ahead.'))))),
-      el('p', { class: 'field__hint' }, 'Set when you create the league.')),
     el('details', { class: 'setup-more' },
       el('summary', {}, 'League name', el('span', { class: 'setup-more__summary' }, 'optional')),
       el('div', { class: 'field' },
@@ -99,7 +88,8 @@ function form(user) {
       leagueName: cleanName(leagueName.value, LIMITS.leagueName) || autoLeagueName(managerName.value),
       managerName: cleanName(managerName.value, LIMITS.managerName),
       games: Object.fromEntries(boxes.map(({ game, box }) => [game.id, box.checked])),
-      excluded: excludeBoxes.filter(({ box }) => box.checked).map(({ rider }) => rider.key),
+      // Who is left out is chosen in each draft room, not here.
+      excluded: [],
     };
     const problem = validateLeagueInput(input);
     [problems, nameProblem, managerProblem, gamesProblem].forEach((host) => render(host));

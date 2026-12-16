@@ -7,7 +7,7 @@ import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
 import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
-  buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
+  buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin, buildDraftList,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
 
@@ -100,19 +100,24 @@ export function watchDraft(leagueId, gameId, onChange, onError) {
 }
 
 // Flips the coin for first pick. The first flip also creates the draft.
-export async function flipForFirstPick(league, gameId, user) {
+export async function flipForFirstPick(league, gameId, user, excluded = []) {
   const ref = draftRef(league.id, gameId);
   const firstUid = flipCoin(league.memberIds);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
     const now = serverTimestamp();
     if (!snapshot.exists()) {
-      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now }));
+      transaction.set(ref, buildLobby({ gameId, firstUid, uid: user.uid, now, excluded }));
     } else {
       transaction.update(ref, buildFlip({ firstUid, uid: user.uid, now }));
     }
   });
   return firstUid;
+}
+
+// Changes who is left out of a draft, in the lobby, before it starts.
+export async function setDraftList(leagueId, gameId, user, excluded) {
+  await updateDoc(draftRef(leagueId, gameId), buildDraftList({ uid: user.uid, now: serverTimestamp(), excluded }));
 }
 
 export async function startDraft(leagueId, gameId) {

@@ -239,7 +239,7 @@ function show(league, user, annualDraft) {
       annualGame ? el('section', { class: 'card' },
         el('p', { class: 'card__label' }, playsGt ? 'Also: the season-long Annual League' : 'Annual League'),
         el('ul', { class: 'game-list' }, gameRow(annualGame, league, view, annualDraft))) : null,
-      el('p', { class: 'field__hint' }, excludedSummary(league) || 'Every rider can be drafted in this league.')),
+      excludedSummary(league) ? el('p', { class: 'field__hint' }, excludedSummary(league)) : null),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 
   if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());

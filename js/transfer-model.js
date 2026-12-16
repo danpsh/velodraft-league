@@ -83,7 +83,7 @@ export function swapProblem({ draft, transfers, league, uid, out, incoming, now 
   if (!key) return 'Choose a rider to bring in.';
   if (name.length > 80) return 'That name is too long.';
   if (key === out.key) return 'Choose a different rider to bring in.';
-  if ((league.excluded || []).includes(key)) return `${name} is left out of this league.`;
+  if ((league.excluded || []).includes(key) || ((draft && draft.excluded) || []).includes(key)) return `${name} is left out of this league.`;
   if (holders.has(key)) return `${holders.get(key).name} is already on a roster.`;
   return null;
 }

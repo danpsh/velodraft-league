@@ -3,11 +3,11 @@
 // together or spread over a few days.
 import { watchUser } from './firebase.js';
 import {
-  getLeague, watchDraft, flipForFirstPick, startDraft, makePick, requestUndo, clearUndo, approveUndo,
+  getLeague, watchDraft, flipForFirstPick, startDraft, makePick, requestUndo, clearUndo, approveUndo, setDraftList,
 } from './data.js';
 import { loadRiderPool } from './feed.js';
-import { describeLeague, excludedRiders, SEASON } from './league-model.js';
-import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp } from './draft-model.js';
+import { describeLeague, SEASON } from './league-model.js';
+import { describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp, DRAFT_LEAVE_OUT, leftOutKeys } from './draft-model.js';
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -43,6 +43,7 @@ const state = {
   queue: [],          // rider keys you starred, in the order you want them (this browser only)
   big: false,          // the board fills the screen
   forceTyped: false,   // the player chose to draft a typed name despite close matches
+  leaveOut: [],        // riders ticked to leave out, before the first coin flip
 };
 
 // Your queue lives in this browser only, per league: a light convenience,
@@ -111,7 +112,7 @@ async function flip() {
   if (state.busy) return;
   state.busy = true; paint();
   try {
-    await flipForFirstPick(state.league, GAME, state.user);
+    await flipForFirstPick(state.league, GAME, state.user, state.leaveOut);
     say(null);
   } catch (error) {
     say(friendlyError(error) || 'Could not flip the coin.');
@@ -296,6 +297,48 @@ function paintUndo(v) {
     el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: cancelUndo }, 'Decline')));
 }
 
+// "Draft list": who is left out of this draft. Set in the lobby by either
+// player; once the draft starts it is fixed. Leagues that chose when they
+// were created show their choice, fixed.
+function draftListCard(v) {
+  const byLeague = new Set(state.league.excluded || []);
+  const inLobby = v.status === 'lobby';
+  const chosen = inLobby ? new Set((state.draft && state.draft.excluded) || []) : new Set(state.leaveOut);
+  const rows = DRAFT_LEAVE_OUT.map((rider) => {
+    const fixed = byLeague.has(rider.key);
+    const box = el('input', { type: 'checkbox', name: 'leave-out', value: rider.key, checked: fixed || chosen.has(rider.key), disabled: fixed || state.busy });
+    box.addEventListener('change', () => changeList(rider.key, box.checked));
+    return el('label', { class: 'check' }, box,
+      el('span', {},
+        el('span', { class: 'check__name' }, `Leave out ${rider.name}`),
+        el('span', { class: 'check__note' }, fixed
+          ? 'Left out of this league when it was created.'
+          : 'He scored far more than anyone last season, so whoever picks first could start well ahead.')));
+  });
+  return el('section', { class: 'card' },
+    el('p', { class: 'card__label' }, 'Draft list'),
+    el('div', { class: 'checks' }, rows),
+    el('p', { class: 'field__hint' }, inLobby
+      ? 'Either of you can change this until the draft starts. Changing it means the other player starts the draft.'
+      : 'Choose before you flip. Either of you can change it until the draft starts.'));
+}
+
+async function changeList(key, on) {
+  const next = new Set(state.draft && state.draft.status === 'lobby' ? (state.draft.excluded || []) : state.leaveOut);
+  if (on) next.add(key); else next.delete(key);
+  if (!state.draft || state.draft.status !== 'lobby') { state.leaveOut = [...next]; return; }
+  if (state.busy) return;
+  state.busy = true; paint();
+  try {
+    await setDraftList(state.league.id, GAME, state.user, [...next]);
+    say(null);
+  } catch (error) {
+    say(friendlyError(error) || 'Could not change the draft list.');
+  } finally {
+    state.busy = false; paint();
+  }
+}
+
 function paintLobby(v) {
   if (v.status === 'live' || v.status === 'done') { render(ui.lobby); return; }
   const each = PICKS_EACH[GAME];
@@ -319,7 +362,8 @@ function paintLobby(v) {
         el('p', { class: 'card__text' },
           `Flip a coin to decide. ${opponent ? opponent.name : 'Your friend'} then starts the draft, or flips again.`),
         el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: flip }, 'Flip a coin')),
-      el('section', { class: 'card' },
+      draftListCard(v),
+      el('section', { class: 'card draft-lobby__wide' },
         el('p', { class: 'card__label' }, 'How the draft works'),
         el('ul', { class: 'fair-list draft-lobby__rules' },
           el('li', {}, `${each} riders each, from the same list. Riders are sorted by last season's points.`),
@@ -344,9 +388,11 @@ function paintLobby(v) {
       el('div', { class: 'form-actions' },
         nudgeButton('start', v),
         el('button', { class: 'btn btn--small', type: 'button', disabled: state.busy, onclick: flip }, 'Flip again')));
-  render(ui.lobby, el('section', { class: 'card' },
-    el('p', { class: 'card__label' }, `Coin flip by ${nameOf(v.flippedBy)}`),
-    result, order, actions));
+  render(ui.lobby, el('div', { class: 'draft-lobby' },
+    el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, `Coin flip by ${nameOf(v.flippedBy)}`),
+      result, order, actions),
+    draftListCard(v)));
 }
 
 const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
@@ -357,8 +403,12 @@ function paintRiders(v) {
   ui.shortToggle.setAttribute('aria-pressed', String(state.onlyShortlist));
   ui.shortToggle.textContent = `★ My queue${state.queue.length ? ` (${state.queue.length})` : ''}`;
   const query = riderKey(state.search);
-  const leftOut = new Set(state.league.excluded || []);
-  const open = state.pool.filter((r) => !v.taken.has(r.key)
+  const leftOut = leftOutKeys(state.league, state.draft);
+  // Riders left out in the draft room drop out of the ranking too.
+  const ranked = state.draft && (state.draft.excluded || []).length
+    ? state.pool.filter((r) => !leftOut.has(r.key)).map((r, i) => ({ ...r, rank: i + 1 }))
+    : state.pool;
+  const open = ranked.filter((r) => !v.taken.has(r.key)
     && (!state.team || r.team === state.team)
     && (!state.onlyShortlist || queued(r.key)));
   // The queue view lists your riders in your order, numbered 1, 2, 3…
@@ -389,7 +439,7 @@ function paintRiders(v) {
   const known = state.pool.some((r) => r.key === query);
   const isTeam = Boolean(query) && state.pool.some((r) => r.teamKey && r.teamKey.includes(query));
   if (leftOut.has(query)) {
-    extras.push(el('p', { class: 'field__hint' }, `${excludedRiders(state.league).find((r) => r.key === query).name} is left out of this league.`));
+    extras.push(el('p', { class: 'field__hint' }, `${DRAFT_LEAVE_OUT.find((r) => r.key === query).name} is left out of this draft.`));
   } else if (typed.length >= 3 && !known && !isTeam) {
     // Before offering a name that is not on the list, suggest listed riders
     // it is close to: a misspelt pick would never score.
@@ -418,7 +468,7 @@ function paintRiders(v) {
     }
   }
   if (!query && leftOut.size) {
-    extras.push(el('p', { class: 'field__hint' }, `Left out of this league: ${excludedRiders(state.league).map((r) => r.name).join(', ')}.`));
+    extras.push(el('p', { class: 'field__hint' }, `Left out of this draft: ${DRAFT_LEAVE_OUT.filter((r) => leftOut.has(r.key)).map((r) => r.name).join(', ')}.`));
   }
   if (!matches.length && !extras.length) {
     let empty = query ? 'No riders match that search.' : 'No riders left on the list.';

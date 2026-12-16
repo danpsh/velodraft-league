@@ -9,7 +9,7 @@ import {
 } from 'firebase/firestore';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickerFor, totalPicks,
-  buildUndoRequest, buildUndoClear, buildUndoApprove,
+  buildUndoRequest, buildUndoClear, buildUndoApprove, buildDraftList,
 } from '../js/draft-model.js';
 
 const GAMES = { annual: true, giro: true, tour: true, vuelta: true };
@@ -320,4 +320,26 @@ test('drafts cannot be deleted, and one league cannot touch another league\'s dr
   await assertFails(getDoc(draftDoc(dbFor('dan'), 'L9')));
   await assertFails(updateDoc(draftDoc(dbFor('dan'), 'L9'), buildStart({ now: serverTimestamp() })));
   await assertFails(getDoc(draftDoc(dbFor('eve'), 'L1')));
+});
+
+test('the draft room can leave Pogačar out: at the flip, or changed in the lobby', async () => {
+  const withOut = buildLobby({ gameId: 'annual', firstUid: 'dan', uid: 'dan', now: serverTimestamp(), excluded: ['tadej pogacar'] });
+  await assertSucceeds(setDoc(draftDoc(dbFor('dan')), withOut));
+  // Only riders on the list can be left out, and only as yourself.
+  await assertFails(updateDoc(draftDoc(dbFor('tan')), { excluded: ['remco evenepoel'], flippedBy: 'tan', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(draftDoc(dbFor('tan')), { excluded: [], flippedBy: 'dan', updatedAt: serverTimestamp() }));
+  // Tanner lets him back in; that counts as his flip, so Dan has to start.
+  await assertSucceeds(updateDoc(draftDoc(dbFor('tan')), buildDraftList({ uid: 'tan', now: serverTimestamp(), excluded: [] })));
+  await assertFails(start('tan'));
+  await assertSucceeds(updateDoc(draftDoc(dbFor('dan')), buildDraftList({ uid: 'dan', now: serverTimestamp(), excluded: ['tadej pogacar'] })));
+  await assertSucceeds(start('tan'));
+  // Once the draft has started the list is fixed, and he can't be picked.
+  await assertFails(updateDoc(draftDoc(dbFor('dan')), buildDraftList({ uid: 'dan', now: serverTimestamp(), excluded: [] })));
+  await assertFails(pick('dan', 'Tadej Pogačar'));
+  await assertSucceeds(pick('dan', 'Remco Evenepoel'));
+});
+
+test('a draft that leaves nobody out can pick him', async () => {
+  await liveDraft();
+  await assertSucceeds(pick('dan', 'Tadej Pogačar'));
 });

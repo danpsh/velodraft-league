@@ -138,3 +138,12 @@ test('a league named for its players: "Daniel vs …", then "Daniel vs Tanner"',
   assert.equal(leagueTitle(two), 'Daniel vs Tanner');
   assert.equal(leagueTitle({ name: 'Office Cup', members: two.members }), 'Office Cup');
 });
+
+test('who is left out of a draft: the league\'s choice plus the draft room\'s', async () => {
+  const { leftOutKeys, draftList, buildDraftList } = await import('../js/draft-model.js');
+  assert.deepEqual([...leftOutKeys({ excluded: ['tadej pogacar'] }, null)], ['tadej pogacar']);
+  assert.deepEqual([...leftOutKeys({}, { excluded: ['tadej pogacar'] })], ['tadej pogacar']);
+  assert.equal(leftOutKeys({}, {}).size, 0);
+  assert.deepEqual(draftList(['remco evenepoel', 'tadej pogacar']), ['tadej pogacar']);
+  assert.deepEqual(buildDraftList({ uid: 'u', now: 1, excluded: ['x'] }), { excluded: [], flippedBy: 'u', updatedAt: 1 });
+});

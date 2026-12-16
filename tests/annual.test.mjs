@@ -146,8 +146,8 @@ test('picks build up a draft, refuse repeats and wrong turns, and finish it', ()
 test('a rider the league left out cannot be drafted, however the name is typed', () => {
   const league = { memberIds: ['dan', 'tan'], excluded: ['tadej pogacar'] };
   const draft = { ...buildLobby({ gameId: 'annual', firstUid: 'dan', uid: 'dan', now: 0 }), status: 'live' };
-  assert.match(pickProblem(draft, league, 'dan', { name: 'Tadej Pogačar' }), /left out of this league/);
-  assert.match(pickProblem(draft, league, 'dan', { name: 'tadej  POGACAR' }), /left out of this league/);
+  assert.match(pickProblem(draft, league, 'dan', { name: 'Tadej Pogačar' }), /left out of this draft/);
+  assert.match(pickProblem(draft, league, 'dan', { name: 'tadej  POGACAR' }), /left out of this draft/);
   assert.equal(pickProblem(draft, league, 'dan', { name: 'Remco Evenepoel' }), null);
   assert.equal(pickProblem(draft, { memberIds: ['dan', 'tan'] }, 'dan', { name: 'Tadej Pogačar' }), null);
 });
