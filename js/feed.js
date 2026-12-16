@@ -1,5 +1,6 @@
 // The shared results feed and rider pool: the same for every league.
-import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL } from './config.js';
+import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL, GT_FEED_URL } from './config.js';
+import { stagesSoFar } from './gt-model.js';
 import { mergeRiderPool } from './draft-model.js';
 import { readSheets, readFirstSheet, rowsToObjects } from './xlsx.js';
 
@@ -71,4 +72,22 @@ export function loadRaceCalendar() {
     calendarPromise.catch(() => { calendarPromise = null; });
   }
   return calendarPromise;
+}
+
+const gtPromises = {};
+
+// One Grand Tour's start list and the stages raced so far. Before the start
+// list is published there is no file: that is an empty start list, not an
+// error. Stages dated today or later are left out until their day is over.
+export function loadGtFeed(game) {
+  if (!gtPromises[game]) {
+    gtPromises[game] = fetch(GT_FEED_URL(game), { cache: 'no-cache' }).then(async (response) => {
+      if (response.status === 404) return { startlist: [], stages: [] };
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${GT_FEED_URL(game)}`);
+      const feed = await response.json();
+      return { ...feed, startlist: feed.startlist || [], stages: stagesSoFar(feed.stages || []) };
+    });
+    gtPromises[game].catch(() => { delete gtPromises[game]; });
+  }
+  return gtPromises[game];
 }

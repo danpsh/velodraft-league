@@ -25,32 +25,26 @@ import {
 const MEMBERS = ['dan', 'tan'];
 let env;
 
+const D = (n) => `request.time + duration.value(${n}, 'd')`;
 const TEST_CALENDAR = `
-    function gtCal() {
-      return {
-        'giro': {
-          'opens': request.time - duration.value(1, 'd'),
-          'start': request.time + duration.value(1, 'd'),
-          'end': request.time + duration.value(24, 'd'),
-          'rests': { 'rest1': request.time + duration.value(10, 'd'), 'rest2': request.time + duration.value(17, 'd') },
-          'after': { 'rest1': 9, 'rest2': 15 }
-        },
-        'tour': {
-          'opens': request.time - duration.value(8, 'd'),
-          'start': request.time - duration.value(4, 'd'),
-          'end': request.time + duration.value(20, 'd'),
-          'rests': { 'rest1': request.time, 'rest2': request.time + duration.value(7, 'd'),
-                     'rest3': request.time + duration.value(14, 'd') },
-          'after': { 'rest1': 3, 'rest2': 9, 'rest3': 15 }
-        },
-        'vuelta': {
-          'opens': request.time - duration.value(40, 'd'),
-          'start': request.time - duration.value(37, 'd'),
-          'end': request.time - duration.value(14, 'd'),
-          'rests': { 'rest1': request.time - duration.value(28, 'd'), 'rest2': request.time - duration.value(21, 'd') },
-          'after': { 'rest1': 9, 'rest2': 15 }
-        }
-      };
+    function gtOpens(g) {
+      return g == 'giro' ? ${D(-1)} : (g == 'tour' ? ${D(-8)} : ${D(-40)});
+    }
+    function gtStart(g) {
+      return g == 'giro' ? ${D(1)} : (g == 'tour' ? ${D(-4)} : ${D(-37)});
+    }
+    function gtEnd(g) {
+      return g == 'giro' ? ${D(24)} : (g == 'tour' ? ${D(20)} : ${D(-14)});
+    }
+    function gtRest(g, w) {
+      return g == 'giro'
+          ? (w == 'rest1' ? ${D(10)} : (w == 'rest2' ? ${D(17)} : null))
+        : (g == 'tour'
+          ? (w == 'rest1' ? request.time : (w == 'rest2' ? ${D(7)} : (w == 'rest3' ? ${D(14)} : null)))
+          : (w == 'rest1' ? ${D(-28)} : (w == 'rest2' ? ${D(-21)} : null)));
+    }
+    function gtAfter(g, w) {
+      return g == 'tour' ? (w == 'rest1' ? 3 : (w == 'rest2' ? 9 : 15)) : (w == 'rest1' ? 9 : 15);
     }
 `;
 

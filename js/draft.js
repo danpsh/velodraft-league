@@ -1,11 +1,15 @@
-// Annual draft room. Both players see the same draft, live. A pick can be
-// made whenever it is your turn, so the draft works with both players online
-// together or spread over a few days.
+// Draft room for the Annual League (draft.html?league=ID) and the Grand
+// Tours (draft.html?league=ID&game=giro). Both players see the same draft,
+// live. A pick can be made whenever it is your turn, so the draft works with
+// both players online together or spread over a few days. A Grand Tour draft
+// is made from the race's start list, in the three days before stage 1.
 import { watchUser } from './firebase.js';
 import {
   getLeague, watchDraft, saveDraftSetup, startDraft, makePick, requestUndo, clearUndo, approveUndo,
 } from './data.js';
-import { loadRiderPool } from './feed.js';
+import { loadRiderPool, loadGtFeed } from './feed.js';
+import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
+import { dateRange } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
 import {
   describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp, DRAFT_LEAVE_OUT, leftOutKeys,
@@ -17,12 +21,17 @@ import {
   riderRow, riderListHead, leagueNav, setTabBadge,
 } from './ui.js';
 
-const GAME = 'annual';
-const GAME_NAME = 'Annual League';
+const params = new URLSearchParams(location.search);
+const GAME = isGrandTour(params.get('game')) ? params.get('game') : 'annual';
+const IS_GT = GAME !== 'annual';
+const CAL = IS_GT ? gtCalendar(GAME) : null;
+const GAME_NAME = IS_GT ? CAL.name : 'Annual League';
 const app = document.getElementById('app');
-const leagueId = new URLSearchParams(location.search).get('league');
+const leagueId = params.get('league');
 const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
-const dashboardHref = `annual.html?league=${encodeURIComponent(leagueId || '')}`;
+const dashboardHref = IS_GT
+  ? `gt.html?league=${encodeURIComponent(leagueId || '')}&game=${GAME}`
+  : `annual.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
 const state = {
@@ -32,6 +41,8 @@ const state = {
   draft: undefined, // undefined = not loaded yet, null = no setup sent yet
   pool: [],
   poolError: false,
+  poolLoaded: false,
+  window: 'open',     // Grand Tours: 'soon', 'open' or 'closed' (see gt-model)
   search: '',
   tab: 'riders',
   armed: null,      // key of the rider whose Draft button was tapped once
@@ -380,6 +391,24 @@ function paintLobby(v) {
     return;
   }
 
+  if (IS_GT && state.window !== 'open') {
+    const when = dateRange(new Date(CAL.draftOpens).toISOString().slice(0, 10));
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, state.window === 'soon' ? 'Not open yet' : 'Draft closed'),
+      el('p', { class: 'card__text' }, state.window === 'soon'
+        ? `The ${CAL.short} draft opens ${when}, three days before stage 1, once the start list is out. It closes when stage 1 starts on ${dateRange(CAL.start)}.`
+        : `The ${CAL.short} draft closed when stage 1 started, so this league sits out the ${CAL.short}.`),
+      el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
+  if (IS_GT && state.poolLoaded && !state.pool.length) {
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Waiting for the start list'),
+      el('p', { class: 'card__text' }, `The ${CAL.short} draft opens as soon as the start list is published. Check back soon: it closes when stage 1 starts on ${dateRange(CAL.start)}.`),
+      el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
+
   let action;
   if (v.status === 'none') {
     action = el('section', { class: 'card draft-agree' },
@@ -404,11 +433,14 @@ function paintLobby(v) {
       el('section', { class: 'card' },
         el('p', { class: 'card__label' }, 'How the draft works'),
         el('ul', { class: 'fair-list draft-lobby__rules' },
-          el('li', {}, `${each} riders each, from the same list. Riders are sorted by last season's points.`),
+          el('li', {}, IS_GT
+            ? `${each} riders each, from the ${CAL.short} start list. Riders are sorted by last season's points.`
+            : `${each} riders each, from the same list. Riders are sorted by last season's points.`),
+          IS_GT ? el('li', {}, `The draft closes when stage 1 starts on ${dateRange(CAL.start)}: finish it before then.`) : null,
           el('li', {}, 'Pick whenever it is your turn: you don’t both need to be online. A pick is final once you confirm it.'),
           el('li', {}, 'Star riders to build your queue, so you are ready when you are on the clock.'),
           el('li', {}, 'Undo the last pick only if your friend agrees.')),
-        el('p', { class: 'field__hint' }, el('a', { href: 'rules.html#season' }, 'All the rules'))))));
+        el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#grand-tours' : 'rules.html#season' }, 'All the rules'))))));
 }
 
 const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
@@ -708,6 +740,18 @@ function build() {
   }
 }
 
+// A Grand Tour's riders: its start list, ranked by last season's points (from
+// the Annual rider pool). Riders who scored nothing keep the start list order.
+async function gtPool() {
+  const [feed, annual] = await Promise.all([loadGtFeed(GAME), loadRiderPool().catch(() => null)]);
+  const scored = new Map(((annual && annual.riders) || []).map((r) => [riderKey(r.name), r]));
+  const riders = feed.startlist.map((r, i) => {
+    const s = scored.get(riderKey(r.name));
+    return { name: r.name, team: r.team || (s && s.team) || '', pts: (s && s.pts) || 0, wins: (s && s.wins) || 0, order: i };
+  }).sort((a, b) => b.pts - a.pts || a.order - b.order);
+  return { basedOn: annual ? annual.basedOn : '', riders };
+}
+
 async function open(user) {
   render(app, loading('Opening the draft room'));
   try {
@@ -724,13 +768,15 @@ async function open(user) {
     }
     state.user = user;
     state.league = league;
-    leagueNav(league, user.uid, 'draft');
+    leagueNav(league, user.uid, 'draft', { game: GAME });
+    state.window = IS_GT ? draftWindowState(GAME) : 'open';
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
     build();
 
-    loadRiderPool()
+    (IS_GT ? gtPool() : loadRiderPool())
       .then((pool) => {
+        state.poolLoaded = true;
         // Riders the league left out are dropped before ranking.
         const leftOut = new Set(league.excluded || []);
         state.pool = pool.riders
@@ -743,7 +789,7 @@ async function open(user) {
         render(ui.teamFilter, el('option', { value: '' }, 'All teams'), teams.map((t) => el('option', { value: t }, t)));
         paint();
       })
-      .catch((error) => { console.error(error); state.poolError = true; paint(); });
+      .catch((error) => { console.error(error); state.poolError = true; state.poolLoaded = true; paint(); });
 
     if (stopWatching) stopWatching();
     stopWatching = watchDraft(league.id, GAME,

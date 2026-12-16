@@ -224,15 +224,21 @@ const GT_STARTS = { giro: 'May 8', tour: 'Jul 2', vuelta: 'Sep 4' };
 // The panel inside a league: its competitions in the switch, the matchup
 // chip, and the Annual League's pages as tabs. `current` is the page's tab id:
 // 'league', 'draft', 'dashboard' or 'transfers'.
-export function leagueNav(league, uid, current, { note = '' } = {}) {
+export function leagueNav(league, uid, current, { note = '', game = 'annual' } = {}) {
   const view = describeLeague(league, uid);
   const id = encodeURIComponent(league.id);
-  const onAnnual = current !== 'league';
+  const onGame = current !== 'league' && current !== 'chat';
   const segments = view.games.map((g) => (g.id === 'annual'
-    ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual, title: 'The season-long Annual League' }
-    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_STARTS[g.id] || 'Soon', title: 'Starts ' + (GT_STARTS[g.id] || 'soon') + '. The draft runs in the three days before stage 1, once the start list is published.' }));
+    ? { label: g.short, href: `annual.html?league=${id}`, active: onGame && game === 'annual', title: 'The season-long Annual League' }
+    : { label: g.short, href: `gt.html?league=${id}&game=${g.id}`, active: onGame && game === g.id, title: `${g.name}: starts ${GT_STARTS[g.id] || 'soon'}. The draft runs in the three days before stage 1.` }));
   const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
-  if (!view.isPending && league.games && league.games.annual) {
+  if (!view.isPending && game !== 'annual' && league.games && league.games[game]) {
+    tabs.push(
+      { id: 'draft', label: 'Draft room', href: `draft.html?league=${id}&game=${game}`, active: current === 'draft' },
+      { id: 'dashboard', label: 'Dashboard', href: `gt.html?league=${id}&game=${game}`, active: current === 'dashboard' },
+      { id: 'transfers', label: 'Swaps', href: `gt-swaps.html?league=${id}&game=${game}`, active: current === 'transfers' },
+    );
+  } else if (!view.isPending && league.games && league.games.annual) {
     tabs.push(
       { id: 'draft', label: 'Draft room', href: `draft.html?league=${id}`, active: current === 'draft' },
       { id: 'dashboard', label: 'Dashboard', href: `annual.html?league=${id}`, active: current === 'dashboard' },

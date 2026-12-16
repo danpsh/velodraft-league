@@ -54,39 +54,47 @@ service cloud.firestore {
     }
 
     // The 2027 Grand Tour calendar (js/gt-model.js has the same dates):
-    //   opens   the draft window opens (00:00 UTC, three days before)
-    //   start   stage 1 starts, which closes the draft (10:00 UTC)
-    //   end     the day after the last stage
-    //   rests   each rest day (00:00 UTC); its swap window runs from 20:00
-    //           UTC the evening before to 10:00 UTC on the next stage day
-    //   after   the stage each rest day follows
+    //   gtOpens  the draft window opens (00:00 UTC, three days before)
+    //   gtStart  stage 1 starts, which closes the draft (10:00 UTC)
+    //   gtEnd    the day after the last stage
+    //   gtRest   each rest day (00:00 UTC); its swap window runs from 20:00
+    //            UTC the evening before to 10:00 UTC on the next stage day
+    //   gtAfter  the stage each rest day follows
     // The rules tests swap this whole block for dates around the test's time.
+    // Each is a small function so a rule only works out the date it needs.
     // GT-CALENDAR-START
-    function gtCal() {
-      return {
-        'giro': {
-          'opens': timestamp.date(2027, 5, 5),
-          'start': timestamp.date(2027, 5, 8) + duration.value(10, 'h'),
-          'end': timestamp.date(2027, 5, 31),
-          'rests': { 'rest1': timestamp.date(2027, 5, 17), 'rest2': timestamp.date(2027, 5, 24) },
-          'after': { 'rest1': 9, 'rest2': 15 }
-        },
-        'tour': {
-          'opens': timestamp.date(2027, 6, 29),
-          'start': timestamp.date(2027, 7, 2) + duration.value(10, 'h'),
-          'end': timestamp.date(2027, 7, 26),
-          'rests': { 'rest1': timestamp.date(2027, 7, 5), 'rest2': timestamp.date(2027, 7, 12),
-                     'rest3': timestamp.date(2027, 7, 19) },
-          'after': { 'rest1': 3, 'rest2': 9, 'rest3': 15 }
-        },
-        'vuelta': {
-          'opens': timestamp.date(2027, 9, 1),
-          'start': timestamp.date(2027, 9, 4) + duration.value(10, 'h'),
-          'end': timestamp.date(2027, 9, 27),
-          'rests': { 'rest1': timestamp.date(2027, 9, 13), 'rest2': timestamp.date(2027, 9, 20) },
-          'after': { 'rest1': 9, 'rest2': 15 }
-        }
-      };
+    function gtDay(y, m, d) {
+      return timestamp.date(y, m, d);
+    }
+
+    function gtOpens(g) {
+      return g == 'giro' ? gtDay(2027, 5, 5) : (g == 'tour' ? gtDay(2027, 6, 29) : gtDay(2027, 9, 1));
+    }
+
+    function gtStart(g) {
+      return (g == 'giro' ? gtDay(2027, 5, 8) : (g == 'tour' ? gtDay(2027, 7, 2) : gtDay(2027, 9, 4)))
+        + duration.value(10, 'h');
+    }
+
+    function gtEnd(g) {
+      return g == 'giro' ? gtDay(2027, 5, 31) : (g == 'tour' ? gtDay(2027, 7, 26) : gtDay(2027, 9, 27));
+    }
+
+    // The rest day `w` ('rest1', 'rest2', 'rest3'), or null if the race has
+    // no such rest day.
+    function gtRest(g, w) {
+      return g == 'giro'
+          ? (w == 'rest1' ? gtDay(2027, 5, 17) : (w == 'rest2' ? gtDay(2027, 5, 24) : null))
+        : (g == 'tour'
+          ? (w == 'rest1' ? gtDay(2027, 7, 5) : (w == 'rest2' ? gtDay(2027, 7, 12) : (w == 'rest3' ? gtDay(2027, 7, 19) : null)))
+          : (w == 'rest1' ? gtDay(2027, 9, 13) : (w == 'rest2' ? gtDay(2027, 9, 20) : null)));
+    }
+
+    // The stage each rest day follows.
+    function gtAfter(g, w) {
+      return g == 'tour'
+        ? (w == 'rest1' ? 3 : (w == 'rest2' ? 9 : 15))
+        : (w == 'rest1' ? 9 : 15);
     }
     // GT-CALENDAR-END
 
@@ -97,7 +105,7 @@ service cloud.firestore {
     // A Grand Tour draft can only be set up and made in its window.
     function draftWindowOpen(gameId) {
       return !isGrandTour(gameId)
-        || (request.time >= gtCal()[gameId].opens && request.time < gtCal()[gameId].start);
+        || (request.time >= gtOpens(gameId) && request.time < gtStart(gameId));
     }
 
     // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
@@ -462,10 +470,10 @@ service cloud.firestore {
 
         // Whether rest day `w` of this Grand Tour is open for swaps now.
         function restOpen(w) {
-          let cal = gtCal()[gameId];
-          return w in cal.rests
-            && request.time >= cal.rests[w] - duration.value(4, 'h')
-            && request.time < cal.rests[w] + duration.value(34, 'h');
+          let day = gtRest(gameId, w);
+          return day != null
+            && request.time >= day - duration.value(4, 'h')
+            && request.time < day + duration.value(34, 'h');
         }
 
         // The rest day open now, or ''.
@@ -475,7 +483,7 @@ service cloud.firestore {
 
         // Whether the race is on (stage 1 started, the last stage not over).
         function raceOn() {
-          return request.time >= gtCal()[gameId].start && request.time < gtCal()[gameId].end;
+          return request.time >= gtStart(gameId) && request.time < gtEnd(gameId);
         }
 
         // One rest-day swap, like an Annual swap but on a rest day, taking
@@ -494,7 +502,7 @@ service cloud.firestore {
             && m.uid == request.auth.uid
             && m.window in ['rest1', 'rest2', 'rest3']
             && restOpen(m.window)
-            && m.afterStage == gtCal()[gameId].after[m.window]
+            && m.afterStage == gtAfter(gameId, m.window)
             && m.afterStage >= prev.get('lastAfter', 0)
             && d.lastAfter == m.afterStage
             && validFirst(L, m.window, prev.get('first', {}))
