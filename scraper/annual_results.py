@@ -528,6 +528,30 @@ def dump(path, html):
             print(f"    {len(links):4d} x  {where}")
             for link in links[:3]:
                 print(f"            {link}")
+    # Each results table: its size, its headers, its first rows, and any row
+    # whose rank is not a number (DNF, DNS, OTL, DSQ…).
+    tabs = [n.text(strip=True)[:20] for n in tree.css("ul.restabs a, ul.tabs a, .resTab, [data-tab]")][:20]
+    print("  tabs:", tabs)
+    for i, table in enumerate(tree.css("table")):
+        rows = (table.css_first("tbody") or table).css("tr")
+        heads = [th.text(strip=True)[:10] for th in table.css("th")][:12]
+        cls = table.attributes.get("class") or ""
+        parent = table.parent
+        holder = (parent.tag + "." + (parent.attributes.get("class") or "").replace(" ", ".")) if parent is not None else ""
+        print(f"  table {i} class={cls!r} in {holder[:60]!r}: {len(rows)} rows, headers {heads}")
+        for row in rows[:2]:
+            print("     ", " | ".join(td.text(strip=True)[:22] for td in row.css("td"))[:160])
+        odd = []
+        for row in rows:
+            cells = row.css("td")
+            if not cells:
+                continue
+            rank = cells[0].text(strip=True)
+            link = row.css_first('a[href*="rider/"]')
+            if rank and not rank.isdigit() and link:
+                odd.append(f"{rank} {link.text(strip=True)}")
+        if odd:
+            print(f"      not ranked: {len(odd)}: {odd[:12]}")
 
 
 
@@ -536,7 +560,7 @@ def probe():
     back. For finding the right address of a page; a failed try costs nothing."""
     for path in [p.strip().strip("/") for p in os.environ.get("PROBE_PATHS", "").split(",") if p.strip()]:
         try:
-            html = fetch(path, tries=1)
+            html = fetch(path, tries=3 if PATIENT_MINUTES else 1)
             if MODE == "dump":
                 dump(path, html)
                 continue
