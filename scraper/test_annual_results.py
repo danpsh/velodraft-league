@@ -244,6 +244,98 @@ def test_late_results_and_failed_pages_are_picked_up_next_run():
     assert calls == [], calls
 
 
+def gt_table(headers, ranked, extra_rows=""):
+    head = "".join(f"<th>{h}</th>" for h in headers)
+    return (f'<div class="resultCont"><table class="results"><thead><tr>{head}</tr></thead><tbody>'
+            f"{rows(ranked)}{extra_rows}</tbody></table></div>")
+
+
+def test_grand_tour_stage_page():
+    stage_h = ["Rnk", "BIB", "Rider", "Team", "UCI", "PCS"]
+    class_h = ["Rnk", "BIB", "Prev.", "▼▲", "Rider", "Team"]
+    out_rows = ('<tr><td>DNF</td><td><a href="rider/paul-double">DOUBLE Paul</a></td></tr>'
+                '<tr><td>DNS</td><td><a href="rider/stefan-kung">KÜNG Stefan</a></td></tr>'
+                '<tr><td>DF</td><td><a href="rider/finished-anyway">ANYWAY Finished</a></td></tr>')
+    html = ("<html><head><title>La Vuelta 2026 Stage 19 results</title></head><body><div>Date: 11 September 2026</div>"
+            + gt_table(stage_h, RIDERS, out_rows)
+            + gt_table(class_h + ["UCI"], list(reversed(RIDERS)))          # GC
+            + gt_table(class_h + ["Pnt"], RIDERS[2:])                      # points
+            + gt_table(class_h + ["Today"], RIDERS[4:])                    # youth
+            + gt_table(class_h + ["Pnt"], RIDERS[6:])                      # mountains
+            + gt_table(["#", "Prev", "▼▲", "Team", "Class", "Time"], [])   # teams
+            + "</body></html>")
+    gt = ar.parse_page(html)["gt"]
+    assert gt["results"] == EXPECTED[:11], gt["results"]            # only ranked riders, up to 12
+    assert gt["gc"] == list(reversed(EXPECTED))[:10], gt["gc"]
+    assert gt["points"] == EXPECTED[2:5], gt["points"]
+    assert gt["youth"] == EXPECTED[4:7], gt["youth"]
+    assert gt["mountains"] == EXPECTED[6:9], gt["mountains"]
+    assert gt["out"] == [{"name": "Paul Double", "status": "DNF"}, {"name": "Stefan Küng", "status": "DNS"}], gt["out"]
+
+
+def test_start_list_page():
+    html = ('<html><body><ul class="startlist_v4">'
+            '<li><div class="ridersCont"><div><a href="team/uae-2026">UAE Team Emirates - XRG (WT)</a></div>'
+            '<ul><li><a href="rider/tadej-pogacar">POGAČAR Tadej</a></li><li><a href="rider/joao-almeida">ALMEIDA João</a></li></ul></div></li>'
+            '<li><div class="ridersCont"><div><a href="team/burgos-2026">Burgos Burpellet BH (PRT)</a></div>'
+            '<ul><li><a href="rider/sergio-chumil">CHUMIL Sergio Geovani</a></li></ul></div></li>'
+            '</ul><ul class="ftr-list"><li><a href="rider/wout-van-aert">Wout van Aert</a></li></ul></body></html>')
+    riders = ar.parse_startlist(html)
+    assert riders == [
+        {"name": "Tadej Pogačar", "team": "UAE Team Emirates - XRG"},
+        {"name": "João Almeida", "team": "UAE Team Emirates - XRG"},
+        {"name": "Sergio Chumil", "team": "Burgos Burpellet BH"},
+    ], riders
+
+
+def test_grand_tour_feed_start_list_and_neutralised_stage():
+    """A short Grand Tour: the start list is fetched once a day in the evening
+    before stage 1; each stage goes into the Grand Tour feed with who left the
+    race; a stage that never gets a result (neutralised) is skipped two days
+    on instead of holding up the rest."""
+    import json
+    tmp = fresh()
+    ar.GT_FEED = tmp + "/gt-{year}-{game}.json"
+    races = [{"race": "La Vuelta Ciclista a España", "slug": "vuelta-a-espana", "start": "2027-03-05", "end": "2027-03-07", "kind": "stage"}]
+    out_row = '<tr><td>DNF</td><td><a href="rider/paul-double">DOUBLE Paul</a></td></tr>'
+    stage_h = ["Rnk", "Rider", "Team"]
+    class_h = ["Rnk", "Prev.", "▼▲", "Rider", "Team"]
+
+    def gt_page(day, extra=""):
+        import datetime
+        d = datetime.date.fromisoformat(day)
+        return ("<html><head><title>Vuelta 2027 results</title></head><body>"
+                f"<div>Date: {d.day:02d} {d.strftime('%B')} {d.year}</div>"
+                + gt_table(stage_h, RIDERS, extra) + gt_table(class_h + ["UCI"], RIDERS)
+                + gt_table(class_h + ["Pnt"], RIDERS) + gt_table(class_h + ["Today"], RIDERS)
+                + gt_table(class_h + ["Pnt"], RIDERS) + "</body></html>")
+    start_list = ('<html><body><ul class="startlist_v4">'
+                  + "".join(f'<li><div class="ridersCont"><div><a href="team/t{i}">Team {i} (WT)</a></div><ul>'
+                            + "".join(f'<li><a href="rider/{f}-{l}">{l.upper()} {f.title()}</a></li>' for f, l in
+                                      ((f, l) for f in ("anna", "bert", "carl", "dirk", "emil", "finn", "gert", "hans") for l in (("ames", "berg", "cruz", "dahl")[i],)))
+                            + "</ul></div></li>" for i in range(4))
+                  + "</ul></body></html>")
+    pages = {
+        "race/vuelta-a-espana/2027/startlist": ("2027-03-01", 0, start_list),
+        "race/vuelta-a-espana/2027/stage-1": ("2027-03-05", 16, gt_page("2027-03-05")),
+        "race/vuelta-a-espana/2027/stage-2": ("2099-01-01", 0, EMPTY),          # neutralised: never a result
+        "race/vuelta-a-espana/2027/stage-3": ("2027-03-07", 16, gt_page("2027-03-07", out_row)),
+    }
+    runs = [("2027-03-03", 18), ("2027-03-04", 5), ("2027-03-04", 18), ("2027-03-05", 18),
+            ("2027-03-06", 18), ("2027-03-07", 18), ("2027-03-08", 18)]
+    data, calls = run_days(ar, tmp, races, pages, runs)
+    feed = json.load(open(tmp + "/gt-2027-vuelta.json"))
+    assert len(feed["startlist"]) == 32 and feed["startlist"][0]["team"] == "Team 0", feed["startlist"][:2]
+    starts = [c for c in calls if c[2].endswith("/startlist")]
+    assert [c[0] for c in starts] == ["2027-03-03", "2027-03-04", "2027-03-05"], starts   # evenings only, once a day
+    # Stage 2 never had a result table, so it isn't in the feed; stage 3 is.
+    assert [s["stage"] for s in feed["stages"]] == [1, 3], feed["stages"]
+    assert feed["stages"][1]["out"] == [{"name": "Paul Double", "status": "DNF"}]
+    assert feed["stages"][1]["gc"][:2] == EXPECTED[:2]
+    assert [r["stage"] for r in data["rows"]] == ["Stage 1", "Stage 3"], data["rows"]
+    ar.GT_FEED = "data/gt-{year}-{game}.json"
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

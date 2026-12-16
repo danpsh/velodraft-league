@@ -169,6 +169,14 @@ export function leagueGrandTours(games, now = Date.now()) {
 // The Annual League draft window (also described in league-model's GAMES).
 export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-01-17' };
 
+// Annual drafts lock at the end of Jan 17 (00:00 UTC Jan 18), before the Tour
+// Down Under. firestore.rules has the same date (annualDraftCloses). A league
+// that hasn't finished its draft by then sits out the Annual League.
+export const ANNUAL_DRAFT_CLOSES = Date.UTC(2027, 0, 18);
+export function annualDraftOpen(now = Date.now()) {
+  return now < ANNUAL_DRAFT_CLOSES;
+}
+
 // The homepage's "next deadline" card for `now`: a title, up to two big
 // countdown tiles, and a few key dates.
 //   windows: transfer windows ({ race, opens, closes } in ms), in date order

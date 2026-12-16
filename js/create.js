@@ -1,4 +1,6 @@
 // Create a league: your name, what you'll play, then the invite link.
+import { annualDraftOpen } from './season-model.js';
+import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
 import {
@@ -48,9 +50,11 @@ function form(user) {
   managerName.addEventListener('input', showAuto);
   showAuto();
   const boxes = GAMES.map((game) => {
-    // Nothing is ticked: you choose.
-    const box = el('input', { type: 'checkbox', name: 'games', value: game.id });
-    return { game, box };
+    // Nothing is ticked: you choose. A competition whose draft has closed
+    // can't be chosen any more.
+    const closed = game.id === 'annual' ? !annualDraftOpen() : draftWindowState(game.id) === 'closed';
+    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed });
+    return { game, box, closed };
   });
   const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
   // A problem shows next to the field it is about.
@@ -67,10 +71,10 @@ function form(user) {
     el('fieldset', { class: 'fieldset' },
       el('legend', {}, 'What will you play?'),
       gamesProblem,
-      el('div', { class: 'game-cards' }, boxes.map(({ game, box }) =>
-        el('label', { class: `game-card game-card--${game.id}` }, box,
+      el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>
+        el('label', { class: `game-card game-card--${game.id}${closed ? ' game-card--closed' : ''}` }, box,
           el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.short),
-          el('span', { class: 'game-card__when' }, GAME_DATES[game.id]))))),
+          el('span', { class: 'game-card__when' }, closed ? 'Draft closed for 2027' : GAME_DATES[game.id]))))),
     el('details', { class: 'setup-more' },
       el('summary', {}, 'League name', el('span', { class: 'setup-more__summary' }, 'optional')),
       el('div', { class: 'field' },

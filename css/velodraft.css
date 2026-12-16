@@ -2180,5 +2180,8 @@ a.gt-league__name:hover { text-decoration: underline; }
 .turn-card--mine { background: var(--yellow); }
 .turn-card .btn { margin-top: 6px; }
 
+/* A competition whose 2027 draft has closed can't be chosen. */
+.game-card--closed { opacity: .5; cursor: not-allowed; }
+
 /* A rider ProCyclingStats lists as out of the race (DNF, DNS…). */
 .swap-list__out { margin-left: 6px; font: 600 11px/1 var(--mono, monospace); color: var(--red, #cf2e2e); text-transform: uppercase; }
