@@ -9,7 +9,7 @@ import {
 } from './data.js';
 import { loadRiderPool, loadGtFeed } from './feed.js';
 import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
-import { dateRange } from './season-model.js';
+import { dateRange, annualDraftOpen } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
 import {
   describeDraft, riderKey, pickerFor, PICKS_EACH, closeRiders, boardRounds, moveUp, DRAFT_LEAVE_OUT, leftOutKeys,
@@ -378,11 +378,13 @@ function setupCard(v) {
 }
 
 function paintLobby(v) {
-  // A Grand Tour draft still going when stage 1 starts can't be finished.
-  if (IS_GT && state.window === 'closed' && v.status === 'live') {
+  // A draft still going when its window closes can't be finished.
+  if (state.window === 'closed' && v.status === 'live') {
     render(ui.lobby, el('section', { class: 'card' },
       el('p', { class: 'card__label' }, 'Draft closed'),
-      el('p', { class: 'card__text' }, `Stage 1 has started and the draft was not finished, so this league sits out the ${CAL.short}.`),
+      el('p', { class: 'card__text' }, IS_GT
+        ? `Stage 1 has started and the draft was not finished, so this league sits out the ${CAL.short}.`
+        : 'Annual drafts locked at the end of Jan 17 and this one was not finished, so this league sits out the Annual League.'),
       el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
     return;
   }
@@ -399,6 +401,13 @@ function paintLobby(v) {
     return;
   }
 
+  if (!IS_GT && state.window === 'closed') {
+    render(ui.lobby, el('section', { class: 'card' },
+      el('p', { class: 'card__label' }, 'Draft closed'),
+      el('p', { class: 'card__text' }, 'Annual drafts locked at the end of Jan 17, before the Tour Down Under, so this league sits out the Annual League. The Grand Tours each have their own draft.'),
+      el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
   if (IS_GT && state.window !== 'open') {
     const when = dateRange(new Date(CAL.draftOpens).toISOString().slice(0, 10));
     render(ui.lobby, el('section', { class: 'card' },
@@ -653,7 +662,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 function paint() {
   if (!ui || state.draft === undefined) return;
   const v = view();
-  if (IS_GT && state.window === 'closed' && v.status === 'live') {
+  if (state.window === 'closed' && v.status === 'live') {
     // Too late to finish: no picking, just say so.
     ui.board.hidden = true;
     ui.turnbar.hidden = true;
@@ -787,7 +796,7 @@ async function open(user) {
     state.user = user;
     state.league = league;
     leagueNav(league, user.uid, 'draft', { game: GAME });
-    state.window = IS_GT ? draftWindowState(GAME) : 'open';
+    state.window = IS_GT ? draftWindowState(GAME) : (annualDraftOpen() ? 'open' : 'closed');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
     build();

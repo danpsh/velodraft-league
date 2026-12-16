@@ -102,10 +102,18 @@ service cloud.firestore {
       return gameId in ['giro', 'tour', 'vuelta'];
     }
 
-    // A Grand Tour draft can only be set up and made in its window.
+    // Annual drafts lock at the end of Jan 17 (js/season-model.js has the
+    // same date). A draft not finished by then can't be finished.
+    function annualDraftCloses() {
+      return timestamp.date(2027, 1, 18);
+    }
+
+    // A draft can only be set up and made in its window: a Grand Tour's three
+    // days before stage 1; the Annual League's any time until it locks.
     function draftWindowOpen(gameId) {
-      return !isGrandTour(gameId)
-        || (request.time >= gtOpens(gameId) && request.time < gtStart(gameId));
+      return isGrandTour(gameId)
+        ? (request.time >= gtOpens(gameId) && request.time < gtStart(gameId))
+        : request.time < annualDraftCloses();
     }
 
     // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
