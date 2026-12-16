@@ -249,3 +249,20 @@ test('an injury approval fails if the rider brought in is taken by then', async 
   await assertSucceeds(restSwap('dan', 'd1', 'Free A'));     // Dan takes him on the rest day
   await assertFails(approveInjury('dan'));
 });
+
+test('an injury swap approved after rest-day swaps takes effect after the latest one', async () => {
+  // Asked after stage 2 (before rest day 1's swaps), approved after them.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(transfersDoc(ctx.firestore()), {
+      game: 'tour', moves: [], dropped: [], held: {}, counts: {}, first: {}, done: {}, lastAfter: 0,
+      injury: { by: 'tan', outKey: 't5', outName: 'T5', outPick: 9, inKey: 'fresh legs', inName: 'Fresh Legs', afterStage: 2 },
+      createdAt: new Date(), updatedAt: new Date(),
+    });
+  });
+  await assertSucceeds(restSwap('dan', 'd1', 'Free A'));     // lastAfter 3
+  // Exactly as asked (after stage 2) is refused: swaps never go back in time.
+  await assertFails(approveInjury('dan', { tamper: (w) => ({ ...w, lastAfter: 2, moves: w.moves.map((m, i) => (i === w.moves.length - 1 ? { ...m, afterStage: 2 } : m)) }) }));
+  await assertSucceeds(approveInjury('dan'));
+  const t = await current();
+  if (t.moves[1].afterStage !== 3 || t.lastAfter !== 3) throw new Error('should take effect after stage 3');
+});

@@ -16,7 +16,7 @@ import { rosterState, swapsUsed } from './transfer-model.js';
 import { GT_SWAPS_PER_REST_DAY, dateRange } from './season-model.js';
 import {
   gtCalendar, isGrandTour, openRestDay, nextRestDay, racePhase, latestStage, gtMoves, restFirst, restTurn,
-  injuryStillValid, outOfRace,
+  injuryStillValid, outOfRace, injuryEffectiveStage,
 } from './gt-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
@@ -153,7 +153,7 @@ function injuryCard(v) {
   const me = state.user.uid;
   const mine = i.by === me;
   const valid = injuryStillValid({ draft: state.draft, transfers: state.transfers, league: state.league });
-  const what = `${i.outName} out, ${i.inName} in, from stage ${i.afterStage + 1}`;
+  const what = `${i.outName} out, ${i.inName} in, from stage ${injuryEffectiveStage(state.transfers) + 1}`;
   if (mine) {
     return el('section', { class: 'card turn-card' },
       el('p', { class: 'card__label' }, 'Injury swap waiting'),
@@ -338,7 +338,17 @@ async function open(user) {
     build();
     loadGtFeed(GAME).then((feed) => {
       state.feed = feed;
-      state.riders = feed.startlist.map((r, i) => ({ name: r.name, key: riderKey(r.name), team: r.team || '', teamKey: riderKey(r.team || ''), order: i }));
+      // The start list, plus anyone in the results it missed (start lists
+      // published before the race can be incomplete).
+      const listed = feed.startlist.map((r, i) => ({ name: r.name, key: riderKey(r.name), team: r.team || '', teamKey: riderKey(r.team || ''), order: i }));
+      const known = new Set(listed.map((r) => r.key));
+      for (const st of feed.stages) {
+        for (const n of [...(st.results || []), ...(st.gc || [])]) {
+          const k = riderKey(n);
+          if (n && !known.has(k)) { known.add(k); listed.push({ name: n, key: k, team: '', teamKey: '', order: listed.length }); }
+        }
+      }
+      state.riders = listed;
       paint();
     }, (error) => { console.error(error); say('The start list and results could not be loaded. Reload to try again.'); });
     if (stopWatching) stopWatching();
