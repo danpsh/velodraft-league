@@ -125,3 +125,15 @@ test('a longer or shorter form of a rostered name scores for that rider', () => 
   assert.equal(r.totals.a, 12 + 40);
   assert.equal(r.totals.b, 10);
 });
+
+test('riders the feed lists as out of the race, first time only', async () => {
+  const { leftRace } = await import('../js/gt-model.js');
+  const out = leftRace([
+    { stage: 19, out: [{ name: 'Stefan Küng', status: 'DNS' }, { name: 'Paul Double', status: 'DNF' }] },
+    { stage: 2, out: [{ name: 'Sergio Chumil', status: 'DNF' }] },
+    { stage: 20, out: [{ name: 'Stefan Kung', status: 'DNS' }] },
+  ]);
+  assert.deepEqual(out.get('stefan kung'), { name: 'Stefan Küng', status: 'DNS', stage: 19 });
+  assert.equal(out.get('sergio chumil').stage, 2);
+  assert.equal(out.size, 3);
+});

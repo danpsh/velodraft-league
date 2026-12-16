@@ -134,6 +134,19 @@ function riderProblem({ draft, transfers, league, uid, out, incoming }) {
   return null;
 }
 
+// Riders ProCyclingStats lists as out of the race (DNF, DNS, OTL…), from the
+// feed's stages: Map(rider key -> { name, status, stage }), first time only.
+export function leftRace(stages) {
+  const out = new Map();
+  for (const st of [...(stages || [])].sort((a, b) => a.stage - b.stage)) {
+    for (const o of st.out || []) {
+      const key = riderKey(o.name);
+      if (key && !out.has(key)) out.set(key, { name: o.name, status: o.status, stage: st.stage });
+    }
+  }
+  return out;
+}
+
 // Riders swapped out in an injury swap: out of the race, so nobody can bring
 // them back in.
 export function outOfRace(transfers) {

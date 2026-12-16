@@ -11,8 +11,9 @@ import { loadGtFeed } from './feed.js';
 import { describeLeague } from './league-model.js';
 import { riderKey } from './draft-model.js';
 import {
-  gtCalendar, isGrandTour, gtMoves, openRestDay, nextRestDay, racePhase, latestStage, draftWindowState,
+  gtCalendar, isGrandTour, gtMoves, openRestDay, nextRestDay, racePhase, latestStage, draftWindowState, leftRace,
 } from './gt-model.js';
+import { rosterState } from './transfer-model.js';
 import { computeGrandTour, JERSEYS, GT_TIER_SIZE } from './gt-engine.js';
 import { pickPairs } from './dashboard-model.js';
 import { dateRange } from './season-model.js';
@@ -392,6 +393,16 @@ function nextUp(cal, me, players) {
       ? `Your injury swap (${injury.outName} out, ${injury.inName} in) is waiting for ${friend ? friend.name : 'your friend'} to approve.`
       : `${friend ? friend.name : 'Your friend'} asked for an injury swap: ${injury.outName} out, ${injury.inName} in.`,
     { action: el('a', { class: 'btn btn--small btn--primary', href: swapsHref }, mine ? 'See it' : 'Approve or decline') });
+  }
+  // One of your riders left the race (per ProCyclingStats): suggest a swap.
+  if (draft && draft.status === 'done' && live.feed && racePhase(GAME) === 'on') {
+    const gone = leftRace(live.feed.stages);
+    const mine = [...rosterState(draft, transfers).holders.values()].filter((r) => r.uid === me && gone.has(r.key));
+    if (mine.length && !openRestDay(GAME)) {
+      const r = gone.get(mine[0].key);
+      return notice(`${mine.map((m) => m.name).join(', ')} left the race (${r.status} on stage ${r.stage}). Ask ${friend ? friend.name : 'your friend'} for an injury swap.`,
+        { action: el('a', { class: 'btn btn--small btn--primary', href: swapsHref }, 'Swap him out') });
+    }
   }
   const rest = draft && draft.status === 'done' ? openRestDay(GAME) : null;
   if (rest) {
