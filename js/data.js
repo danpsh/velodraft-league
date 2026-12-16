@@ -4,12 +4,15 @@ import {
   onSnapshot, runTransaction, serverTimestamp, arrayUnion, addDoc, deleteDoc, orderBy, limit,
 } from './firebase.js';
 import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
-import { buildLeague, buildInvite, buildJoin, newInviteCode } from './league-model.js';
+import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
 import { swapProblem, buildSwap, openWindow } from './transfer-model.js';
 import {
   buildLobby, buildFlip, buildStart, buildPick, pickProblem, flipCoin,
   undoProblem, buildUndoRequest, buildUndoClear, buildUndoApprove,
 } from './draft-model.js';
+
+// A league with its display name ("Daniel vs Tanner"); see leagueTitle.
+const titled = (league) => ({ ...league, name: leagueTitle(league) });
 
 function withId(snapshot) {
   return { id: snapshot.id, ...snapshot.data() };
@@ -39,7 +42,7 @@ export async function createLeague(user, { leagueName, managerName, games, exclu
 export async function listMyLeagues(uid) {
   const mine = query(collection(db, 'leagues'), where('memberIds', 'array-contains', uid));
   const snapshot = await getDocs(mine);
-  return snapshot.docs.map(withId).sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
+  return snapshot.docs.map(withId).map(titled).sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
 }
 
 // Returns the league, or null if it does not exist or the user is not one of
@@ -47,7 +50,7 @@ export async function listMyLeagues(uid) {
 export async function getLeague(leagueId) {
   try {
     const snapshot = await getDoc(doc(db, 'leagues', leagueId));
-    return snapshot.exists() ? withId(snapshot) : null;
+    return snapshot.exists() ? titled(withId(snapshot)) : null;
   } catch (error) {
     if (error && error.code === 'permission-denied') return null;
     throw error;

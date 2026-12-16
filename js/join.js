@@ -11,6 +11,8 @@ import {
 } from './ui.js';
 
 const app = document.getElementById('app');
+// "Daniel vs …" reads as "Daniel vs you" to the person invited.
+const inviteTitle = (invite) => String(invite.leagueName || '').replace(/ vs …$/, ' vs you');
 const code = (new URLSearchParams(location.search).get('code') || '').trim();
 mountShell();
 
@@ -36,7 +38,7 @@ function welcomePage(invite, problems, ...action) {
     el('section', { class: 'home-band home-band--paper invite-band' },
       el('div', { class: 'home-wrap home-hero' },
         el('div', { class: 'home-hero__pitch' },
-          el('p', { class: 'home-eyebrow' }, `You're invited · ${invite.leagueName}`),
+          el('p', { class: 'home-eyebrow' }, `You're invited · ${inviteTitle(invite)}`),
           el('h1', { class: 'home-title' },
             el('span', {}, `${owner} challenged you.`), ' ',
             el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
@@ -149,7 +151,7 @@ async function show(user) {
         el('a', { class: 'btn', href: 'index.html' }, 'Home'));
       return;
     }
-    document.title = `Join ${invite.leagueName} · VeloDraft League`;
+    document.title = `Join ${inviteTitle(invite)} · VeloDraft League`;
 
     if (!user) {
       render(app, welcomePage(invite, problems,

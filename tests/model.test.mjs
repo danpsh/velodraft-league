@@ -127,3 +127,14 @@ test('an invite code can be pasted alone or as the whole link', async () => {
   assert.equal(inviteCodeFrom('hello'), '');
   assert.equal(inviteCodeFrom(''), '');
 });
+
+test('a league named for its players: "Daniel vs …", then "Daniel vs Tanner"', async () => {
+  const { autoLeagueName, leagueTitle } = await import('../js/league-model.js');
+  const name = autoLeagueName(' Daniel ');
+  assert.equal(name, 'Daniel vs …');
+  const one = { name, members: { a: { name: 'Daniel', slot: 0 } } };
+  assert.equal(leagueTitle(one), 'Daniel vs …');
+  const two = { name, members: { b: { name: 'Tanner', slot: 1 }, a: { name: 'Daniel', slot: 0 } } };
+  assert.equal(leagueTitle(two), 'Daniel vs Tanner');
+  assert.equal(leagueTitle({ name: 'Office Cup', members: two.members }), 'Office Cup');
+});

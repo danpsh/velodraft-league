@@ -108,6 +108,21 @@ export function selectedGames(games) {
 }
 
 // Returns a message for the first problem, or null when the input is fine.
+// A league named for its players: "Daniel vs …" until the friend joins, then
+// "Daniel vs Tanner". The stored name keeps the "vs …" ending; the site shows
+// leagueTitle(), so nobody has to type a name and nothing needs rewriting
+// when the friend joins.
+export const AUTO_NAME_END = ' vs …';
+export function autoLeagueName(managerName) {
+  return `${cleanName(managerName, LIMITS.managerName)}${AUTO_NAME_END}`;
+}
+export function leagueTitle(league) {
+  const name = (league && league.name) || '';
+  if (!name.endsWith(AUTO_NAME_END)) return name;
+  const players = Object.values((league && league.members) || {}).sort((a, b) => a.slot - b.slot);
+  return players.length === 2 ? `${players[0].name} vs ${players[1].name}` : name;
+}
+
 export function validateLeagueInput({ leagueName, managerName, games }) {
   if (!cleanName(leagueName, LIMITS.leagueName)) return 'Give your league a name.';
   if (!cleanName(managerName, LIMITS.managerName)) return 'Enter the name you want to play under.';
