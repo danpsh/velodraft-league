@@ -2104,3 +2104,27 @@ body.board-big { overflow: hidden; }
   .wide-only { display: none; }
   .narrow-only { display: inline; }
 }
+
+/* The score panel on league dashboards and the examples: light, like the
+   rest of the page (it used to be black). The panel's own colours follow. */
+.hero.score {
+  --soft-on-dark: var(--muted);
+  --night-line: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+}
+.hero.score .hero__label, .hero.score .gap__label { color: var(--muted); }
+.hero.score .hero__note, .hero.score .gap__facts { color: var(--muted-2); }
+.hero.score .score__name .dot { border-color: var(--ink); }
+.hero.score .gap__line { stroke: var(--ink); }
+.hero.score .gap__zero { stroke: #a89f86; }
+.hero.score .gap__area--0 { opacity: .35; }
+.hero.score .gap__area--1 { fill: var(--blue); opacity: .3; }
+.hero.score .gap__end { color: var(--ink); }
+.hero.score .gap__end--0 { color: var(--red); }
+.hero.score .gap__end--1 { color: var(--blue); }
+.hero.score .share__part--0 { background: var(--red); }
+.hero.score .share__part--1 { background: var(--blue); }
+.hero.score .week__race--live { border-color: var(--ink); background: var(--yellow); }
+.hero.score .week__race--live .week__when { color: var(--ink); }
