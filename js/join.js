@@ -145,7 +145,7 @@ async function show(user) {
     const invite = await loadInvite();
     if (!invite) {
       render(app,
-        notice('This invite link is not valid. The league may have been deleted. Ask your opponent for a new link.'),
+        notice('This invite link is not valid. The league may have been deleted. Ask your friend for a new link.'),
         el('a', { class: 'btn', href: 'index.html' }, 'Home'));
       return;
     }
@@ -168,7 +168,7 @@ async function show(user) {
       const mine = league.ownerId === user.uid;
       render(app, welcomePage(invite, problems,
         el('p', { class: 'invite-panel__text' }, mine
-          ? 'This is your own league. Send this link to your opponent.'
+          ? 'This is your own league. Send this link to your friend.'
           : 'You have already joined this league.'),
         el('a', { class: 'btn btn--primary', href: `league.html?id=${encodeURIComponent(league.id)}` }, 'Open league')));
       return;

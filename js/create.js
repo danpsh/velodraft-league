@@ -5,7 +5,7 @@ import {
   GAMES, LIMITS, SEASON, EXCLUDABLE_RIDERS, cleanName, validateLeagueInput,
 } from './league-model.js';
 import {
-  el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav,
+  el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav, mainTabs,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -16,7 +16,7 @@ function heading() {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
       el('h1', { class: 'title' }, 'Challenge a friend'),
-      el('p', { class: 'lede' }, 'A league is you against one opponent. Create it here, then send them the invite link. Each Grand Tour draft opens when its start list is out, from late April for the Giro. The season-long league drafts Jan 8 – 17.')));
+      el('p', { class: 'lede' }, 'A league is you against one friend. Create it here, then send them the invite link. Each Grand Tour draft opens when its start list is out, from late April for the Giro. The season-long Annual League is optional; its draft runs Jan 8 – 17.')));
 }
 
 function form(user) {
@@ -30,7 +30,8 @@ function form(user) {
     required: true, autocomplete: 'nickname', value: suggestedName(user),
   });
   const boxes = GAMES.map((game) => {
-    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, checked: true });
+    // The Grand Tours are ticked; the season-long Annual League is optional.
+    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, checked: game.id !== 'annual' });
     return { game, box };
   });
   const excludeBoxes = EXCLUDABLE_RIDERS.map((rider) => {
@@ -38,17 +39,24 @@ function form(user) {
     return { rider, box };
   });
   const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, 'Create league');
+  // A problem shows next to the field it is about.
+  const nameProblem = el('div');
+  const managerProblem = el('div');
+  const gamesProblem = el('div');
 
   const node = el('form', { class: 'card', novalidate: true },
     el('div', { class: 'field' },
       el('label', { class: 'field__label', for: 'league-name' }, 'League name'),
+      nameProblem,
       leagueName),
     el('div', { class: 'field' },
       el('label', { class: 'field__label', for: 'manager-name' }, 'Your name in this league'),
+      managerProblem,
       managerName,
-      el('p', { class: 'field__hint' }, 'This is what your opponent sees.')),
+      el('p', { class: 'field__hint' }, 'This is what your friend sees.')),
     el('fieldset', { class: 'fieldset' },
       el('legend', {}, 'Competitions'),
+      gamesProblem,
       el('div', { class: 'checks' }, boxes.map(({ game, box }) =>
         el('label', { class: 'check' }, box,
           el('span', {},
@@ -76,8 +84,15 @@ function form(user) {
       excluded: excludeBoxes.filter(({ box }) => box.checked).map(({ rider }) => rider.key),
     };
     const problem = validateLeagueInput(input);
-    if (problem) { render(problems, notice(problem)); return; }
-    render(problems);
+    [problems, nameProblem, managerProblem, gamesProblem].forEach((host) => render(host));
+    if (problem) {
+      const [host, focus] = /league a name/.test(problem) ? [nameProblem, leagueName]
+        : /play under/.test(problem) ? [managerProblem, managerName]
+          : /at least one/.test(problem) ? [gamesProblem, boxes[0].box] : [problems, null];
+      render(host, notice(problem));
+      if (focus) focus.focus();
+      return;
+    }
     submit.disabled = true;
     submit.textContent = 'Creating…';
     try {
@@ -95,7 +110,7 @@ function form(user) {
 
 watchUser((user) => {
   showUser(user);
-  if (user) setNav({ tabs: [{ label: 'Your leagues', href: 'index.html' }, { label: 'Challenge a friend', href: 'create.html', active: true }] });
+  if (user) setNav({ tabs: mainTabs(null, { signedIn: true }) });
   if (user) render(app, heading(), form(user));
   else render(app, heading(), signInCard('Sign in with your Google account to create a league.'));
 });

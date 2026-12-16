@@ -90,9 +90,9 @@ export function tierCounts(races) {
 // The 2027 Grand Tours, in race order. Each league drafts its own 20 riders
 // per race once the start list is published (`draftWhen` says roughly when).
 export const GRAND_TOURS = [
-  { game: 'giro', slug: 'giro-d-italia', name: 'Giro d’Italia', short: 'Giro', draftWhen: 'late April' },
-  { game: 'tour', slug: 'tour-de-france', name: 'Tour de France', short: 'Tour', draftWhen: 'late June' },
-  { game: 'vuelta', slug: 'vuelta-a-espana', name: 'La Vuelta', short: 'Vuelta', draftWhen: 'late August' },
+  { game: 'giro', slug: 'giro-d-italia', name: 'Giro d’Italia', short: 'Giro', draftWhen: 'late April', start: '2027-05-08', end: '2027-05-30' },
+  { game: 'tour', slug: 'tour-de-france', name: 'Tour de France', short: 'Tour', draftWhen: 'late June', start: '2027-07-02', end: '2027-07-25' },
+  { game: 'vuelta', slug: 'vuelta-a-espana', name: 'La Vuelta', short: 'Vuelta', draftWhen: 'late August', start: '2027-09-04', end: '2027-09-26' },
 ];
 
 // Grand Tour scoring, the same for all three races (confirmed for 2027).
@@ -146,6 +146,24 @@ export function nextGrandTour(races, now = Date.now()) {
 }
 
 const SEASON_YEAR = 2027;
+
+// A league's Grand Tours for its home page, in race order: name, dates, when
+// the draft opens and where things stand on `now` ('next', 'later', 'on',
+// 'done'), with days until the start.
+export function leagueGrandTours(games, now = Date.now()) {
+  const today = Math.floor(now / DAY) * DAY;
+  let nextFound = false;
+  return GRAND_TOURS.filter((gt) => games && games[gt.game]).map((gt) => {
+    const start = parse(gt.start);
+    const end = parse(gt.end);
+    let state = 'later';
+    if (today > end) state = 'done';
+    else if (today >= start) state = 'on';
+    else if (!nextFound) state = 'next';
+    if (state === 'next' || state === 'on') nextFound = true;
+    return { ...gt, when: dateRange(gt.start, gt.end), state, days: Math.max(0, Math.round((start - today) / DAY)) };
+  });
+}
 
 // The Annual League draft window (also described in league-model's GAMES).
 export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-01-17' };

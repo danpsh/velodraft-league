@@ -1,13 +1,13 @@
-// League home: your next step, the next deadline, the score, the latest chat,
-// and each competition with a way into its draft room or dashboard. While the
-// second spot is open, the invite link comes first.
+// League home: the invite link while the second spot is open, then the
+// league's Grand Tours (dates, draft openings, countdown), your next step,
+// the score, the latest chat, and the season-long league if it plays one.
 import { watchUser } from './firebase.js';
 import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import { leagueGlance } from './glance-model.js';
 import { loadRaceResults } from './league-results.js';
-import { seasonMoment, shortName, dateRange } from './season-model.js';
+import { seasonMoment, shortName, dateRange, leagueGrandTours } from './season-model.js';
 import { deadlineCard } from './pitch.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
@@ -51,7 +51,7 @@ function inviteCard(league) {
 
   return el('section', { class: 'card' },
     problems,
-    el('p', { class: 'card__label' }, 'Invite your opponent'),
+    el('p', { class: 'card__label' }, 'Invite your friend'),
     el('p', { class: 'card__text' },
       'Send this link to the one person you want to play. Whoever opens it and joins first takes the spot, so share it privately.'),
     el('div', { class: 'copy-row' }, field, copy),
@@ -67,8 +67,8 @@ function gameRow(game, league, view, annualDraft) {
     const draftHref = `draft.html?league=${encodeURIComponent(league.id)}`;
     const dashboardHref = `annual.html?league=${encodeURIComponent(league.id)}`;
     if (view.isPending) {
-      state = 'Waiting for opponent';
-      note = 'The draft room opens once your opponent has joined.';
+      state = 'Waiting for your friend';
+      note = 'The draft room opens once your friend has joined.';
     } else if (!annualDraft) {
       state = 'Ready to draft';
       note = 'Flip a coin for first pick, then draft 30 riders each. Pick whenever it is your turn.';
@@ -98,36 +98,62 @@ function gameRow(game, league, view, annualDraft) {
 }
 
 const TARGET_PAGES = {
-  draft: { page: 'draft.html', label: 'Go to the draft room', hint: 'You each draft 30 riders: one pick, then two, then you alternate. The draft room shows who is on the clock.' },
+  draft: { page: 'draft.html', label: 'Go to the draft room', hint: '30 riders each for the season: one pick, then two, then you alternate.' },
   transfers: { page: 'transfers.html', label: 'Make a swap', hint: 'Swap a rider for one nobody holds. A rider you bring in scores from the day he joins.' },
   dashboard: { page: 'annual.html', label: 'Open the dashboard', hint: 'Every race, every top-10 finish, and who leads.' },
 };
 
-// "Your next step": the same one-line status as the home page, made big.
+// "Your move": one slim strip with the same status as the home page and a
+// button. Returns null when there is nothing to do yet (the Grand Tours card
+// already says when each draft opens).
 function nextStepCard(league, view, glance) {
   const id = encodeURIComponent(league.id);
   let text;
-  let tone = 'info';
+  let tone;
   let action = null;
   let hint = null;
   if (view.isPending) {
-    text = view.isOwner ? 'Send the invite link below to your opponent.' : 'Waiting for your opponent to join.';
+    text = view.isOwner ? 'Send your friend the invite link above.' : 'Waiting for your friend to join.';
     tone = view.isOwner ? 'mine' : 'wait';
-  } else if (glance) {
+  } else if (glance && glance.tone !== 'info') {
     const target = TARGET_PAGES[glance.target];
-    text = glance.text.replace(/^Annual draft: /, '');
+    text = glance.text;
     tone = glance.tone;
-    action = el('a', { class: `btn ${tone === 'mine' ? 'btn--primary' : ''}`, href: `${target.page}?league=${id}` }, target.label);
+    action = el('a', { class: `btn btn--small ${tone === 'mine' ? 'btn--dark' : ''}`, href: `${target.page}?league=${id}` }, target.label);
     hint = target.hint;
   } else {
-    text = 'Grand Tour drafts open when each race\u2019s start list is published.';
+    return null;
   }
-  const label = view.isPending ? 'Next step' : (tone === 'mine' ? 'Your move' : (tone === 'wait' ? 'Waiting on your friend' : 'Where things stand'));
+  const label = tone === 'mine' ? 'Your move' : 'Waiting on your friend';
   return el('section', { class: `next-step next-step--${tone}` },
-    el('p', { class: 'next-step__label' }, label),
-    el('p', { class: 'next-step__text' }, text),
-    hint ? el('p', { class: 'next-step__hint' }, hint) : null,
+    el('div', { class: 'next-step__body' },
+      el('p', { class: 'next-step__label' }, label),
+      el('p', { class: 'next-step__text' }, text),
+      hint ? el('p', { class: 'next-step__hint' }, hint) : null),
     action);
+}
+
+// The league's Grand Tours: dates, when each draft opens, and a countdown to
+// the next one.
+function grandToursCard(league) {
+  const tours = leagueGrandTours(league.games);
+  if (!tours.length) return null;
+  const stateText = (gt) => ({
+    next: `Draft opens ${gt.draftWhen}, once the start list is out`,
+    later: `Draft opens ${gt.draftWhen}`,
+    on: 'Racing now',
+    done: 'Finished',
+  })[gt.state];
+  return el('section', { class: 'card gt-league' },
+    el('p', { class: 'card__label' }, 'Grand Tours'),
+    el('ul', { class: 'gt-league__list' }, tours.map((gt) => el('li', { class: `gt-league__row gt-league__row--${gt.state} gt-league__row--${gt.game}` },
+      el('span', { class: 'gt-league__name' }, gt.name),
+      el('span', { class: 'gt-league__when' }, gt.when),
+      el('span', { class: 'gt-league__state' }, stateText(gt)),
+      gt.state === 'next'
+        ? el('span', { class: 'gt-league__count' }, el('strong', {}, String(gt.days)), gt.days === 1 ? ' day' : ' days')
+        : el('span', { class: 'gt-league__count' })))),
+    el('p', { class: 'field__hint' }, 'Each draft is 20 riders a side, snake order. ', el('a', { href: 'rules.html#format' }, 'How scoring works')));
 }
 
 // The score so far, with each player's share of the points.
@@ -180,7 +206,7 @@ function show(league, user, annualDraft) {
   if (stopChat) { stopChat(); stopChat = null; }
 
   const banners = [];
-  if (params.get('created')) banners.push(notice('League created. Send the invite link below to your opponent.', { good: true }));
+  if (params.get('created')) banners.push(notice('League created. Send the invite link below to your friend.', { good: true }));
   const playsGt = ['giro', 'tour', 'vuelta'].some((g) => league.games && league.games[g]);
   if (params.get('joined')) {
     banners.push(notice(playsGt
@@ -189,7 +215,9 @@ function show(league, user, annualDraft) {
   }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
-  const deadline = deadlineCard({ label: playsGt ? 'Next Grand Tour' : 'Next deadline', id: 'league-deadline', annual: !playsGt });
+  // Leagues without a Grand Tour keep the season-long countdown card.
+  const deadline = playsGt ? null : deadlineCard({ label: 'Next deadline', id: 'league-deadline', annual: true });
+  const annualGame = view.games.find((g) => g.id === 'annual');
   const score = el('div');
   const chat = view.isPending ? null : chatPreview(league, user, view);
   if (chat) stopChat = chat.stop;
@@ -201,19 +229,20 @@ function show(league, user, annualDraft) {
         el('p', { class: 'eyebrow' }, `${league.season || SEASON} season · 1-on-1 league`),
         el('h1', { class: 'title' }, league.name)),
       statusBadge(view.isPending)),
-    el('div', { class: 'stack' },
+    el('div', { class: 'stack league-home' },
       view.isPending && view.isOwner ? inviteCard(league) : null,
-      el('div', { class: 'league-home__top' }, step, deadline.card),
+      step,
+      grandToursCard(league),
+      deadline ? deadline.card : null,
       score,
       chat ? chat.card : null,
-      el('section', { class: 'card' },
-        el('p', { class: 'card__label' }, 'Competitions'),
-        el('ul', { class: 'game-list' }, view.games.map((game) => gameRow(game, league, view, annualDraft))),
-        el('p', { class: 'field__hint' },
-          excludedSummary(league) || 'Every rider can be drafted in this league.'))),
+      annualGame ? el('section', { class: 'card' },
+        el('p', { class: 'card__label' }, playsGt ? 'Also: the season-long Annual League' : 'Annual League'),
+        el('ul', { class: 'game-list' }, gameRow(annualGame, league, view, annualDraft))) : null,
+      el('p', { class: 'field__hint' }, excludedSummary(league) || 'Every rider can be drafted in this league.')),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 
-  loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
+  if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
 
   // The next step and the score need the draft, swaps and results: fill them
   // in once loaded. Anything that cannot be read leaves the simpler version.

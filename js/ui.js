@@ -120,7 +120,7 @@ export function gameChips(games) {
 
 export function statusBadge(isPending) {
   return el('span', { class: 'status ' + (isPending ? 'status--pending' : 'status--active') },
-    isPending ? 'Waiting for opponent' : 'Active');
+    isPending ? 'Waiting for your friend' : 'Active');
 }
 
 let chipHost = null;
@@ -202,14 +202,24 @@ export function setNav(next = {}) {
     : null);
 }
 
+// The site's main tabs outside a league. `current` is 'leagues', 'rules' or
+// 'example' (or null). Signed out there is no "Your leagues".
+export function mainTabs(current, { signedIn = false } = {}) {
+  return [
+    signedIn ? { label: 'Your leagues', href: 'index.html', active: current === 'leagues' } : null,
+    { label: 'Rules', href: 'rules.html', active: current === 'rules' },
+    { label: 'Example league', href: 'gt.html?example', active: current === 'example' },
+  ].filter(Boolean);
+}
+
 // Puts a badge on one tab (e.g. "Your pick" on the draft room), or clears it.
 export function setTabBadge(id, badge) {
   const tabs = navState.tabs.map((t) => (t.id === id ? { ...t, badge } : t));
   if (tabs.some((t, i) => t.badge !== navState.tabs[i].badge)) setNav({ tabs });
 }
 
-// When each Grand Tour's draft can open: once its start list is out.
-const GT_OPENS = { giro: 'Apr', tour: 'Jun', vuelta: 'Aug' };
+// Each Grand Tour's start date, for the competition switch ("Giro May 8").
+const GT_STARTS = { giro: 'May 8', tour: 'Jul 2', vuelta: 'Sep 4' };
 
 // The panel inside a league: its competitions in the switch, the matchup
 // chip, and the Annual League's pages as tabs. `current` is the page's tab id:
@@ -219,8 +229,8 @@ export function leagueNav(league, uid, current, { note = '' } = {}) {
   const id = encodeURIComponent(league.id);
   const onAnnual = current !== 'league';
   const segments = view.games.map((g) => (g.id === 'annual'
-    ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual }
-    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_OPENS[g.id] || 'Soon', title: 'Draft opens when the start list is published' }));
+    ? { label: g.short, href: `annual.html?league=${id}`, active: onAnnual, title: 'The season-long Annual League' }
+    : { label: g.short, href: `league.html?id=${id}`, quiet: true, soon: GT_STARTS[g.id] || 'Soon', title: 'Starts ' + (GT_STARTS[g.id] || 'soon') + '. The draft opens when the start list is published.' }));
   const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
   if (!view.isPending && league.games && league.games.annual) {
     tabs.push(
