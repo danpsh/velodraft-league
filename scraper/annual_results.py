@@ -532,6 +532,12 @@ def dump(path, html):
     # whose rank is not a number (DNF, DNS, OTL, DSQ…).
     tabs = [n.text(strip=True)[:20] for n in tree.css("ul.restabs a, ul.tabs a, .resTab, [data-tab]")][:20]
     print("  tabs:", tabs)
+    # Where each results block's label sits: elements with a data-id, and the
+    # attributes of each resultCont block.
+    for n in tree.css("[data-id]")[:30]:
+        print("   data-id", n.tag, dict(n.attributes), repr(n.text(strip=True)[:30]))
+    for n in tree.css("div.resultCont")[:10]:
+        print("   resultCont", dict(n.attributes))
     for i, table in enumerate(tree.css("table")):
         rows = (table.css_first("tbody") or table).css("tr")
         heads = [th.text(strip=True)[:10] for th in table.css("th")][:12]
