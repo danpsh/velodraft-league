@@ -81,6 +81,15 @@ MONTHS = {m: i for i, m in enumerate(
      "august", "september", "october", "november", "december"], start=1)}
 TOP = 10
 PROBES = [("paris-nice", "prologue"), ("paris-nice", 9), ("tour-de-suisse", 12)] if not ONLY else []
+# Grand Tours also get their own feed for the Grand Tour leagues, from the same
+# stage pages (no extra pages): stage top 12, GC top 10, the three jerseys'
+# top 3, and who left the race (DNF, DNS…). Plus the start list, fetched once
+# a day (evening run) in the days before stage 1.
+GT_GAMES = {"giro-d-italia": "giro", "tour-de-france": "tour", "vuelta-a-espana": "vuelta"}
+GT_FEED = os.environ.get("GT_FEED", "data/gt-{year}-{game}.json")
+GT_TOP = 12
+STARTLIST_DAYS_BEFORE = 4
+OUT_OF_RACE = {"DNF", "DNS", "OTL", "DSQ", "DSG"}
 
 requests_made = 0   # answered requests: the ones ScraperAPI counts
 failures = 0        # attempts that got no usable answer (not counted by ScraperAPI)
@@ -317,7 +326,64 @@ def parse_page(html):
         if m.group(2).lower() in MONTHS and 1 <= int(m.group(1)) <= 31:
             date = datetime.date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
             break
-    return {"title": title, "is_ttt": is_ttt, "date": date, "names": names, "tables": tables}
+    return {"title": title, "is_ttt": is_ttt, "date": date, "names": names, "tables": tables, "gt": parse_gt(tree)}
+
+
+def table_rows(table):
+    """[(rank text, rider name)] for a results table, in order."""
+    out = []
+    for row in (table.css_first("tbody") or table).css("tr"):
+        link = row.css_first('a[href*="rider/"]')
+        cells = row.css("td")
+        if not link or not cells:
+            continue
+        name = rider_name(link.attributes.get("href", ""), link.text(separator=" ", strip=True))
+        if name:
+            out.append((cells[0].text(strip=True), name))
+    return out
+
+
+def parse_gt(tree):
+    """A Grand Tour stage page's other tables. PCS puts every classification
+    on the stage page, each in its own block: the stage, then the GC and the
+    other classifications (their tables have a "Prev." column), then teams.
+    The points and mountains tables have a "Pnt" column, points first; the
+    youth table does not. Returns {results, gc, points, mountains, youth, out}."""
+    tables = tree.css("table.results")
+    if not tables:
+        return None
+    heads = lambda t: [th.text(strip=True) for th in t.css("th")]
+    stage_rows = table_rows(tables[0])
+    ranked = lambda rows, n: [name for rank, name in rows if rank.isdigit()][:n]
+    out = [{"name": name, "status": rank.upper()} for rank, name in stage_rows if rank.upper() in OUT_OF_RACE]
+    classes = [t for t in tables[1:] if "Prev." in heads(t)]
+    gc = classes[0] if classes else None
+    with_pnt = [t for t in classes[1:] if "Pnt" in heads(t)]
+    without = [t for t in classes[1:] if "Pnt" not in heads(t)]
+    pick = lambda t, n: ranked(table_rows(t), n) if t is not None else []
+    return {
+        "results": ranked(stage_rows, GT_TOP),
+        "gc": pick(gc, 10),
+        "points": pick(with_pnt[0] if with_pnt else None, 3),
+        "mountains": pick(with_pnt[1] if len(with_pnt) > 1 else None, 3),
+        "youth": pick(without[0] if without else None, 3),
+        "out": out,
+    }
+
+
+def parse_startlist(html):
+    """A race's start list page: [{name, team}] in team order."""
+    tree = HTMLParser(html)
+    riders, seen = [], set()
+    for team_block in tree.css("ul.startlist_v4 > li"):
+        team_link = team_block.css_first('.ridersCont a[href*="team/"]')
+        team = re.sub(r"\s*\((WT|PRT|CT)\)\s*$", "", team_link.text(strip=True)) if team_link else ""
+        for a in team_block.css('.ridersCont ul a[href*="rider/"]'):
+            name = rider_name(a.attributes.get("href", ""), a.text(separator=" ", strip=True))
+            if name and key(name) not in seen:
+                seen.add(key(name))
+                riders.append({"name": name, "team": team})
+    return riders
 
 
 def page_path(race, year, stage):
@@ -394,7 +460,32 @@ def daily():
         """The page's date if it falls within the race, otherwise our own estimate."""
         return page["date"] if page["date"] and race["start"] <= page["date"] <= race["end"] else fallback_date
 
+    gt_feeds = {}
+
+    def gt_feed(race):
+        game = GT_GAMES[race["slug"]]
+        if game not in gt_feeds:
+            path = GT_FEED.format(year=YEAR, game=game)
+            feed = load_json(path, {"race": race["race"], "season": YEAR, "startlist": [], "stages": []})
+            gt_feeds[game] = (path, feed, json.dumps(feed, sort_keys=True))
+        return gt_feeds[game][1]
+
+    def gt_record(race, stage, page, date):
+        """Files a Grand Tour stage in its feed (a team time trial has no
+        rider result, but its GC and jerseys still count)."""
+        if race["slug"] not in GT_GAMES or not isinstance(stage, int) or not page.get("gt"):
+            return
+        feed = gt_feed(race)
+        entry = {"stage": stage, "date": date, **page["gt"]}
+        if page["is_ttt"]:
+            entry["results"] = []
+        feed["stages"] = [s for s in feed["stages"] if s["stage"] != stage] + [entry]
+        feed["stages"].sort(key=lambda s: s["stage"])
+        outs = ", ".join(f"{o['status']} {o['name']}" for o in entry["out"])
+        print(f"    Grand Tour feed: stage {stage}, GC leader {(entry['gc'] or ['?'])[0]}" + (f"; out: {outs}" if outs else ""))
+
     def record(race, stage, page, fallback_date):
+        gt_record(race, stage, page, day_of(race, page, fallback_date))
         data["rows"].append({
             "date": day_of(race, page, fallback_date), "race": race["race"], "stage": stage_label(stage),
             "top10": page["names"][:TOP],
@@ -450,6 +541,7 @@ def daily():
                 if status == "ok":
                     record(race, nxt, page, expected.isoformat())
                 else:
+                    gt_record(race, nxt, page, day_of(race, page, expected.isoformat()))
                     skip(race, stage_label(nxt), "team time trial", day_of(race, page, expected.isoformat()))
                     print(f"  stage {nxt} is a team time trial: not scored")
                 continue
@@ -462,12 +554,48 @@ def daily():
                 elif p_status == "missing":
                     skip(race, "no prologue")
                 return
+            # A stage that has a page but no result two days on (neutralised,
+            # like the 2026 Vuelta's stage 3) is skipped, so it doesn't hold
+            # up the stages after it.
+            if status == "none" and nxt > 1 and expected + one_day < TODAY and expected < end:
+                if page and page.get("gt"):
+                    gt_record(race, nxt, {**page, "gt": {**page["gt"], "results": []}}, expected.isoformat())
+                skip(race, stage_label(nxt), "no result", expected.isoformat())
+                print(f"  stage {nxt}: still no result two days on; skipped")
+                continue
             if TODAY > end and (status == "missing" or nxt > 1):
                 return finish(race, f"after stage {nxt - 1}")
             print(f"  stage {nxt}: no result yet ({status})")
             return
 
+    def startlists():
+        """In the days before a Grand Tour, its start list once a day (the
+        evening run): early lists can miss whole teams."""
+        if HOUR < 12:
+            return
+        for race in races:
+            if race["slug"] not in GT_GAMES or (ONLY and race["slug"] not in ONLY):
+                continue
+            start = datetime.date.fromisoformat(race["start"])
+            if not (start - datetime.timedelta(days=STARTLIST_DAYS_BEFORE) <= TODAY <= start):
+                continue
+            feed = gt_feed(race)
+            if feed.get("startlistFetched") == TODAY.isoformat():
+                continue
+            try:
+                riders = parse_startlist(fetch(f"race/{race['slug']}/{YEAR}/startlist"))
+            except (NotFound, FetchFailed) as e:
+                print(f"{race['race']} start list: not fetched ({str(e)[:80]})")
+                continue
+            if len(riders) >= 20:
+                feed["startlist"] = riders
+                feed["startlistFetched"] = TODAY.isoformat()
+                print(f"{race['race']} start list: {len(riders)} riders")
+            else:
+                print(f"{race['race']} start list: only {len(riders)} riders on the page; kept the old one")
+
     try:
+        startlists()
         for race in races:
             if ONLY and race["slug"] not in ONLY:
                 continue
@@ -493,6 +621,14 @@ def daily():
     except OutOfBudget as e:
         print(f"STOPPED: {e}. The next run carries on from here.")
 
+    for path, feed, was in gt_feeds.values():
+        if json.dumps(feed, sort_keys=True) != was:
+            feed["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(feed, f, ensure_ascii=False, indent=1)
+                f.write("\n")
+            print(f"Wrote {path}: {len(feed['startlist'])} riders on the start list, {len(feed['stages'])} stages.")
     data["rows"].sort(key=lambda r: (r["date"], r["race"], r["stage"]))
     if json.dumps(data, sort_keys=True) != before:
         data["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
@@ -532,12 +668,6 @@ def dump(path, html):
     # whose rank is not a number (DNF, DNS, OTL, DSQ…).
     tabs = [n.text(strip=True)[:20] for n in tree.css("ul.restabs a, ul.tabs a, .resTab, [data-tab]")][:20]
     print("  tabs:", tabs)
-    # Where each results block's label sits: elements with a data-id, and the
-    # attributes of each resultCont block.
-    for n in tree.css("[data-id]")[:30]:
-        print("   data-id", n.tag, dict(n.attributes), repr(n.text(strip=True)[:30]))
-    for n in tree.css("div.resultCont")[:10]:
-        print("   resultCont", dict(n.attributes))
     for i, table in enumerate(tree.css("table")):
         rows = (table.css_first("tbody") or table).css("tr")
         heads = [th.text(strip=True)[:10] for th in table.css("th")][:12]
@@ -569,6 +699,13 @@ def probe():
             html = fetch(path, tries=3 if PATIENT_MINUTES else 1)
             if MODE == "dump":
                 dump(path, html)
+                continue
+            if MODE == "gtcheck":
+                if path.endswith("/startlist"):
+                    riders = parse_startlist(html)
+                    print(f"GTCHECK {path}: {len(riders)} riders; first {riders[:3]}; last {riders[-2:]}")
+                else:
+                    print(f"GTCHECK {path}: " + json.dumps(parse_page(html)["gt"], ensure_ascii=False))
                 continue
             page = parse_page(html)
             print(f"PROBE {path}: OK title={page['title']!r} date={page['date']} ttt={page['is_ttt']} "
@@ -784,7 +921,7 @@ if __name__ == "__main__":
         MAX_CREDITS = max(0, left)
         print(f"Credit cap for this run lowered to {MAX_CREDITS}.")
     try:
-        if MODE in ("probe", "dump"):
+        if MODE in ("probe", "dump", "gtcheck"):
             probe()
         elif MODE == "names":
             check_names()
