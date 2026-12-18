@@ -19,7 +19,7 @@ export function riderKey(name) {
 // the choice existed use 'one-two'.
 export const DRAFT_ORDERS = [
   { id: 'snake', name: 'Snake', pattern: 'A B · B A · A B · B A', about: 'The order reverses every round, so the second picker gets two in a row each time.' },
-  { id: 'one-two', name: 'One, then two', pattern: 'A · B B · A B A B', about: 'First pick, then two picks for the other player, then you take turns. The original VeloDraft order.' },
+  { id: 'one-two', name: 'One, then two', pattern: 'A · B B · A B A B', about: 'First pick, then two picks for the other player, then you take turns.' },
   { id: 'alternate', name: 'Take turns', pattern: 'A B · A B · A B', about: 'One pick each, all the way through. Simplest, but it favours whoever picks first.' },
 ];
 export const DEFAULT_ORDER = 'snake';
