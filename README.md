@@ -2,7 +2,7 @@
 
 Head-to-head fantasy cycling for the 2027 season. Every league is one player against one opponent, across the Annual League and the three Grand Tours.
 
-Live site: https://danpsh.github.io/velodraft-league/
+Live site: https://velodraft.app/ (also https://danpsh.github.io/velodraft-league/, which forwards there)
 
 This is the multi-user version of VeloDraft. The original Daniel vs Tanner site lives in `danpsh/2026-Fantasy-Cycling` and is separate.
 
