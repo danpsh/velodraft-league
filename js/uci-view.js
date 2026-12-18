@@ -15,14 +15,14 @@ function scoreboard(s, players, { you = null } = {}) {
   const line = !started
     ? 'No UCI points yet: the season starts with the Tour Down Under on Jan 19.'
     : leader
-      ? `${leader.uid === you ? 'You lead' : `${leader.name} leads`} by ${fmtPoints(s.lead)} UCI points`
+      ? `${leader.uid === you ? 'You lead' : `${leader.name} leads`} by ${fmtPoints(Math.round(s.lead))} UCI points`
       : 'Level on points';
   const side = (p) => el('div', { class: 'score__side' },
     el('div', { class: 'score__name' }, dot(p), name(p)),
-    el('div', { class: 'score__pts' }, fmtPoints(s.totals[p.uid])),
+    el('div', { class: 'score__pts' }, fmtPoints(Math.round(s.totals[p.uid]))),
     el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length} of ${s.rosters[p.uid].length} riders scoring`));
   const total = s.totals[a.uid] + s.totals[b.uid];
-  return el('section', { class: 'hero score' },
+  return el('section', { class: 'hero score score--uci' },
     el('p', { class: 'hero__label' }, '2027 UCI points'),
     el('div', { class: 'score__row' }, side(a), el('span', { class: 'vs' }, 'vs'), side(b)),
     total ? el('div', { class: 'share', role: 'img', 'aria-label': 'Share of the points' },
@@ -58,7 +58,7 @@ function gapChart(s, players) {
     el('span', { class: 'gap__side gap__side--top' }, `${a.name} ahead`),
     el('span', { class: 'gap__side gap__side--bottom' }, `${b.name} ahead`),
     el('span', { class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}`, style: `left:100%;top:${(y(last.gap) / H) * 100}%` },
-      last.gap === 0 ? 'Level' : `+${fmtPoints(Math.abs(last.gap))}`));
+      last.gap === 0 ? 'Level' : `+${fmtPoints(Math.round(Math.abs(last.gap)))}`));
   const step = Math.max(1, Math.ceil(points.length / 5));
   const ticks = points.filter((p) => p.i % step === 0 || p.i === points.length - 1)
     .filter((p, i, list) => i === list.length - 1 || (list[list.length - 1].i - p.i) / (points.length - 1) > 0.12)
@@ -69,16 +69,19 @@ function gapChart(s, players) {
     el('div', { class: 'gap__ticks', 'aria-hidden': 'true' }, ticks));
 }
 
-// Before the season, each rider's line shows last season's UCI points.
+// Before the season, each rider's line shows last season's UCI points. Each
+// row shows the draft round (two picks a round, one each) and the overall pick.
 function roster(p, s, { you = null, last = null } = {}) {
   const riders = s.rosters[p.uid];
   const started = !!s.updated;
   return el('section', { class: 'card' },
     el('div', { class: 'roster__head' },
       el('span', { class: 'roster__who' }, dot(p), p.uid === you ? `${p.name} (you)` : p.name),
-      el('span', { class: 'roster__count' }, `${fmtPoints(s.totals[p.uid])} pts`)),
+      el('span', { class: 'roster__count' }, `${fmtPoints(Math.round(s.totals[p.uid]))} pts`)),
     el('ol', { class: 'uci-roster' }, riders.map((r) => el('li', { class: 'uci-roster__row' + (r.points ? '' : ' uci-roster__row--zero') },
-      el('span', { class: 'uci-roster__pick', title: 'Draft pick' }, `#${r.pick}`),
+      el('span', { class: 'uci-roster__pick', title: `Round ${Math.ceil(r.pick / 2)}, pick ${r.pick} overall` },
+        el('span', { class: 'uci-roster__round' }, `Rd ${Math.ceil(r.pick / 2)}`),
+        el('span', { class: 'uci-roster__overall' }, `#${r.pick}`)),
       el('span', { class: 'uci-roster__main' },
         el('span', { class: 'uci-roster__name' }, r.name),
         el('span', { class: 'uci-roster__team' }, started
@@ -96,7 +99,7 @@ function topScorers(s, players) {
       el('span', { class: 'uci-roster__pick' }, String(i + 1)),
       el('span', { class: 'uci-roster__main' },
         el('span', { class: 'uci-roster__name' }, dot(byUid[r.uid]), r.name),
-        el('span', { class: 'uci-roster__team' }, `${byUid[r.uid].name}'s pick #${r.pick}`)),
+        el('span', { class: 'uci-roster__team' }, `${byUid[r.uid].name} · round ${Math.ceil(r.pick / 2)}, pick ${r.pick}`)),
       el('span', { class: 'uci-roster__pts' }, fmtPoints(r.points))))));
 }
 
