@@ -100,7 +100,7 @@ export function loadUciRanking() {
       if (r.status === 404) return null;
       if (!r.ok) throw new Error(`HTTP ${r.status} for ${UCI_RANKING_URL}`);
       return r.json();
-    });
+    }).then((data) => (data && data.riders && data.riders.length ? data : null)); // an empty file = no points yet
     uciPromise.catch(() => { uciPromise = null; });
   }
   return uciPromise;

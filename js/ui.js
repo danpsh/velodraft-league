@@ -226,6 +226,13 @@ export function mainTabs(current, { signedIn = false } = {}) {
   ].filter(Boolean);
 }
 
+// Puts "(1) " in front of the browser tab's title while something is
+// waiting on you, so a tab left open in the background says so.
+export function setYourMove(count) {
+  const base = document.title.replace(/^\(\d+\) /, '');
+  document.title = count ? `(${count}) ${base}` : base;
+}
+
 // Puts a badge on one tab (e.g. "Your pick" on the draft room), or clears it.
 export function setTabBadge(id, badge) {
   const tabs = navState.tabs.map((t) => (t.id === id ? { ...t, badge } : t));
