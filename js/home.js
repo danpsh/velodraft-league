@@ -53,7 +53,7 @@ function welcome() {
         el('p', { class: 'home-eyebrow' }, `${SEASON} season · head-to-head fantasy cycling`),
         el('h1', { class: 'home-title' },
           el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Bank points.'), ' ',
-          el('span', { class: 'home-title__mark' }, 'Every point counts.')),
+          el('span', { class: 'home-title__mark' }, 'Win the season.')),
         el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, all season long.'),
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
