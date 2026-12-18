@@ -55,7 +55,7 @@ function welcome() {
         el('h1', { class: 'home-title' },
           el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Bank points.'), ' ',
           el('span', { class: 'home-title__mark' }, 'Every point counts.')),
-        el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, from the Tour Down Under to Lombardia.'),
+        el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, all season long.'),
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
