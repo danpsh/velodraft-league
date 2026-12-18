@@ -4,7 +4,6 @@
 import { el, render } from './ui.js';
 import { loadUciLastSeason } from './feed.js';
 import { fmtPoints } from './uci-engine.js';
-import { HOME_PHOTO_CREDITS } from './gt-imagery.js';
 
 const band = (id, tone, ...children) => el('section', { id, class: `home-band home-band--${tone}` }, children);
 
@@ -71,9 +70,5 @@ export function uciCover({ rules = false } = {}) {
           el('li', {}, 'No add/drops, so no waiver-wire races'),
           el('li', {}, 'Draft any time: every 2027 point counts'),
           el('li', {}, 'Only the two of you can see your league'))))),
-    el('section', { class: 'home-band home-band--card' }, el('div', { class: 'home-wrap' },
-      el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
-        HOME_PHOTO_CREDITS.flatMap((c, i) => [i ? ', ' : '', el('a', { href: c.url, target: '_blank', rel: 'noopener' }, `${c.what} by ${c.by}`)]),
-        '.'))),
   ].filter(Boolean);
 }
