@@ -71,7 +71,7 @@ function form(user) {
       managerProblem,
       managerName,
       el('p', { class: 'field__hint' }, 'This is what your friend sees.')),
-    el('fieldset', { class: 'fieldset' },
+    el('fieldset', { class: 'fieldset', hidden: only },
       el('legend', {}, only ? 'What you’ll play' : 'What will you play?'),
       gamesProblem,
       el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>

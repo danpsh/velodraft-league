@@ -2300,3 +2300,6 @@ a.gt-league__name::after { content: " →"; }
 .score--uci .gap__tick:last-child { transform: translateX(-100%); }
 @media (max-width: 640px) { .score--uci .gap__plot { height: 90px; } }
 .nowrap { white-space: nowrap; }
+
+/* League overview: slots that end up empty take no space. */
+.league-home > :empty { display: none; }

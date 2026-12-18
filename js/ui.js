@@ -115,7 +115,7 @@ export function matchup(players, { large = false } = {}) {
 }
 
 export function gameChips(games) {
-  return el('span', { class: 'chips' }, games.map((g) => el('span', { class: 'chip' }, g.short)));
+  return el('span', { class: 'chips' }, games.map((g) => el('span', { class: 'chip' }, g.id === 'uci' ? g.name : g.short)));
 }
 
 export function statusBadge(isPending) {

@@ -117,8 +117,9 @@ function nextStepCard(league, view, glance) {
   let action = null;
   let hint = null;
   if (view.isPending) {
-    text = view.isOwner ? 'Send your friend the invite link above.' : 'Waiting for your friend to join.';
-    tone = view.isOwner ? 'mine' : 'wait';
+    if (view.isOwner) return null; // the invite card above already says it
+    text = 'Waiting for your friend to join.';
+    tone = 'wait';
   } else if (glance && glance.tone !== 'info') {
     const target = TARGET_PAGES[glance.target];
     text = glance.text;
@@ -204,7 +205,7 @@ async function uciCard(league, view, uid) {
   if (view.isPending) return null;
   const draft = await getDraft(league.id, 'uci').catch(() => null);
   const d = describeDraft(draft, league, uid);
-  if (!draft) return strip('mine', 'Agree the draft setup with your friend: 30 riders each, no add/drops.', draftHref, 'Open the draft room');
+  if (!draft) return strip('mine', 'Set up your draft with your friend.', draftHref, 'Open the draft room');
   if (draft.status === 'lobby') {
     return draft.flippedBy === uid
       ? strip('wait', 'Waiting for your friend to start the draft.', draftHref, 'Open the draft room')
