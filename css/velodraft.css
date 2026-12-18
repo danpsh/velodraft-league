@@ -1311,6 +1311,11 @@ a.match-chip:hover { border-color: var(--ink); }
   .finish-list li { grid-template-columns: minmax(0, 1fr) 40px 36px; gap: 2px 8px; }
   .finish-list__stage { grid-column: 1 / -1; }
   .draft-status__turn { justify-content: flex-start; }
+  /* One column on a phone: "Pick 5 of 60", then who is on the clock and
+     the nudge button, then the bar. Side by side, the pick text was
+     squeezed to one word per line. */
+  .draft-status { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .draft-status__turn { justify-content: space-between; }
 }
 
 /* The example league's banner (annual.html?example). */
