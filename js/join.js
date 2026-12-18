@@ -44,7 +44,7 @@ function welcomePage(invite, problems, ...action) {
           el('p', { class: 'home-eyebrow' }, `You're invited · ${inviteTitle(invite)}`),
           el('h1', { class: 'home-title' },
             el('span', {}, `${owner} challenged you.`), ' ',
-            el('span', { class: 'home-title__mark' }, uci ? 'Every point counts.' : 'Every stage counts.')),
+            el('span', { class: 'home-title__mark' }, uci ? 'Win the season.' : 'Every stage counts.')),
           el('p', { class: 'home-lede' },
             uci
               ? `${owner} wants to play you head to head on VeloDraft. You each draft 30 riders, no add/drops, and every UCI point they earn in 2027 counts for whoever owns the rider.`

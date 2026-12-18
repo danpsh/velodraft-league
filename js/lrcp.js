@@ -10,12 +10,13 @@ const app = document.getElementById('app');
 mountShell();
 setNav({ tabs: mainTabs('lrcp'), segments: [], matchup: null });
 
-async function show() {
+async function show(user) {
   render(app, loading('Loading the LRCP league'));
   try {
     const [league, ranking, lastSeason] = await Promise.all([loadTracked('lrcp'), loadUciRanking().catch(() => null), loadUciLastSeason().catch(() => null)]);
     const [a, b] = league.players;
     const picks = league.picks.map((p) => ({ ...p, key: p.name }));
+    const problems = el('div');
     render(app,
       el('div', { class: 'page-head' },
         el('div', {},
@@ -26,8 +27,11 @@ async function show() {
       el('section', { class: 'card lrcp-play' },
         el('p', { class: 'card__label' }, 'Play it yourself'),
         el('p', { class: 'card__text' }, 'Draft your own 30 riders against a friend, the same way: no add/drops, every UCI point counts.'),
+        problems,
         el('div', { class: 'form-actions' },
-          signInButton({ label: 'Challenge a friend', kind: 'btn--primary', next: 'create.html', onError: () => {} }),
+          user
+            ? el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend')
+            : signInButton({ label: 'Challenge a friend', kind: 'btn--primary', next: 'create.html', onError: (m) => render(problems, notice(m)) }),
           el('a', { class: 'btn', href: 'rules.html' }, 'How it works'))));
   } catch (error) {
     console.error(error);
@@ -38,5 +42,5 @@ async function show() {
 watchUser((user) => {
   showUser(user);
   setNav({ tabs: mainTabs('lrcp', { signedIn: !!user }) });
-  show();
+  show(user);
 });
