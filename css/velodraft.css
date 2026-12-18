@@ -2239,9 +2239,10 @@ a.gt-league__name::after { content: " →"; }
 /* ----- UCI Points League (uci-view.js, uci-pitch.js) ----- */
 .roster__who { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 700; font-size: 18px; text-transform: uppercase; }
 .uci-roster { list-style: none; margin: 0; padding: 0; }
-.uci-roster__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.uci-roster__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
 .uci-roster__row:first-child { border-top: 0; }
-.uci-roster__pick { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.uci-roster__pick { display: flex; flex-direction: column; font-family: var(--mono); font-size: 12px; line-height: 1.25; color: var(--muted); }
+.uci-roster__round { color: var(--ink); font-weight: 600; }
 .uci-roster__main { min-width: 0; display: flex; flex-direction: column; }
 .uci-roster__name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
 .uci-roster__team { font-family: var(--mono); font-size: 12px; color: var(--muted); }
@@ -2253,11 +2254,9 @@ a.gt-league__name::after { content: " →"; }
 .uci-top__rank { font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .uci-top__name { font-weight: 600; }
 .uci-top__pts { font-family: var(--mono); font-weight: 600; }
-.lrcp-teaser__go { margin-top: 18px; }
-.lrcp-teaser .deadline__rows dd { text-align: right; }
 .lrcp-play { margin-top: 18px; }
 @media (max-width: 400px) {
-  .uci-roster__row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; }
+  .uci-roster__row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; }
 }
 
 .uci-rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -2267,3 +2266,37 @@ a.gt-league__name::after { content: " →"; }
 @media (max-width: 720px) { .uci-rules { grid-template-columns: minmax(0, 1fr); } }
 .gap__tick { white-space: nowrap; }
 
+
+/* UCI totals run to five digits: scale them to the screen so the two sides never meet. */
+.score--uci { padding: 18px 22px; }
+.score--uci .hero__label { margin-bottom: 8px; }
+.score--uci .score__pts { font-size: clamp(28px, 7vw, 44px); line-height: 1.05; }
+.score--uci .score__name { font-size: 15px; }
+.score--uci .score__row { gap: 8px; }
+
+.roster-switch { display: none; }
+@media (max-width: 720px) {
+  .roster-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 12px; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .roster-switch__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; background: transparent; font-family: var(--display); font-weight: 700; font-size: 16px; text-transform: uppercase; color: var(--ink); cursor: pointer; }
+  .roster-switch__btn + .roster-switch__btn { border-left: 2px solid var(--ink); }
+  .roster-switch__btn[aria-selected="true"] { background: var(--yellow); }
+  .roster-pair[data-show="0"] .roster-pair__grid > :nth-child(2),
+  .roster-pair[data-show="1"] .roster-pair__grid > :nth-child(1) { display: none; }
+  .roster-pair__grid { margin-bottom: 0; }
+}
+
+/* The UCI dashboard's sections are spaced by the stack's gap alone. */
+.uci-dash > .hero, .uci-dash .dash-grid { margin-bottom: 0; }
+.score--empty .score__pts { font-size: 32px; }
+@media (max-width: 640px) { .score--uci { padding: 14px 16px; } }
+
+.score--uci .score__stats { font-size: 12px; }
+.score--uci .gap { margin-top: 14px; padding-top: 12px; }
+.score--uci .gap__plot { height: 110px; }
+.score--uci .share { margin-top: 12px; }
+.score--uci .hero__note { margin-top: 10px; }
+/* The first and last dates sit inside the chart, not half off it. */
+.score--uci .gap__tick:first-child { transform: none; }
+.score--uci .gap__tick:last-child { transform: translateX(-100%); }
+@media (max-width: 640px) { .score--uci .gap__plot { height: 90px; } }
+.nowrap { white-space: nowrap; }

@@ -4,7 +4,7 @@ import { watchUser } from './firebase.js';
 import { getInvite, getLeague, joinLeague } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { deadlineCard, howSteps } from './pitch.js';
-import { uciSteps, lrcpTeaser } from './uci-pitch.js';
+import { uciSteps } from './uci-pitch.js';
 import { LIMITS, cleanName, selectedGames, excludedSummary, inviteCodeFrom } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
@@ -60,7 +60,7 @@ function welcomePage(invite, problems, ...action) {
           el('p', { class: 'home-note' }, 'Not sure yet? ', uci
             ? el('a', { href: 'lrcp.html' }, 'See how LRCP’s league is going first.')
             : el('a', { href: playsGt ? 'gt.html?example' : 'annual.html?example' }, 'Look around an example league first.'))),
-        uci ? lrcpTeaser() : deadline.card)),
+        uci ? null : deadline.card)),
     el('section', { class: 'home-band home-band--ink', 'aria-label': 'How it works' },
       el('div', { class: 'home-wrap' }, (uci ? uciSteps : howSteps)({
         first: { title: 'Accept the challenge', text: `Sign in with Google and pick the name ${owner} will see. That's it: no forms, no payment.` },

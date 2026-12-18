@@ -227,7 +227,7 @@ async function uciCard(league, view, uid) {
     el('div', { class: 'league-score__row' },
       [a, b].map((p, i) => el('div', { class: `league-score__side league-score__side--${i}` },
         el('span', { class: 'league-score__name' }, managerTag(p)),
-        el('span', { class: 'league-score__pts' }, fmtPoints(pts[i]))))),
+        el('span', { class: 'league-score__pts' }, fmtPoints(Math.round(pts[i])))))),
     total ? el('div', { class: 'share__bar league-score__bar', role: 'img', 'aria-label': `${a.name} ${Math.round((pts[0] / total) * 100)}% of the points` },
       el('span', { class: 'share__part share__part--0', style: `flex-grow: ${pts[0]}` }),
       el('span', { class: 'share__part share__part--1', style: `flex-grow: ${pts[1]}` })) : null);
