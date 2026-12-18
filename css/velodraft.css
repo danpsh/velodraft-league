@@ -2270,7 +2270,10 @@ a.gt-league__name::after { content: " →"; }
 
 
 /* UCI totals run to five digits: scale them to the screen so the two sides never meet. */
-.score--uci .score__pts { font-size: clamp(30px, 9vw, 64px); }
+.score--uci { padding: 18px 22px; }
+.score--uci .hero__label { margin-bottom: 8px; }
+.score--uci .score__pts { font-size: clamp(28px, 7vw, 44px); line-height: 1.05; }
+.score--uci .score__name { font-size: 15px; }
 .score--uci .score__row { gap: 8px; }
 
 .roster-switch { display: none; }
@@ -2286,6 +2289,16 @@ a.gt-league__name::after { content: " →"; }
 
 /* The UCI dashboard's sections are spaced by the stack's gap alone. */
 .uci-dash > .hero, .uci-dash .dash-grid { margin-bottom: 0; }
-.score--empty { padding: 20px 24px; }
-.score--empty .hero__label { margin-bottom: 10px; }
-@media (max-width: 640px) { .score--empty { padding: 16px 18px; } }
+.score--empty .score__pts { font-size: 32px; }
+@media (max-width: 640px) { .score--uci { padding: 14px 16px; } }
+
+.score--uci .score__stats { font-size: 12px; }
+.score--uci .gap { margin-top: 14px; padding-top: 12px; }
+.score--uci .gap__plot { height: 110px; }
+.score--uci .share { margin-top: 12px; }
+.score--uci .hero__note { margin-top: 10px; }
+/* The first and last dates sit inside the chart, not half off it. */
+.score--uci .gap__tick:first-child { transform: none; }
+.score--uci .gap__tick:last-child { transform: translateX(-100%); }
+@media (max-width: 640px) { .score--uci .gap__plot { height: 90px; } }
+.nowrap { white-space: nowrap; }

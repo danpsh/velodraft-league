@@ -18,7 +18,7 @@ function scoreboard(s, players, { you = null } = {}) {
   const side = (p) => el('div', { class: 'score__side' },
     el('div', { class: 'score__name' }, dot(p), name(p)),
     el('div', { class: 'score__pts' }, fmtPoints(Math.round(s.totals[p.uid]))),
-    started ? el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length} of ${s.rosters[p.uid].length} riders scoring`) : null);
+    started ? el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length}/${s.rosters[p.uid].length} scoring`) : null);
   const total = s.totals[a.uid] + s.totals[b.uid];
   return el('section', { class: `hero score score--uci${started ? '' : ' score--empty'}` },
     el('p', { class: 'hero__label' }, '2027 UCI points'),
@@ -27,7 +27,7 @@ function scoreboard(s, players, { you = null } = {}) {
       el('div', { class: 'share__bar' }, players.map((p) => el('span', { class: `share__part share__part--${p.slot === 1 ? 1 : 0}`, style: `flex-grow: ${s.totals[p.uid]}` }))),
       el('div', { class: 'share__labels', 'aria-hidden': 'true' },
         players.map((p) => el('span', {}, `${p.name} ${Math.round((s.totals[p.uid] / total) * 100)}%`)))) : null,
-    started ? el('p', { class: 'hero__note' }, line + (s.updated ? ` · updated ${day(s.updated.slice(0, 10))}` : '')) : null,
+    started ? el('p', { class: 'hero__note' }, line, s.updated ? el('span', { class: 'nowrap' }, ` · updated ${day(s.updated.slice(0, 10))}`) : null) : null,
     gapChart(s, players));
 }
 
@@ -57,10 +57,10 @@ function gapChart(s, players) {
     el('span', { class: 'gap__side gap__side--bottom' }, `${b.name} ahead`),
     el('span', { class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}`, style: `left:100%;top:${(y(last.gap) / H) * 100}%` },
       last.gap === 0 ? 'Level' : `+${fmtPoints(Math.round(Math.abs(last.gap)))}`));
-  const step = Math.max(1, Math.ceil(points.length / 5));
-  const ticks = points.filter((p) => p.i % step === 0 || p.i === points.length - 1)
-    .filter((p, i, list) => i === list.length - 1 || (list[list.length - 1].i - p.i) / (points.length - 1) > 0.12)
-    .map((p) => el('span', { class: 'gap__tick', style: `left:${(x(p.i) / W) * 100}%` }, day(p.date)));
+  // First and last dates, and up to two between them, a third of the way apart.
+  const n = points.length - 1;
+  const at = [...new Set([0, Math.round(n / 3), Math.round((2 * n) / 3), n])].filter((i) => i === 0 || i === n || (i >= 2 && n - i >= 2));
+  const ticks = at.map((i) => el('span', { class: 'gap__tick', style: `left:${(x(i) / W) * 100}%` }, day(points[i].date)));
   return el('figure', { class: 'gap' },
     el('figcaption', { class: 'gap__label' }, 'The gap, week by week'),
     plot,
