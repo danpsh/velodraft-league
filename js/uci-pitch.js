@@ -69,7 +69,7 @@ export function uciCover({ rules = false } = {}) {
           el('li', {}, 'You agree who picks first and the pick order'),
           el('li', {}, 'Undo a pick only if your friend agrees'),
           el('li', {}, 'No add/drops, so no waiver-wire races'),
-          el('li', {}, 'Draft any time: every 2027 point counts, even if you start mid-season'),
+          el('li', {}, 'Draft any time: every 2027 point counts'),
           el('li', {}, 'Only the two of you can see your league'))))),
     el('section', { class: 'home-band home-band--card' }, el('div', { class: 'home-wrap' },
       el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
