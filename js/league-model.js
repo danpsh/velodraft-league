@@ -6,11 +6,20 @@ export const SEASON = 2027;
 
 export const LIMITS = { leagueName: 60, managerName: 24 };
 
-// The competitions a league can play, Grand Tours first (the 2027 focus).
-// Scoring is the same for every league.
+// The competitions a league can play. Since Dec 2026 new leagues play the
+// UCI Points League only: the others are kept for leagues that already play
+// them (`hidden` leaves them off the create page).
 export const GAMES = [
   {
+    id: 'uci',
+    name: 'UCI Points League',
+    short: 'UCI',
+    note: 'Every UCI point your riders earn in 2027 counts, in any race.',
+    draft: 'Draft any time: 30 riders each, no add/drops.',
+  },
+  {
     id: 'giro',
+    hidden: true,
     name: "Giro d'Italia",
     short: 'Giro',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -18,6 +27,7 @@ export const GAMES = [
   },
   {
     id: 'tour',
+    hidden: true,
     name: 'Tour de France',
     short: 'Tour',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -25,6 +35,7 @@ export const GAMES = [
   },
   {
     id: 'vuelta',
+    hidden: true,
     name: 'Vuelta a España',
     short: 'Vuelta',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -32,6 +43,7 @@ export const GAMES = [
   },
   {
     id: 'annual',
+    hidden: true,
     name: 'Annual League',
     short: 'Annual',
     note: 'Also: the whole season, 60 races. A win is worth 30, 20 or 10 points by tier, and the top 10 score.',
@@ -98,6 +110,15 @@ export function normalizeGames(selected) {
   for (const g of GAMES) games[g.id] = on.has(g.id);
   return games;
 }
+
+// The Annual and Grand Tour leagues are hidden for now (Dec 2026): leagues
+// that play only those are left off "Your leagues" (their pages still open
+// from a direct link). Set to true to bring them back.
+export const SHOW_OLD_FORMATS = false;
+export const isShownLeague = (league) => SHOW_OLD_FORMATS || !!(league && league.games && league.games.uci);
+
+// The competitions a new league can choose.
+export const OPEN_GAMES = GAMES.filter((g) => !g.hidden);
 
 export function hasAnyGame(games) {
   return GAMES.some((g) => games && games[g.id] === true);

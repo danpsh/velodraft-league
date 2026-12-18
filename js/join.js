@@ -4,6 +4,7 @@ import { watchUser } from './firebase.js';
 import { getInvite, getLeague, joinLeague } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { deadlineCard, howSteps } from './pitch.js';
+import { uciSteps, lrcpTeaser } from './uci-pitch.js';
 import { LIMITS, cleanName, selectedGames, excludedSummary, inviteCodeFrom } from './league-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
@@ -31,8 +32,10 @@ function welcomePage(invite, problems, ...action) {
   app.className = 'page page--bleed';
   const owner = invite.ownerName || 'Your friend';
   const playsGt = ['giro', 'tour', 'vuelta'].some((g) => invite.games && invite.games[g]);
-  const deadline = deadlineCard({ annual: !playsGt, label: playsGt ? 'Next Grand Tour' : 'Next deadline' });
-  loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
+  // The UCI Points League (every league made since Dec 2026) has its own pitch.
+  const uci = !!(invite.games && invite.games.uci) && !playsGt && !(invite.games && invite.games.annual);
+  const deadline = uci ? null : deadlineCard({ annual: !playsGt, label: playsGt ? 'Next Grand Tour' : 'Next deadline' });
+  if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
   const summary = excludedSummary(invite);
   return [
     el('section', { class: 'home-band home-band--paper invite-band' },
@@ -41,9 +44,11 @@ function welcomePage(invite, problems, ...action) {
           el('p', { class: 'home-eyebrow' }, `You're invited · ${inviteTitle(invite)}`),
           el('h1', { class: 'home-title' },
             el('span', {}, `${owner} challenged you.`), ' ',
-            el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
+            el('span', { class: 'home-title__mark' }, uci ? 'Every point counts.' : 'Every stage counts.')),
           el('p', { class: 'home-lede' },
-            playsGt
+            uci
+              ? `${owner} wants to play you head to head on VeloDraft. You each draft 30 riders, no add/drops, and every UCI point they earn in 2027 counts for whoever owns the rider.`
+              : playsGt
               ? `${owner} wants to play you head to head on VeloDraft. You each draft your own riders for each Grand Tour, and every stage, the GC and the jerseys score for whoever owns the rider.`
               : `${owner} wants to play you head to head on VeloDraft. You each draft your own riders, and every top-10 finish scores for whoever owns the rider, all season.`),
           el('div', { class: 'invite-panel' },
@@ -52,10 +57,12 @@ function welcomePage(invite, problems, ...action) {
             summary ? el('p', { class: 'invite-panel__note' }, summary) : null,
             problems,
             action),
-          el('p', { class: 'home-note' }, 'Not sure yet? ', el('a', { href: playsGt ? 'gt.html?example' : 'annual.html?example' }, 'Look around an example league first.'))),
-        deadline.card)),
+          el('p', { class: 'home-note' }, 'Not sure yet? ', uci
+            ? el('a', { href: 'lrcp.html' }, 'See how LRCP’s league is going first.')
+            : el('a', { href: playsGt ? 'gt.html?example' : 'annual.html?example' }, 'Look around an example league first.'))),
+        uci ? lrcpTeaser() : deadline.card)),
     el('section', { class: 'home-band home-band--ink', 'aria-label': 'How it works' },
-      el('div', { class: 'home-wrap' }, howSteps({
+      el('div', { class: 'home-wrap' }, (uci ? uciSteps : howSteps)({
         first: { title: 'Accept the challenge', text: `Sign in with Google and pick the name ${owner} will see. That's it: no forms, no payment.` },
       }))),
   ];

@@ -7,7 +7,8 @@ import { watchUser } from './firebase.js';
 import {
   getLeague, watchDraft, saveDraftSetup, startDraft, makePick, requestUndo, clearUndo, approveUndo,
 } from './data.js';
-import { loadRiderPool, loadGtFeed } from './feed.js';
+import { loadRiderPool, loadGtFeed, loadUciLastSeason } from './feed.js';
+import { sameRider } from './annual-engine.js';
 import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
 import { dateRange, annualDraftOpen } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
@@ -22,16 +23,17 @@ import {
 } from './ui.js';
 
 const params = new URLSearchParams(location.search);
-const GAME = isGrandTour(params.get('game')) ? params.get('game') : 'annual';
-const IS_GT = GAME !== 'annual';
+const GAME = isGrandTour(params.get('game')) || params.get('game') === 'uci' ? params.get('game') : 'annual';
+const IS_UCI = GAME === 'uci';
+const IS_GT = !IS_UCI && GAME !== 'annual';
 const CAL = IS_GT ? gtCalendar(GAME) : null;
-const GAME_NAME = IS_GT ? CAL.name : 'Annual League';
+const GAME_NAME = IS_GT ? CAL.name : (IS_UCI ? 'UCI Points League' : 'Annual League');
 const app = document.getElementById('app');
 const leagueId = params.get('league');
 const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
 const dashboardHref = IS_GT
   ? `gt.html?league=${encodeURIComponent(leagueId || '')}&game=${GAME}`
-  : `annual.html?league=${encodeURIComponent(leagueId || '')}`;
+  : `${IS_UCI ? 'uci' : 'annual'}.html?league=${encodeURIComponent(leagueId || '')}`;
 mountShell();
 
 const state = {
@@ -452,12 +454,14 @@ function paintLobby(v) {
         el('ul', { class: 'fair-list draft-lobby__rules' },
           el('li', {}, IS_GT
             ? `${each} riders each, from the ${CAL.short} start list. Riders are sorted by last season's points.`
-            : `${each} riders each, from the same list. Riders are sorted by last season's points.`),
+            : IS_UCI
+              ? `${each} riders each, sorted by last season's UCI points. No add/drops: these are your riders for the whole season.`
+              : `${each} riders each, from the same list. Riders are sorted by last season's points.`),
           IS_GT ? el('li', {}, `The draft closes when stage 1 starts on ${dateRange(CAL.start)}: finish it before then.`) : null,
           el('li', {}, 'Pick whenever it is your turn: you don’t both need to be online. A pick is final once you confirm it.'),
           el('li', {}, 'Star riders to build your queue, so you are ready when you are on the clock.'),
           el('li', {}, 'Undo the last pick only if your friend agrees.')),
-        el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#format' : 'rules.html#season' }, 'All the rules'))))));
+        el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#format' : IS_UCI ? 'rules.html' : 'rules.html#season' }, 'All the rules'))))));
 }
 
 const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
@@ -779,6 +783,29 @@ async function gtPool() {
   return { basedOn: annual ? annual.basedOn : '', riders };
 }
 
+// The UCI Points League's riders: everyone in the rider pool (2027 teams),
+// ranked by last season's UCI points when that list is there, then by last
+// season's fantasy points.
+async function uciPool() {
+  const [pool, last] = await Promise.all([loadRiderPool(), loadUciLastSeason().catch(() => null)]);
+  if (!last) return pool;
+  const uci = new Map();
+  for (const r of last.riders) uci.set(riderKey(r.name), r);
+  const riders = pool.riders.map((r, i) => {
+    const hit = uci.get(riderKey(r.name)) || [...uci.values()].find((u) => sameRider(u.name, r.name));
+    return { ...r, pts: hit ? Math.round(hit.points) : 0, order: i };
+  });
+  // Riders on last season's UCI list but not in the pool still belong in it.
+  const have = new Set(riders.map((r) => riderKey(r.name)));
+  for (const u of last.riders) {
+    if (!have.has(riderKey(u.name)) && !riders.some((r) => sameRider(r.name, u.name))) {
+      riders.push({ name: u.name, team: u.team || '', pts: Math.round(u.points), wins: 0, order: 1e6 });
+    }
+  }
+  riders.sort((a, b) => b.pts - a.pts || a.order - b.order);
+  return { basedOn: `${last.season} UCI points`, riders };
+}
+
 async function open(user) {
   render(app, loading('Opening the draft room'));
   try {
@@ -796,12 +823,12 @@ async function open(user) {
     state.user = user;
     state.league = league;
     leagueNav(league, user.uid, 'draft', { game: GAME });
-    state.window = IS_GT ? draftWindowState(GAME) : (annualDraftOpen() ? 'open' : 'closed');
+    state.window = IS_GT ? draftWindowState(GAME) : (IS_UCI || annualDraftOpen() ? 'open' : 'closed');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
     build();
 
-    (IS_GT ? gtPool() : loadRiderPool())
+    (IS_GT ? gtPool() : IS_UCI ? uciPool() : loadRiderPool())
       .then((pool) => {
         state.poolLoaded = true;
         // Riders the league left out are dropped before ranking.

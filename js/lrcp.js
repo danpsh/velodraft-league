@@ -1,0 +1,42 @@
+// LRCP Draft League (lrcp.html): Patrick vs Benji's 2027 draft from the LRCP
+// stream, followed on the site without them signing in. Their picks are in
+// data/tracked/lrcp-2027.json; the points come from the UCI season ranking.
+import { watchUser } from './firebase.js';
+import { loadTracked, loadUciRanking, loadUciLastSeason } from './feed.js';
+import { uciDashboard } from './uci-view.js';
+import { el, render, loading, notice, mountShell, showUser, setNav, mainTabs, signInButton } from './ui.js';
+
+const app = document.getElementById('app');
+mountShell();
+setNav({ tabs: mainTabs('lrcp'), segments: [], matchup: null });
+
+async function show() {
+  render(app, loading('Loading the LRCP league'));
+  try {
+    const [league, ranking, lastSeason] = await Promise.all([loadTracked('lrcp'), loadUciRanking().catch(() => null), loadUciLastSeason().catch(() => null)]);
+    const [a, b] = league.players;
+    const picks = league.picks.map((p) => ({ ...p, key: p.name }));
+    render(app,
+      el('div', { class: 'page-head' },
+        el('div', {},
+          el('p', { class: 'eyebrow' }, `LRCP · ${league.season} season · UCI points`),
+          el('h1', { class: 'title' }, `${a.name} vs ${b.name}`),
+          el('p', { class: 'lede' }, league.about))),
+      uciDashboard({ players: league.players, picks, ranking, lastSeason }),
+      el('section', { class: 'card lrcp-play' },
+        el('p', { class: 'card__label' }, 'Play it yourself'),
+        el('p', { class: 'card__text' }, 'Draft your own 30 riders against a friend, the same way: no add/drops, every UCI point counts.'),
+        el('div', { class: 'form-actions' },
+          signInButton({ label: 'Challenge a friend', kind: 'btn--primary', next: 'create.html', onError: () => {} }),
+          el('a', { class: 'btn', href: 'rules.html' }, 'How it works'))));
+  } catch (error) {
+    console.error(error);
+    render(app, notice('The LRCP league could not be loaded right now. Reload to try again.'));
+  }
+}
+
+watchUser((user) => {
+  showUser(user);
+  setNav({ tabs: mainTabs('lrcp', { signedIn: !!user }) });
+  show();
+});

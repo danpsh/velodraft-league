@@ -4,7 +4,7 @@
 import { norm } from './annual-engine.js';
 
 // Riders per player in each competition's draft.
-export const PICKS_EACH = { annual: 30, giro: 20, tour: 20, vuelta: 20 };
+export const PICKS_EACH = { uci: 30, annual: 30, giro: 20, tour: 20, vuelta: 20 };
 
 export function totalPicks(gameId) {
   return (PICKS_EACH[gameId] || 0) * 2;

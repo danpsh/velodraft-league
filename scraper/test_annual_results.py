@@ -159,13 +159,14 @@ def run_days(ar, tmp, races, pages, runs, broken=()):
         now.update(day=day, hour=hour)
         ar.TODAY, ar.HOUR = datetime.date.fromisoformat(day), hour
         ar.daily()
-    return json.load(open(f"{tmp}/results.json")), calls
+    return ar.load_json(f"{tmp}/results.json", {}), calls
 
 
 def fresh(tmp="/tmp/vd-scraper-test"):
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
+    ar.UCI_PAGES = 0   # only the UCI test fetches the ranking
     return tmp
 
 
@@ -334,6 +335,57 @@ def test_grand_tour_feed_start_list_and_neutralised_stage():
     assert feed["stages"][1]["gc"][:2] == EXPECTED[:2]
     assert [r["stage"] for r in data["rows"]] == ["Stage 1", "Stage 3"], data["rows"]
     ar.GT_FEED = "data/gt-{year}-{game}.json"
+
+
+def letters(n):
+    """A made-up surname for rank n: 1 -> "aab"."""
+    return "".join("abcdefghij"[int(d)] for d in f"{n:03d}") + "b"
+
+
+def uci_page(first, count, points_from):
+    """A UCI season ranking page: `count` riders from rank `first`."""
+    rows = "".join(
+        f'<tr><td>{first + i}</td><td>{first + i}</td><td>-</td>'
+        f'<td><a href="rider/rider-{letters(first + i)}">{letters(first + i).upper()} Rider</a></td>'
+        f'<td><a href="team/team-{i % 3}">Team {i % 3}</a></td><td>{points_from - i}.5</td></tr>'
+        for i in range(count))
+    return ('<html><head><title>UCI World Ranking</title></head><body><table class="basic">'
+            '<thead><tr><th>Rnk</th><th>Prev.</th><th>+/-</th><th>Ridername</th><th>Team</th><th>Points</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></body></html>')
+
+
+def test_uci_ranking_weekly():
+    import json
+    tmp = fresh()
+    ar.UCI_PAGES, ar.UCI_FILE = 5, tmp + "/uci-{year}.json"
+    got = ar.parse_uci_ranking(uci_page(101, 3, 500))
+    assert got[0] == (101, "Rider Babb", "Team 0", 500.5), got[0]
+    races = [{"race": "Tour Down Under", "slug": "tour-down-under", "kind": "stage", "start": "2027-01-20",
+              "end": "2027-01-25", "stages": 6}]
+    week = {"n": 0}
+
+    def pages():
+        # Page 1 full, page 2 has 40 riders: the fetch stops there.
+        b = week["n"] * 10
+        return {ar.uci_page_path(1): ("2027-01-01", 0, uci_page(1, 100, 1000 + b)),
+                ar.uci_page_path(2): ("2027-01-01", 0, uci_page(101, 40, 400 + b))}
+    runs = [("2027-01-20", 18), ("2027-01-21", 5), ("2027-01-21", 18), ("2027-01-22", 18)]
+    data, calls = run_days(ar, tmp, races, pages(), runs)
+    uci_calls = [c for c in calls if c[2].startswith("rankings")]
+    # Not on the first race's day, not in the morning; once on the 21st evening.
+    assert [(c[0], c[1]) for c in uci_calls] == [("2027-01-21", 18)] * 2, uci_calls
+    week["n"] = 1
+    run_days(ar, tmp, races, pages(), [("2027-01-27", 18), ("2027-01-28", 18), ("2027-01-28", 19)])
+    data = json.load(open(tmp + "/uci-2027.json"))
+    assert data["dates"] == ["2027-01-21", "2027-01-28"], data["dates"]
+    assert len(data["riders"]) == 140
+    top = data["riders"][0]
+    assert top["name"] == "Rider Aabb" and top["points"] == 1010.5 and top["w"] == [1000.5, 1010.5], top
+    # A half-fetched week (page 2 failing) saves nothing.
+    week["n"] = 2
+    run_days(ar, tmp, races, pages(), [("2027-02-04", 18)], broken=(ar.uci_page_path(2),))
+    assert json.load(open(tmp + "/uci-2027.json"))["dates"] == ["2027-01-21", "2027-01-28"]
+    ar.UCI_FILE = "data/uci-{year}.json"
 
 
 if __name__ == "__main__":

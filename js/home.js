@@ -3,14 +3,14 @@
 import { watchUser } from './firebase.js';
 import { listMyLeagues, getDraft, getTransfers } from './data.js';
 import { loadAnnualFeed, loadRaceCalendar } from './feed.js';
-import { describeLeague, inviteUrl, SEASON } from './league-model.js';
+import { describeLeague, inviteUrl, SEASON, isShownLeague, SHOW_OLD_FORMATS } from './league-model.js';
 import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
 import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
 import { scheduleFromCalendar } from './dashboard-model.js';
-import { seasonMoment, shortName, dateRange, nextGrandTour } from './season-model.js';
-import { seasonGuide } from './guide.js';
-import { deadlineCard } from './pitch.js';
+import { seasonMoment, shortName, dateRange } from './season-model.js';
+import { uciCover, lrcpTeaser } from './uci-pitch.js';
+import { describeDraft } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
   matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction, mainTabs,
@@ -31,34 +31,17 @@ function once(load) {
 const calendarOnce = once(loadRaceCalendar);
 const feedOnce = once(loadAnnualFeed);
 
-// "Giro d’Italia starts May 8", for the tab row.
-function gtNote(races) {
-  return nextGrandTour(races).title;
-}
-
 // ----- Signed out: the pitch -----
 
 function welcome() {
   const problems = el('div', { class: 'home-wrap' });
   const onError = (message) => render(problems, notice(message));
-  const guide = seasonGuide();
-  const deadline = deadlineCard({ label: 'Next Grand Tour' });
-
-  calendarOnce().then((calendar) => {
-    if (!calendar) {
-      deadline.fallback();
-      return;
-    }
-    const races = calendar.races;
-    deadline.paint(races);
-    guide.fill(races);
-    setNav({ note: gtNote(races) });
-  });
+  const teaser = lrcpTeaser();
 
   app.classList.add('page--bleed');
   setNav({
     segments: [],
-    tabs: mainTabs(null, { signedIn: false }),
+    tabs: mainTabs('home', { signedIn: false }),
     matchup: null,
   });
   setHeaderAction(signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
@@ -68,23 +51,23 @@ function welcome() {
     el('section', { id: 'top', class: 'home-band home-band--paper home-band--hero' },
     el('div', { class: 'home-wrap home-hero' },
       el('div', { class: 'home-hero__pitch' },
-        el('p', { class: 'home-eyebrow' }, `${SEASON} Grand Tours · head-to-head fantasy cycling`),
+        el('p', { class: 'home-eyebrow' }, `${SEASON} season · head-to-head fantasy cycling`),
         el('h1', { class: 'home-title' },
-          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Own the podium.'), ' ',
-          el('span', { class: 'home-title__mark' }, 'Every stage counts.')),
-        el('p', { class: 'home-lede' }, 'Pick a friend and draft a team for each Grand Tour: the Giro, the Tour and the Vuelta. 21 stages each, head to head.'),
+          el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Bank points.'), ' ',
+          el('span', { class: 'home-title__mark' }, 'Every point counts.')),
+        el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, from the Tour Down Under to Lombardia.'),
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
-        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'gt.html?example' }, 'Or look around an example league first.'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.'))),
-      deadline.card),
+        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'lrcp.html' }, 'Or follow LRCP’s league first.'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.'))),
+      teaser),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
         src: 'assets/photos/dolomites-2000.jpg',
         srcset: 'assets/photos/dolomites-1000.jpg 1000w, assets/photos/dolomites-2000.jpg 2000w',
         sizes: '100vw', alt: '', loading: 'eager', decoding: 'async',
       }))),
-    ...guide.coverSections(),
+    ...uciCover(),
   ];
 }
 
@@ -117,6 +100,8 @@ const TARGETS = {
   draft: (id) => `draft.html?league=${encodeURIComponent(id)}`,
   transfers: (id) => `transfers.html?league=${encodeURIComponent(id)}`,
   dashboard: (id) => `annual.html?league=${encodeURIComponent(id)}`,
+  uci: (id) => `uci.html?league=${encodeURIComponent(id)}`,
+  'uci-draft': (id) => `draft.html?league=${encodeURIComponent(id)}&game=uci`,
   'gt-draft': (id, g) => `draft.html?league=${encodeURIComponent(id)}&game=${g.game}`,
   'gt-swaps': (id, g) => `gt-swaps.html?league=${encodeURIComponent(id)}&game=${g.game}`,
   gt: (id, g) => `gt.html?league=${encodeURIComponent(id)}&game=${g.game}`,
@@ -145,6 +130,24 @@ async function fillGlance(league, uid, slot, onGlance = () => {}) {
       glance.text));
     render(slot, lines);
   };
+  if (league.games.uci) {
+    try {
+      const draft = await getDraft(league.id, 'uci');
+      const d = describeDraft(draft, league, uid);
+      const glance = !draft ? { tone: 'mine', target: 'uci-draft', text: 'Draft your 30 riders: open the draft room' }
+        : draft.status === 'lobby' ? (draft.flippedBy === uid
+          ? { tone: 'wait', target: 'uci-draft', text: 'Waiting for your friend to start the draft' }
+          : { tone: 'mine', target: 'uci-draft', text: 'Start the draft to agree the setup' })
+          : draft.status === 'live' ? (d.onClock === uid
+            ? { tone: 'mine', target: 'uci-draft', text: `You're on the clock: pick ${draft.picks.length + 1} of ${draft.total}` }
+            : { tone: 'wait', target: 'uci-draft', text: `Drafting · ${draft.picks.length} of ${draft.total}` })
+            : { tone: 'info', target: 'uci', text: 'Drafted: see the UCI points' };
+      show(glance);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  if (!SHOW_OLD_FORMATS) return;
   try {
     const gt = await gtLine(league, uid);
     if (gt) show(gt);
@@ -186,13 +189,11 @@ async function showLeagues(user) {
   setNav({ segments: [], matchup: null, tabs: mainTabs('leagues', { signedIn: true }) });
   setHeaderAction(el('a', { class: 'btn btn--primary btn--small', href: 'create.html', 'aria-label': 'Challenge a friend' }, el('span', { class: 'wide-only' }, 'Challenge a friend'), el('span', { class: 'narrow-only', 'aria-hidden': 'true' }, 'Challenge')));
 
-  // A slim title row: "Your leagues", with the next Grand Tour at the right.
-  const countdown = el('p', { class: 'leagues-head__count' });
+  // A slim title row: "Your leagues".
   const head = el('div', { class: 'leagues-head' },
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season`),
       el('h1', { class: 'title' }, 'Your leagues')),
-    countdown,
     el('a', { class: 'btn btn--primary leagues-head__challenge narrow-only', href: 'create.html' }, 'Challenge a friend'));
   const list = el('div', { class: 'league-list' }, loading('Loading your leagues'));
   // "Your move": with two or more leagues, everything waiting on you in one
@@ -212,19 +213,9 @@ async function showLeagues(user) {
   };
   render(app, head, yourMove, list);
 
-  calendarOnce().then((calendar) => {
-    if (!calendar) return;
-    const gt = nextGrandTour(calendar.races);
-    setNav({ note: gt.title });
-    if (gt.tiles.length) {
-      render(countdown,
-        el('span', { class: 'leagues-head__num' }, String(gt.tiles[0].num)),
-        el('span', { class: 'leagues-head__text' }, gt.tiles[0].label, el('br'), el('strong', {}, gt.title)));
-    }
-  });
 
   try {
-    const leagues = await listMyLeagues(user.uid);
+    const leagues = (await listMyLeagues(user.uid)).filter(isShownLeague);
     leagueCount = leagues.length;
     if (!leagues.length) {
       render(list, el('div', { class: 'empty' },
@@ -232,7 +223,7 @@ async function showLeagues(user) {
         el('div', { class: 'empty__actions' },
           el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'),
           el('a', { class: 'btn', href: 'join.html' }, 'Join with a code'),
-          el('a', { class: 'btn', href: 'gt.html?example' }, 'See an example'))));
+          el('a', { class: 'btn', href: 'lrcp.html' }, 'Follow LRCP'))));
       return;
     }
     const cards = leagues.map((league) => ({ league, ...leagueCard(league, user.uid) }));

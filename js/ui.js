@@ -214,11 +214,14 @@ export function setNav(next = {}) {
 
 // The site's main tabs outside a league. `current` is 'leagues', 'rules' or
 // 'example' (or null). Signed out there is no "Your leagues".
+// The site's main tabs. The Annual and Grand Tour leagues are hidden for now
+// (Dec 2026): the site leads with the UCI Points League and LRCP's league.
 export function mainTabs(current, { signedIn = false } = {}) {
   return [
-    signedIn ? { label: 'Your leagues', href: 'index.html', active: current === 'leagues' } : null,
+    signedIn ? { label: 'Your leagues', href: 'index.html', active: current === 'leagues' } : { label: 'Home', href: 'index.html', active: current === 'home' },
+    { label: 'LRCP', href: 'lrcp.html', active: current === 'lrcp' },
+    { label: 'Calendar', href: 'calendar.html', active: current === 'calendar' },
     { label: 'Rules', href: 'rules.html', active: current === 'rules' },
-    { label: 'Example league', href: 'gt.html?example', active: current === 'example' },
   ].filter(Boolean);
 }
 
@@ -235,14 +238,24 @@ const GT_STARTS = { giro: 'May 8', tour: 'Jul 2', vuelta: 'Sep 4' };
 // chip, and the Annual League's pages as tabs. `current` is the page's tab id:
 // 'league', 'draft', 'dashboard' or 'transfers'.
 export function leagueNav(league, uid, current, { note = '', game = 'annual' } = {}) {
+  // A league that plays only the UCI Points League shows its tabs on the
+  // overview and chat too.
+  if (game === 'annual' && league.games && !league.games.annual && league.games.uci) game = 'uci';
   const view = describeLeague(league, uid);
   const id = encodeURIComponent(league.id);
   const onGame = current !== 'league' && current !== 'chat';
-  const segments = view.games.map((g) => (g.id === 'annual'
+  const segments = view.games.length < 2 ? [] : view.games.map((g) => (g.id === 'uci'
+    ? { label: g.short, href: `uci.html?league=${id}`, active: onGame && game === 'uci', title: 'The UCI Points League' }
+    : g.id === 'annual'
     ? { label: g.short, href: `annual.html?league=${id}`, active: onGame && game === 'annual', title: 'The season-long Annual League' }
     : { label: g.short, href: `gt.html?league=${id}&game=${g.id}`, active: onGame && game === g.id, title: `${g.name}: starts ${GT_STARTS[g.id] || 'soon'}. The draft runs in the three days before stage 1.` }));
   const tabs = [{ id: 'league', label: 'Overview', href: `league.html?id=${id}`, active: current === 'league' }];
-  if (!view.isPending && game !== 'annual' && league.games && league.games[game]) {
+  if (!view.isPending && game === 'uci' && league.games && league.games.uci) {
+    tabs.push(
+      { id: 'draft', label: 'Draft room', href: `draft.html?league=${id}&game=uci`, active: current === 'draft' },
+      { id: 'dashboard', label: 'Dashboard', href: `uci.html?league=${id}`, active: current === 'dashboard' },
+    );
+  } else if (!view.isPending && game !== 'annual' && league.games && league.games[game]) {
     tabs.push(
       { id: 'draft', label: 'Draft room', href: `draft.html?league=${id}&game=${game}`, active: current === 'draft' },
       { id: 'dashboard', label: 'Dashboard', href: `gt.html?league=${id}&game=${game}`, active: current === 'dashboard' },

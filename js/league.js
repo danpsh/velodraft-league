@@ -10,6 +10,9 @@ import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
 import { loadRaceResults } from './league-results.js';
 import { seasonMoment, shortName, dateRange, leagueGrandTours, GRAND_TOURS } from './season-model.js';
 import { deadlineCard } from './pitch.js';
+import { describeDraft } from './draft-model.js';
+import { loadUciRanking } from './feed.js';
+import { scoreUci, fmtPoints } from './uci-engine.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
   statusBadge, copyText, managerTag,
@@ -188,6 +191,48 @@ function grandToursCard(league) {
     el('p', { class: 'field__hint' }, 'Each draft is 20 riders a side, from the start list. ', el('a', { href: 'rules.html#format' }, 'How scoring works')));
 }
 
+// The UCI Points League on the overview: the draft's state and your move,
+// then the score once drafted.
+async function uciCard(league, view, uid) {
+  const id = encodeURIComponent(league.id);
+  const draftHref = `draft.html?league=${id}&game=uci`;
+  const strip = (tone, text, href, label) => el('section', { class: `next-step next-step--${tone}` },
+    el('div', { class: 'next-step__body' },
+      el('p', { class: 'next-step__label' }, tone === 'mine' ? 'Your move' : tone === 'wait' ? 'Waiting on your friend' : 'UCI Points League'),
+      el('p', { class: 'next-step__text' }, text)),
+    el('a', { class: `btn btn--small ${tone === 'mine' ? 'btn--dark' : ''}`, href }, label));
+  if (view.isPending) return null;
+  const draft = await getDraft(league.id, 'uci').catch(() => null);
+  const d = describeDraft(draft, league, uid);
+  if (!draft) return strip('mine', 'Agree the draft setup with your friend: 30 riders each, no add/drops.', draftHref, 'Open the draft room');
+  if (draft.status === 'lobby') {
+    return draft.flippedBy === uid
+      ? strip('wait', 'Waiting for your friend to start the draft.', draftHref, 'Open the draft room')
+      : strip('mine', 'Your friend proposed a draft setup: start the draft to agree.', draftHref, 'Open the draft room');
+  }
+  if (draft.status === 'live') {
+    return d.onClock === uid
+      ? strip('mine', `You're on the clock: pick ${draft.picks.length + 1} of ${draft.total}.`, draftHref, 'Make your pick')
+      : strip('wait', `Drafting: ${draft.picks.length} of ${draft.total} picks made. Your friend is on the clock.`, draftHref, 'Open the draft room');
+  }
+  const ranking = await loadUciRanking().catch(() => null);
+  const s = scoreUci({ players: view.players, picks: draft.picks, ranking });
+  const [a, b] = view.players;
+  const pts = [a, b].map((p) => s.totals[p.uid]);
+  const total = pts[0] + pts[1];
+  return el('section', { class: 'card league-score' },
+    el('div', { class: 'league-score__head' },
+      el('p', { class: 'card__label' }, total ? 'UCI Points League' : 'UCI Points League · points start Jan 19'),
+      el('a', { class: 'league-score__link', href: `uci.html?league=${id}` }, 'Dashboard \u2192')),
+    el('div', { class: 'league-score__row' },
+      [a, b].map((p, i) => el('div', { class: `league-score__side league-score__side--${i}` },
+        el('span', { class: 'league-score__name' }, managerTag(p)),
+        el('span', { class: 'league-score__pts' }, fmtPoints(pts[i]))))),
+    total ? el('div', { class: 'share__bar league-score__bar', role: 'img', 'aria-label': `${a.name} ${Math.round((pts[0] / total) * 100)}% of the points` },
+      el('span', { class: 'share__part share__part--0', style: `flex-grow: ${pts[0]}` }),
+      el('span', { class: 'share__part share__part--1', style: `flex-grow: ${pts[1]}` })) : null);
+}
+
 // The score so far, with each player's share of the points.
 function scoreCard(league, view, score) {
   if (!score || !score.races) return null;
@@ -242,16 +287,20 @@ function show(league, user, annualDraft) {
   const playsGt = ['giro', 'tour', 'vuelta'].some((g) => league.games && league.games[g]);
   const firstGt = GRAND_TOURS.find((gt) => league.games && league.games[gt.game]);
   if (params.get('joined')) {
-    banners.push(notice(playsGt
+    banners.push(notice(league.games && league.games.uci && !playsGt && !league.games.annual
+      ? 'You are in. Open the draft room whenever you are both ready: 30 riders each, and every 2027 UCI point counts.'
+      : playsGt
       ? `You are in. Each Grand Tour draft opens three days before stage 1, once the start list is out: ${firstGt.draftWhen} for the ${firstGt.short}.`
       : 'You are in. Annual drafts run Jan 8 \u2013 17: agree the setup in the draft room whenever you are both ready.', { good: true }));
   }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
+  const uciStep = el('div', { class: 'league-home__step' });
+  if (league.games && league.games.uci) uciCard(league, view, user.uid).then((card) => render(uciStep, card), (error) => console.error(error));
   const gtStep = el('div', { class: 'league-home__step' });
   if (!view.isPending) gtStepCard(league, user.uid).then((card) => render(gtStep, card), (error) => console.error(error));
   // Leagues without a Grand Tour keep the season-long countdown card.
-  const deadline = playsGt ? null : deadlineCard({ label: 'Next deadline', id: 'league-deadline', annual: true });
+  const deadline = playsGt || !(league.games && league.games.annual) ? null : deadlineCard({ label: 'Next deadline', id: 'league-deadline', annual: true });
   const annualGame = view.games.find((g) => g.id === 'annual');
   const score = el('div');
   const chat = view.isPending ? null : chatPreview(league, user, view);
@@ -266,6 +315,7 @@ function show(league, user, annualDraft) {
       statusBadge(view.isPending)),
     el('div', { class: 'stack league-home' },
       view.isPending && view.isOwner ? inviteCard(league) : null,
+      uciStep,
       gtStep,
       step,
       grandToursCard(league),
