@@ -3,7 +3,7 @@
 // the score, the latest chat, and the season-long league if it plays one.
 import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
-import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages } from './data.js';
+import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages, watchLeague } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
@@ -30,8 +30,21 @@ function inviteCard(league) {
     'aria-label': 'Invite link',
   });
   field.addEventListener('focus', () => field.select());
-  const copy = el('button', { class: 'btn btn--primary', type: 'button' }, 'Copy link');
-  copy.addEventListener('click', () => copyText(link, copy));
+  const message = `${league.members?.[league.ownerId]?.name || 'I'} challenged you to a VeloDraft league: draft 30 riders each, every 2027 UCI point counts. Join here: ${link}`;
+  // On a phone "Send the link" opens the share sheet (Messages, WhatsApp…);
+  // elsewhere it copies the link.
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const send = el('button', { class: 'btn btn--primary', type: 'button' }, canShare ? 'Send the link' : 'Copy link');
+  send.addEventListener('click', async () => {
+    if (!canShare) { copyText(link, send); return; }
+    try {
+      await navigator.share({ title: 'VeloDraft League', text: message, url: link });
+    } catch (error) {
+      if (error && error.name !== 'AbortError') copyText(link, send);
+    }
+  });
+  const copy = canShare ? el('button', { class: 'btn', type: 'button' }, 'Copy link') : null;
+  if (copy) copy.addEventListener('click', () => copyText(link, copy));
 
   const problems = el('div');
   const remove = el('button', { class: 'btn btn--quiet btn--small', type: 'button' }, 'Delete this league');
@@ -58,7 +71,12 @@ function inviteCard(league) {
     el('p', { class: 'card__label' }, 'Invite your friend'),
     el('p', { class: 'card__text' },
       'Send this link to the one person you want to play. Whoever opens it and joins first takes the spot, so share it privately.'),
-    el('div', { class: 'copy-row' }, field, copy),
+    el('div', { class: 'copy-row' }, field),
+    el('div', { class: 'form-actions invite-actions' }, send, copy),
+    el('p', { class: 'card__text invite-next' },
+      el('strong', {}, 'What happens next: '),
+      'once your friend joins, the draft room opens here. You don’t need to wait on this page: the league is under ',
+      el('a', { href: 'index.html' }, 'Your leagues'), '.'),
     el('p', { class: 'field__hint' }, remove));
 }
 
@@ -276,6 +294,7 @@ function chatPreview(league, user, view) {
 }
 
 let stopChat = null;
+let stopWaiting = null;
 
 function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
@@ -378,6 +397,17 @@ async function load(user) {
       }
     }
     show(league, user, annualDraft);
+    // While waiting for the friend, refresh the page as soon as they join.
+    if (stopWaiting) { stopWaiting(); stopWaiting = null; }
+    if (league.status === 'pending') {
+      stopWaiting = watchLeague(league.id, (now) => {
+        if (now && now.memberIds && now.memberIds.length === 2) {
+          if (stopWaiting) stopWaiting();
+          stopWaiting = null;
+          load(user);
+        }
+      }, () => {});
+    }
   } catch (error) {
     render(app, notice(friendlyError(error) || 'Could not load the league.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => load(user) }, 'Retry') }));

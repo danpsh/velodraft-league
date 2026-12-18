@@ -61,6 +61,13 @@ export async function getLeague(leagueId) {
   }
 }
 
+// Calls onChange with the league whenever it changes (e.g. the friend joins).
+export function watchLeague(leagueId, onChange, onError) {
+  return onSnapshot(doc(db, 'leagues', leagueId),
+    (snapshot) => onChange(snapshot.exists() ? titled(withId(snapshot)) : null),
+    onError);
+}
+
 // The public preview behind an invite link, or null if the code is unknown.
 export async function getInvite(code) {
   const snapshot = await getDoc(doc(db, 'invites', code));
