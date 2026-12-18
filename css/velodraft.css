@@ -2272,3 +2272,14 @@ a.gt-league__name::after { content: " →"; }
 /* UCI totals run to five digits: scale them to the screen so the two sides never meet. */
 .score--uci .score__pts { font-size: clamp(30px, 9vw, 64px); }
 .score--uci .score__row { gap: 8px; }
+
+.roster-switch { display: none; }
+@media (max-width: 720px) {
+  .roster-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 12px; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .roster-switch__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; background: transparent; font-family: var(--display); font-weight: 700; font-size: 16px; text-transform: uppercase; color: var(--ink); cursor: pointer; }
+  .roster-switch__btn + .roster-switch__btn { border-left: 2px solid var(--ink); }
+  .roster-switch__btn[aria-selected="true"] { background: var(--yellow); }
+  .roster-pair[data-show="0"] .roster-pair__grid > :nth-child(2),
+  .roster-pair[data-show="1"] .roster-pair__grid > :nth-child(1) { display: none; }
+  .roster-pair__grid { margin-bottom: 0; }
+}

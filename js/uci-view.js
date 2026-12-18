@@ -20,7 +20,7 @@ function scoreboard(s, players, { you = null } = {}) {
   const side = (p) => el('div', { class: 'score__side' },
     el('div', { class: 'score__name' }, dot(p), name(p)),
     el('div', { class: 'score__pts' }, fmtPoints(Math.round(s.totals[p.uid]))),
-    el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length} of ${s.rosters[p.uid].length} riders scoring`));
+    started ? el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length} of ${s.rosters[p.uid].length} riders scoring`) : null);
   const total = s.totals[a.uid] + s.totals[b.uid];
   return el('section', { class: 'hero score score--uci' },
     el('p', { class: 'hero__label' }, '2027 UCI points'),
@@ -77,7 +77,7 @@ function roster(p, s, { you = null, last = null } = {}) {
   return el('section', { class: 'card' },
     el('div', { class: 'roster__head' },
       el('span', { class: 'roster__who' }, dot(p), p.uid === you ? `${p.name} (you)` : p.name),
-      el('span', { class: 'roster__count' }, `${fmtPoints(Math.round(s.totals[p.uid]))} pts`)),
+      started ? el('span', { class: 'roster__count' }, `${fmtPoints(Math.round(s.totals[p.uid]))} pts`) : null),
     el('ol', { class: 'uci-roster' }, riders.map((r) => el('li', { class: 'uci-roster__row' + (r.points ? '' : ' uci-roster__row--zero') },
       el('span', { class: 'uci-roster__pick', title: `Round ${Math.ceil(r.pick / 2)}, pick ${r.pick} overall` },
         el('span', { class: 'uci-roster__round' }, `Rd ${Math.ceil(r.pick / 2)}`),
@@ -87,7 +87,24 @@ function roster(p, s, { you = null, last = null } = {}) {
         el('span', { class: 'uci-roster__team' }, started
           ? (r.linked ? (r.team || '') : 'No UCI points yet')
           : (last && last.get(r.pick) != null ? `${last.season}: ${fmtPoints(Math.round(last.get(r.pick)))} pts` : ''))),
-      el('span', { class: 'uci-roster__pts' }, started ? fmtPoints(r.points) : '–')))));
+      started ? el('span', { class: 'uci-roster__pts', title: fmtPoints(r.points) }, fmtPoints(Math.round(r.points))) : null))));
+}
+
+// Both rosters side by side; on a phone, one at a time with a switch, so
+// the page isn't 60 rows long.
+function rosterPair(players, s, opts) {
+  const wrap = el('div', { class: 'roster-pair', 'data-show': '0' });
+  const tabs = el('div', { class: 'roster-switch', role: 'tablist', 'aria-label': 'Whose roster' },
+    players.map((p, i) => {
+      const b = el('button', { class: 'roster-switch__btn', type: 'button', role: 'tab', 'aria-selected': String(i === 0) }, dot(p), p.uid === opts.you ? `${p.name} (you)` : p.name);
+      b.addEventListener('click', () => {
+        wrap.dataset.show = String(i);
+        tabs.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-selected', String(j === i)));
+      });
+      return b;
+    }));
+  wrap.append(tabs, el('div', { class: 'dash-grid roster-pair__grid' }, players.map((p) => roster(p, s, opts))));
+  return wrap;
 }
 
 function topScorers(s, players) {
@@ -99,8 +116,8 @@ function topScorers(s, players) {
       el('span', { class: 'uci-roster__pick' }, String(i + 1)),
       el('span', { class: 'uci-roster__main' },
         el('span', { class: 'uci-roster__name' }, dot(byUid[r.uid]), r.name),
-        el('span', { class: 'uci-roster__team' }, `${byUid[r.uid].name} · round ${Math.ceil(r.pick / 2)}, pick ${r.pick}`)),
-      el('span', { class: 'uci-roster__pts' }, fmtPoints(r.points))))));
+        el('span', { class: 'uci-roster__team' }, `${byUid[r.uid].name} · Rd ${Math.ceil(r.pick / 2)} · #${r.pick}`)),
+      el('span', { class: 'uci-roster__pts', title: fmtPoints(r.points) }, fmtPoints(Math.round(r.points)))))));
 }
 
 // The whole dashboard. `ranking` may be null before the first refresh.
@@ -113,12 +130,15 @@ export function uciDashboard({ players, picks, ranking, you = null, lastSeason =
     last = new Map(Object.values(old.rosters).flat().filter((r) => r.linked).map((r) => [r.pick, r.points]));
     last.season = lastSeason.season;
   }
+  const how = el('section', { class: 'card uci-how' },
+    el('p', { class: 'card__label' }, 'How it scores'),
+    el('p', { class: 'card__text' }, `${UCI_PICKS_EACH} riders each, no add/drops. Every UCI point a rider earns in 2027 counts, in any race, as on the UCI season ranking (refreshed weekly from ProCyclingStats).`));
+  const top = topScorers(s, players);
+  // The two rosters side by side (stacked on a phone); below them, the top
+  // scorers and how it scores side by side, or how it scores alone before
+  // anyone has scored.
   return el('div', { class: 'stack' },
     scoreboard(s, players, { you }),
-    el('div', { class: 'dash-grid' },
-      el('div', { class: 'stack' }, roster(players[0], s, { you, last }), topScorers(s, players)),
-      el('div', { class: 'stack' }, roster(players[1], s, { you, last }),
-        el('section', { class: 'card' },
-          el('p', { class: 'card__label' }, 'How it scores'),
-          el('p', { class: 'card__text' }, `${UCI_PICKS_EACH} riders each, no add/drops. Every UCI point a rider earns in 2027 counts, in any race, as on the UCI season ranking (refreshed weekly from ProCyclingStats).`)))));
+    rosterPair(players, s, { you, last }),
+    top ? el('div', { class: 'dash-grid' }, top, how) : how);
 }
