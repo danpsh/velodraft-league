@@ -1,7 +1,7 @@
 // Draft rules and document shapes, with no Firebase imports, so the site and
 // the automated tests build exactly the same writes. firestore.rules checks
 // these shapes and the pick order; keep the two in step.
-import { norm } from './annual-engine.js';
+import { norm, sameRider } from './annual-engine.js';
 
 // Riders per player in each competition's draft.
 export const PICKS_EACH = { uci: 30, annual: 30, giro: 20, tour: 20, vuelta: 20 };
@@ -119,6 +119,10 @@ export function pickProblem(draft, league, uid, rider) {
   if (!key) return 'Choose a rider.';
   if (name.length > 80) return 'That name is too long.';
   if (draft.keys.includes(key)) return `${name} has already been drafted.`;
+  // The same rider under a longer or shorter name ("Daniel Martínez" and
+  // "Daniel Felipe Martínez") would score twice.
+  const twin = draft.picks.find((p) => sameRider(p.key, key));
+  if (twin) return `${name} has already been drafted, as ${twin.name}.`;
   if (leftOutKeys(league, draft).has(key)) return `${name} is left out of this draft.`;
   return null;
 }
