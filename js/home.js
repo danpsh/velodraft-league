@@ -9,7 +9,7 @@ import { entriesWithTransfers } from './transfer-model.js';
 import { computeAnnual } from './annual-engine.js';
 import { scheduleFromCalendar } from './dashboard-model.js';
 import { seasonMoment, shortName, dateRange } from './season-model.js';
-import { uciCover, lrcpTeaser } from './uci-pitch.js';
+import { uciCover } from './uci-pitch.js';
 import { describeDraft } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
@@ -36,7 +36,6 @@ const feedOnce = once(loadAnnualFeed);
 function welcome() {
   const problems = el('div', { class: 'home-wrap' });
   const onError = (message) => render(problems, notice(message));
-  const teaser = lrcpTeaser();
 
   app.classList.add('page--bleed');
   setNav({
@@ -59,8 +58,7 @@ function welcome() {
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
           el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
-        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'lrcp.html' }, 'Or follow LRCP’s league first.'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.'))),
-      teaser),
+        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'lrcp.html' }, 'Or follow LRCP’s league first.'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
         src: 'assets/photos/dolomites-2000.jpg',

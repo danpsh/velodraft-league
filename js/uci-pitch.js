@@ -2,9 +2,8 @@
 // LRCP's league, and what scores. The Annual and Grand Tour leagues are
 // hidden for now, so their sections (guide.js) are not shown.
 import { el, render } from './ui.js';
-import { loadTracked, loadUciLastSeason } from './feed.js';
-import { fmtPoints, linkRiders } from './uci-engine.js';
-import { norm } from './annual-engine.js';
+import { loadUciLastSeason } from './feed.js';
+import { fmtPoints } from './uci-engine.js';
 import { HOME_PHOTO_CREDITS } from './gt-imagery.js';
 
 const band = (id, tone, ...children) => el('section', { id, class: `home-band home-band--${tone}` }, children);
@@ -19,30 +18,6 @@ export function uciSteps({ first = null } = {}) {
       : step('1', 'Challenge a friend', 'Start a league and send the link. One friend, head to head, nobody else.'),
     step('2', 'Draft 30 riders', 'Take turns picking until you each have 30. No add/drops: these are your riders for the whole season.'),
     step('3', 'Every UCI point counts', 'Whatever race, whatever result: every UCI point your riders earn in 2027 goes on your score.'));
-}
-
-// The aside in the hero: LRCP's league, with a link to follow it.
-export function lrcpTeaser() {
-  const card = el('aside', { class: 'deadline lrcp-teaser', 'aria-labelledby': 'lrcp-teaser-title' },
-    el('p', { class: 'deadline__label' }, 'Now following'),
-    el('h2', { class: 'deadline__title', id: 'lrcp-teaser-title' }, 'LRCP Draft League'));
-  Promise.all([loadTracked('lrcp'), loadUciLastSeason().catch(() => null)]).then(([league, last]) => {
-    const [a, b] = league.players;
-    // Their first two picks, in the ranking's shorter spelling when there is one.
-    const linked = last ? linkRiders(league.picks.map((p) => p.match || p.name), last.riders) : new Map();
-    const short = (p) => (linked.get(norm(p.match || p.name)) || p).name;
-    const firsts = (uid) => league.picks.filter((p) => p.uid === uid).slice(0, 2).map(short);
-    render(card,
-      el('p', { class: 'deadline__label' }, 'Now following'),
-      el('h2', { class: 'deadline__title', id: 'lrcp-teaser-title' }, `${a.name} vs ${b.name}`),
-      el('dl', { class: 'deadline__rows' },
-        el('dt', {}, 'League'), el('dd', {}, 'LRCP Draft League'),
-        el('dt', {}, a.name), el('dd', {}, firsts(a.uid).join(', ') + '…'),
-        el('dt', {}, b.name), el('dd', {}, firsts(b.uid).join(', ') + '…'),
-        el('dt', {}, 'Scoring'), el('dd', {}, 'Every 2027 UCI point')),
-      el('a', { class: 'btn btn--dark lrcp-teaser__go', href: 'lrcp.html' }, 'Follow the league →'));
-  }).catch(() => {});
-  return card;
 }
 
 // The full rules, for the Rules page.

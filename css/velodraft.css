@@ -2254,8 +2254,6 @@ a.gt-league__name::after { content: " →"; }
 .uci-top__rank { font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .uci-top__name { font-weight: 600; }
 .uci-top__pts { font-family: var(--mono); font-weight: 600; }
-.lrcp-teaser__go { margin-top: 18px; }
-.lrcp-teaser .deadline__rows dd { text-align: right; }
 .lrcp-play { margin-top: 18px; }
 @media (max-width: 400px) {
   .uci-roster__row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; }
