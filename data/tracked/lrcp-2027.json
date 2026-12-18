@@ -1,0 +1,324 @@
+{
+ "id": "lrcp",
+ "name": "LRCP Draft League",
+ "short": "LRCP",
+ "season": 2027,
+ "scoring": "uci",
+ "about": "Patrick and Benji's 2027 draft, made on the LRCP stream: 30 riders each, no add/drops, scored on every UCI point their riders earn in 2027.",
+ "players": [
+  {
+   "uid": "patrick",
+   "name": "Patrick",
+   "slot": 0
+  },
+  {
+   "uid": "benji",
+   "name": "Benji",
+   "slot": 1
+  }
+ ],
+ "draftedOn": "2026-12-18",
+ "picks": [
+  {
+   "pick": 1,
+   "uid": "patrick",
+   "name": "Tadej Pogačar"
+  },
+  {
+   "pick": 2,
+   "uid": "benji",
+   "name": "Remco Evenepoel"
+  },
+  {
+   "pick": 3,
+   "uid": "benji",
+   "name": "Paul Seixas"
+  },
+  {
+   "pick": 4,
+   "uid": "patrick",
+   "name": "Isaac del Toro Romero"
+  },
+  {
+   "pick": 5,
+   "uid": "patrick",
+   "name": "Jonas Vingegaard Hansen"
+  },
+  {
+   "pick": 6,
+   "uid": "benji",
+   "name": "Mads Pedersen"
+  },
+  {
+   "pick": 7,
+   "uid": "benji",
+   "name": "Thomas Pidcock"
+  },
+  {
+   "pick": 8,
+   "uid": "patrick",
+   "name": "Jasper Philipsen"
+  },
+  {
+   "pick": 9,
+   "uid": "patrick",
+   "name": "Mathieu van der Poel"
+  },
+  {
+   "pick": 10,
+   "uid": "benji",
+   "name": "Paul Magnier"
+  },
+  {
+   "pick": 11,
+   "uid": "benji",
+   "name": "Wout van Aert"
+  },
+  {
+   "pick": 12,
+   "uid": "patrick",
+   "name": "Florian Lipowitz"
+  },
+  {
+   "pick": 13,
+   "uid": "patrick",
+   "name": "Giulio Ciccone"
+  },
+  {
+   "pick": 14,
+   "uid": "benji",
+   "name": "Felix Gall"
+  },
+  {
+   "pick": 15,
+   "uid": "benji",
+   "name": "Cristian Scaroni",
+   "match": "Christian Scaroni"
+  },
+  {
+   "pick": 16,
+   "uid": "patrick",
+   "name": "Mattias Skjelmose Jensen"
+  },
+  {
+   "pick": 17,
+   "uid": "patrick",
+   "name": "Matthew Brennan"
+  },
+  {
+   "pick": 18,
+   "uid": "benji",
+   "name": "João Pedro Gonçalves Almeida"
+  },
+  {
+   "pick": 19,
+   "uid": "benji",
+   "name": "Brandon McNulty"
+  },
+  {
+   "pick": 20,
+   "uid": "patrick",
+   "name": "Juan Ayuso Pesquera"
+  },
+  {
+   "pick": 21,
+   "uid": "patrick",
+   "name": "Lenny Martinez"
+  },
+  {
+   "pick": 22,
+   "uid": "benji",
+   "name": "Arnaud De Lie"
+  },
+  {
+   "pick": 23,
+   "uid": "benji",
+   "name": "Jonathan Milan"
+  },
+  {
+   "pick": 24,
+   "uid": "patrick",
+   "name": "Oscar Onley"
+  },
+  {
+   "pick": 25,
+   "uid": "patrick",
+   "name": "Filippo Ganna"
+  },
+  {
+   "pick": 26,
+   "uid": "benji",
+   "name": "Matteo Jorgenson"
+  },
+  {
+   "pick": 27,
+   "uid": "benji",
+   "name": "Jarno Widar"
+  },
+  {
+   "pick": 28,
+   "uid": "patrick",
+   "name": "Romain Grégoire"
+  },
+  {
+   "pick": 29,
+   "uid": "patrick",
+   "name": "Richard António Carapaz Montenegro"
+  },
+  {
+   "pick": 30,
+   "uid": "benji",
+   "name": "Jasper Stuyven"
+  },
+  {
+   "pick": 31,
+   "uid": "benji",
+   "name": "Tim Merlier"
+  },
+  {
+   "pick": 32,
+   "uid": "patrick",
+   "name": "Biniam Girmay Hailu"
+  },
+  {
+   "pick": 33,
+   "uid": "patrick",
+   "name": "Tobias Lund Andresen"
+  },
+  {
+   "pick": 34,
+   "uid": "benji",
+   "name": "Kévin Vauquelin"
+  },
+  {
+   "pick": 35,
+   "uid": "benji",
+   "name": "Tobias Halland Johannessen"
+  },
+  {
+   "pick": 36,
+   "uid": "patrick",
+   "name": "Jay Vine"
+  },
+  {
+   "pick": 37,
+   "uid": "patrick",
+   "name": "Michael Matthews"
+  },
+  {
+   "pick": 38,
+   "uid": "benji",
+   "name": "Jan Christen"
+  },
+  {
+   "pick": 39,
+   "uid": "benji",
+   "name": "Laurence Pithie"
+  },
+  {
+   "pick": 40,
+   "uid": "patrick",
+   "name": "Davide Piganzoli"
+  },
+  {
+   "pick": 41,
+   "uid": "patrick",
+   "name": "Olav Kooij"
+  },
+  {
+   "pick": 42,
+   "uid": "benji",
+   "name": "Alex Aranburu Deva"
+  },
+  {
+   "pick": 43,
+   "uid": "benji",
+   "name": "Christophe Laporte"
+  },
+  {
+   "pick": 44,
+   "uid": "patrick",
+   "name": "Quinn Simmons"
+  },
+  {
+   "pick": 45,
+   "uid": "patrick",
+   "name": "Primož Roglič"
+  },
+  {
+   "pick": 46,
+   "uid": "benji",
+   "name": "Tim Wellens"
+  },
+  {
+   "pick": 47,
+   "uid": "benji",
+   "name": "Jenno Berckmoes"
+  },
+  {
+   "pick": 48,
+   "uid": "patrick",
+   "name": "Mauro Schmid"
+  },
+  {
+   "pick": 49,
+   "uid": "patrick",
+   "name": "Ben Tulett"
+  },
+  {
+   "pick": 50,
+   "uid": "benji",
+   "name": "Santiago Buitrago Sanchez"
+  },
+  {
+   "pick": 51,
+   "uid": "benji",
+   "name": "Jhonatan Manuel Narváez Prado"
+  },
+  {
+   "pick": 52,
+   "uid": "patrick",
+   "name": "Benoît Cosnefroy"
+  },
+  {
+   "pick": 53,
+   "uid": "patrick",
+   "name": "Frits Biesterbos"
+  },
+  {
+   "pick": 54,
+   "uid": "benji",
+   "name": "Thymen Arensman"
+  },
+  {
+   "pick": 55,
+   "uid": "benji",
+   "name": "Jai Hindley"
+  },
+  {
+   "pick": 56,
+   "uid": "patrick",
+   "name": "Jakob Omrzel"
+  },
+  {
+   "pick": 57,
+   "uid": "patrick",
+   "name": "Ben Healy"
+  },
+  {
+   "pick": 58,
+   "uid": "benji",
+   "name": "Afonso Oliveira Eulalio"
+  },
+  {
+   "pick": 59,
+   "uid": "benji",
+   "name": "Derek Gee-West"
+  },
+  {
+   "pick": 60,
+   "uid": "patrick",
+   "name": "Aubin Sparfel"
+  }
+ ]
+}

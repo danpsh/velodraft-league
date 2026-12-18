@@ -33,16 +33,18 @@ service cloud.firestore {
       return value is string && value.size() >= 1 && value.size() <= maxLength;
     }
 
-    // Which competitions the league plays. At least one must be on.
+    // Which competitions the league plays. At least one must be on. `uci`
+    // (the UCI Points League) was added in Dec 2026, so older leagues lack it.
     function validGames(games) {
       return games is map
-        && games.keys().hasOnly(['annual', 'giro', 'tour', 'vuelta'])
+        && games.keys().hasOnly(['annual', 'giro', 'tour', 'vuelta', 'uci'])
         && games.keys().hasAll(['annual', 'giro', 'tour', 'vuelta'])
         && games.annual is bool
         && games.giro is bool
         && games.tour is bool
         && games.vuelta is bool
-        && (games.annual || games.giro || games.tour || games.vuelta);
+        && games.get('uci', false) is bool
+        && (games.annual || games.giro || games.tour || games.vuelta || games.get('uci', false));
     }
 
     // Riders a league has chosen to leave out of its drafts. Only riders on
@@ -109,11 +111,14 @@ service cloud.firestore {
     }
 
     // A draft can only be set up and made in its window: a Grand Tour's three
-    // days before stage 1; the Annual League's any time until it locks.
+    // days before stage 1; the Annual League's any time until it locks. The
+    // UCI Points League drafts any time: every 2027 point counts whenever
+    // the riders were drafted.
     function draftWindowOpen(gameId) {
-      return isGrandTour(gameId)
-        ? (request.time >= gtOpens(gameId) && request.time < gtStart(gameId))
-        : request.time < annualDraftCloses();
+      return gameId == 'uci' ? true
+        : (isGrandTour(gameId)
+          ? (request.time >= gtOpens(gameId) && request.time < gtStart(gameId))
+          : request.time < annualDraftCloses());
     }
 
     // A player's entry in league.members. slot 0 is the creator, 1 the joiner.
@@ -189,10 +194,10 @@ service cloud.firestore {
 
       // ----- Drafts -----
       match /drafts/{gameId} {
-        // Picks per draft: 30 riders each in the Annual League, 20 in a
-        // Grand Tour.
+        // Picks per draft: 30 riders each in the Annual and UCI Points
+        // Leagues, 20 in a Grand Tour.
         function draftTotal() {
-          return gameId == 'annual' ? 60 : (isGrandTour(gameId) ? 40 : 0);
+          return gameId in ['annual', 'uci'] ? 60 : (isGrandTour(gameId) ? 40 : 0);
         }
 
         // Who makes pick number n (counting from 0), for the draft's order:
@@ -217,8 +222,8 @@ service cloud.firestore {
           let d = request.resource.data;
           return L.memberIds.size() == 2
             && L.status == 'active'
-            && gameId in ['annual', 'giro', 'tour', 'vuelta']
-            && L.games[gameId] == true
+            && gameId in ['annual', 'giro', 'tour', 'vuelta', 'uci']
+            && L.games.get(gameId, false) == true
             && d.keys().hasOnly(['game', 'status', 'firstUid', 'flippedBy', 'total',
                                  'picks', 'keys', 'excluded', 'order', 'createdAt', 'updatedAt'])
             && validExcluded(d.get('excluded', []))

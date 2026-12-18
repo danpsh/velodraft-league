@@ -1,5 +1,5 @@
 // The shared results feed and rider pool: the same for every league.
-import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL, GT_FEED_URL } from './config.js';
+import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL, GT_FEED_URL, UCI_RANKING_URL, TRACKED_URL, UCI_LAST_SEASON_URL } from './config.js';
 import { stagesSoFar } from './gt-model.js';
 import { mergeRiderPool } from './draft-model.js';
 import { readSheets, readFirstSheet, rowsToObjects } from './xlsx.js';
@@ -90,4 +90,38 @@ export function loadGtFeed(game) {
     gtPromises[game].catch(() => { delete gtPromises[game]; });
   }
   return gtPromises[game];
+}
+
+// The UCI season ranking (null before the scraper's first refresh).
+let uciPromise = null;
+export function loadUciRanking() {
+  if (!uciPromise) {
+    uciPromise = fetch(UCI_RANKING_URL, { cache: 'no-cache' }).then((r) => {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`HTTP ${r.status} for ${UCI_RANKING_URL}`);
+      return r.json();
+    });
+    uciPromise.catch(() => { uciPromise = null; });
+  }
+  return uciPromise;
+}
+
+// A tracked league's file: its players and picks.
+export async function loadTracked(id) {
+  const r = await fetch(TRACKED_URL(id), { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${TRACKED_URL(id)}`);
+  return r.json();
+}
+
+// Last season's UCI season ranking (top 300), for sorting the UCI draft room.
+let lastUciPromise = null;
+export function loadUciLastSeason() {
+  if (!lastUciPromise) {
+    lastUciPromise = fetch(UCI_LAST_SEASON_URL, { cache: 'no-cache' }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status} for ${UCI_LAST_SEASON_URL}`);
+      return r.json();
+    });
+    lastUciPromise.catch(() => { lastUciPromise = null; });
+  }
+  return lastUciPromise;
 }

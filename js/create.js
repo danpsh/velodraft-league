@@ -4,7 +4,7 @@ import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
 import {
-  GAMES, LIMITS, SEASON, cleanName, validateLeagueInput, autoLeagueName,
+  OPEN_GAMES, LIMITS, SEASON, cleanName, validateLeagueInput, autoLeagueName,
 } from './league-model.js';
 import {
   el, render, notice, friendlyError, mountShell, showUser, signInCard, suggestedName, setNav, mainTabs,
@@ -18,11 +18,12 @@ function heading() {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
       el('h1', { class: 'title' }, 'Challenge a friend'),
-      el('p', { class: 'lede' }, 'Pick what you’ll play, then send your friend the invite link.')));
+      el('p', { class: 'lede' }, 'Draft 30 riders each and score every UCI point of 2027. Pick your name, then send your friend the invite link.')));
 }
 
 // When each competition runs or drafts, for its card.
 const GAME_DATES = {
+  uci: ['Every 2027 UCI point', 'Draft any time'],
   giro: ['May 8 – 30', 'Draft May 5 – 8'],
   tour: ['Jul 2 – 25', 'Draft Jun 29 – Jul 2'],
   vuelta: ['Sep 4 – 26', 'Draft Sep 1 – 4'],
@@ -49,11 +50,13 @@ function form(user) {
   };
   managerName.addEventListener('input', showAuto);
   showAuto();
-  const boxes = GAMES.map((game) => {
-    // Nothing is ticked: you choose. A competition whose draft has closed
-    // can't be chosen any more.
-    const closed = game.id === 'annual' ? !annualDraftOpen() : draftWindowState(game.id) === 'closed';
-    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed });
+  // With one competition on offer (the UCI Points League) it is simply
+  // shown, already chosen. With several, nothing is ticked: you choose. A
+  // competition whose draft has closed can't be chosen any more.
+  const only = OPEN_GAMES.length === 1;
+  const boxes = OPEN_GAMES.map((game) => {
+    const closed = game.id === 'uci' ? false : game.id === 'annual' ? !annualDraftOpen() : draftWindowState(game.id) === 'closed';
+    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed, checked: only, hidden: only });
     return { game, box, closed };
   });
   const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
@@ -69,11 +72,11 @@ function form(user) {
       managerName,
       el('p', { class: 'field__hint' }, 'This is what your friend sees.')),
     el('fieldset', { class: 'fieldset' },
-      el('legend', {}, 'What will you play?'),
+      el('legend', {}, only ? 'What you’ll play' : 'What will you play?'),
       gamesProblem,
       el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>
         el('label', { class: `game-card game-card--${game.id}${closed ? ' game-card--closed' : ''}` }, box,
-          el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.short),
+          el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.id === 'uci' ? 'UCI Points League' : game.short),
           closed
             ? el('span', { class: 'game-card__when' }, 'Draft closed for 2027')
             : GAME_DATES[game.id].map((line) => el('span', { class: 'game-card__when' }, line)))))),

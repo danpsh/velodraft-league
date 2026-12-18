@@ -1,0 +1,1806 @@
+{
+"season": 2026,
+"source": "ProCyclingStats UCI season individual ranking, top 300 (from Daniel, Dec 18 2026)",
+"riders": [
+{
+"rank": 1,
+"name": "Tadej Pogačar",
+"team": "UAE Team Emirates - XRG",
+"points": 9331.75
+},
+{
+"rank": 2,
+"name": "Remco Evenepoel",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 7191.61
+},
+{
+"rank": 3,
+"name": "Isaac Del Toro",
+"team": "UAE Team Emirates - XRG",
+"points": 5606.46
+},
+{
+"rank": 4,
+"name": "Paul Seixas",
+"team": "Decathlon CMA CGM Team",
+"points": 5580.38
+},
+{
+"rank": 5,
+"name": "Tom Pidcock",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 4411.5
+},
+{
+"rank": 6,
+"name": "Jonas Vingegaard",
+"team": "Team Visma | Lease a Bike",
+"points": 4160.82
+},
+{
+"rank": 7,
+"name": "Wout van Aert",
+"team": "Team Visma | Lease a Bike",
+"points": 3758.57
+},
+{
+"rank": 8,
+"name": "Jasper Philipsen",
+"team": "Alpecin - Premier Tech",
+"points": 3665.62
+},
+{
+"rank": 9,
+"name": "Felix Gall",
+"team": "Decathlon CMA CGM Team",
+"points": 3425.0
+},
+{
+"rank": 10,
+"name": "Mathieu van der Poel",
+"team": "Alpecin - Premier Tech",
+"points": 3404.62
+},
+{
+"rank": 11,
+"name": "Christian Scaroni",
+"team": "XDS Astana Team",
+"points": 3062.0
+},
+{
+"rank": 12,
+"name": "Richard Carapaz",
+"team": "EF Education - EasyPost",
+"points": 3031.12
+},
+{
+"rank": 13,
+"name": "Mauro Schmid",
+"team": "Team Jayco AlUla",
+"points": 2918.42
+},
+{
+"rank": 14,
+"name": "Enric Mas",
+"team": "Movistar Team",
+"points": 2798.14
+},
+{
+"rank": 15,
+"name": "Lenny Martinez",
+"team": "Bahrain Victorious",
+"points": 2749.38
+},
+{
+"rank": 16,
+"name": "Giulio Ciccone",
+"team": "Lidl - Trek",
+"points": 2728.0
+},
+{
+"rank": 17,
+"name": "Mads Pedersen",
+"team": "Lidl - Trek",
+"points": 2715.25
+},
+{
+"rank": 18,
+"name": "Brandon McNulty",
+"team": "UAE Team Emirates - XRG",
+"points": 2710.89
+},
+{
+"rank": 19,
+"name": "Tobias Halland Johannessen",
+"team": "Uno-X Mobility",
+"points": 2709.25
+},
+{
+"rank": 20,
+"name": "Paul Magnier",
+"team": "Soudal Quick-Step",
+"points": 2460.0
+},
+{
+"rank": 21,
+"name": "Romain Grégoire",
+"team": "Groupama - FDJ United",
+"points": 2432.0
+},
+{
+"rank": 22,
+"name": "Mattias Skjelmose",
+"team": "Lidl - Trek",
+"points": 2403.82
+},
+{
+"rank": 23,
+"name": "Benoît Cosnefroy",
+"team": "UAE Team Emirates - XRG",
+"points": 2355.28
+},
+{
+"rank": 24,
+"name": "Primož Roglič",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 2114.0
+},
+{
+"rank": 25,
+"name": "Tobias Lund Andresen",
+"team": "Decathlon CMA CGM Team",
+"points": 2098.0
+},
+{
+"rank": 26,
+"name": "Matteo Jorgenson",
+"team": "Team Visma | Lease a Bike",
+"points": 2084.82
+},
+{
+"rank": 27,
+"name": "Quinn Simmons",
+"team": "Lidl - Trek",
+"points": 2022.82
+},
+{
+"rank": 28,
+"name": "Matthew Brennan",
+"team": "Team Visma | Lease a Bike",
+"points": 2020.0
+},
+{
+"rank": 29,
+"name": "Giulio Pellizzari",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 1950.0
+},
+{
+"rank": 30,
+"name": "Jordi Meeus",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 1948.0
+},
+{
+"rank": 31,
+"name": "Florian Lipowitz",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 1904.61
+},
+{
+"rank": 32,
+"name": "Jasper Stuyven",
+"team": "Soudal Quick-Step",
+"points": 1903.88
+},
+{
+"rank": 33,
+"name": "Laurence Pithie",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 1857.86
+},
+{
+"rank": 34,
+"name": "Christophe Laporte",
+"team": "Team Visma | Lease a Bike",
+"points": 1816.0
+},
+{
+"rank": 35,
+"name": "Jenno Berckmoes",
+"team": "Lotto Intermarché",
+"points": 1761.0
+},
+{
+"rank": 36,
+"name": "Juan Ayuso",
+"team": "Lidl - Trek",
+"points": 1735.53
+},
+{
+"rank": 37,
+"name": "Guillermo Thomas Silva",
+"team": "XDS Astana Team",
+"points": 1729.0
+},
+{
+"rank": 38,
+"name": "Tim Merlier",
+"team": "Soudal Quick-Step",
+"points": 1715.88
+},
+{
+"rank": 39,
+"name": "Olav Kooij",
+"team": "Decathlon CMA CGM Team",
+"points": 1687.88
+},
+{
+"rank": 40,
+"name": "Davide Piganzoli",
+"team": "Team Visma | Lease a Bike",
+"points": 1619.82
+},
+{
+"rank": 41,
+"name": "Alex Aranburu",
+"team": "Cofidis",
+"points": 1611.0
+},
+{
+"rank": 42,
+"name": "Jai Hindley",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 1545.75
+},
+{
+"rank": 43,
+"name": "Dylan Groenewegen",
+"team": "Unibet Rose Rockets",
+"points": 1534.0
+},
+{
+"rank": 44,
+"name": "Thymen Arensman",
+"team": "Netcompany INEOS",
+"points": 1499.75
+},
+{
+"rank": 45,
+"name": "Ion Izagirre",
+"team": "Cofidis",
+"points": 1470.29
+},
+{
+"rank": 46,
+"name": "Filippo Ganna",
+"team": "Netcompany INEOS",
+"points": 1433.75
+},
+{
+"rank": 47,
+"name": "Pello Bilbao",
+"team": "Bahrain Victorious",
+"points": 1416.29
+},
+{
+"rank": 48,
+"name": "Biniam Girmay",
+"team": "NSN Cycling Team",
+"points": 1408.0
+},
+{
+"rank": 49,
+"name": "Anthon Charmig",
+"team": "Uno-X Mobility",
+"points": 1396.25
+},
+{
+"rank": 50,
+"name": "Sepp Kuss",
+"team": "Team Visma | Lease a Bike",
+"points": 1370.25
+},
+{
+"rank": 51,
+"name": "Afonso Eulálio",
+"team": "Bahrain Victorious",
+"points": 1366.0
+},
+{
+"rank": 52,
+"name": "Oscar Onley",
+"team": "Netcompany INEOS",
+"points": 1364.28
+},
+{
+"rank": 53,
+"name": "Marco Brenner",
+"team": "Tudor Pro Cycling Team",
+"points": 1358.0
+},
+{
+"rank": 54,
+"name": "Michael Matthews",
+"team": "Team Jayco AlUla",
+"points": 1347.89
+},
+{
+"rank": 55,
+"name": "Dorian Godon",
+"team": "Netcompany INEOS",
+"points": 1311.03
+},
+{
+"rank": 56,
+"name": "Antonio Tiberi",
+"team": "Bahrain Victorious",
+"points": 1310.38
+},
+{
+"rank": 57,
+"name": "Jarno Widar",
+"team": "Lotto Intermarché",
+"points": 1302.0
+},
+{
+"rank": 58,
+"name": "Milan Fretin",
+"team": "Cofidis",
+"points": 1298.29
+},
+{
+"rank": 59,
+"name": "Paul Lapeira",
+"team": "Decathlon CMA CGM Team",
+"points": 1297.0
+},
+{
+"rank": 60,
+"name": "Jan Christen",
+"team": "UAE Team Emirates - XRG",
+"points": 1294.0
+},
+{
+"rank": 61,
+"name": "Santiago Buitrago",
+"team": "Bahrain Victorious",
+"points": 1293.29
+},
+{
+"rank": 62,
+"name": "Jonathan Milan",
+"team": "Lidl - Trek",
+"points": 1285.0
+},
+{
+"rank": 63,
+"name": "Ben Tulett",
+"team": "Team Visma | Lease a Bike",
+"points": 1283.57
+},
+{
+"rank": 64,
+"name": "Søren Wærenskjold",
+"team": "Uno-X Mobility",
+"points": 1269.25
+},
+{
+"rank": 65,
+"name": "Andreas Leknessund",
+"team": "Uno-X Mobility",
+"points": 1261.33
+},
+{
+"rank": 66,
+"name": "Max Kanter",
+"team": "XDS Astana Team",
+"points": 1259.86
+},
+{
+"rank": 67,
+"name": "Derek Gee-West",
+"team": "Lidl - Trek",
+"points": 1258.25
+},
+{
+"rank": 68,
+"name": "Alex Baudin",
+"team": "EF Education - EasyPost",
+"points": 1232.55
+},
+{
+"rank": 69,
+"name": "Natnael Tesfatsion",
+"team": "Movistar Team",
+"points": 1231.0
+},
+{
+"rank": 70,
+"name": "Mathys Rondel",
+"team": "Tudor Pro Cycling Team",
+"points": 1228.14
+},
+{
+"rank": 71,
+"name": "Egan Bernal",
+"team": "Netcompany INEOS",
+"points": 1158.75
+},
+{
+"rank": 72,
+"name": "Alessandro Fancellu",
+"team": "MBH Bank CSB Telecom Fort",
+"points": 1125.0
+},
+{
+"rank": 73,
+"name": "Harold Tejada",
+"team": "XDS Astana Team",
+"points": 1100.0
+},
+{
+"rank": 74,
+"name": "Florian Vermeersch",
+"team": "UAE Team Emirates - XRG",
+"points": 1095.75
+},
+{
+"rank": 75,
+"name": "Lukáš Kubiš",
+"team": "Unibet Rose Rockets",
+"points": 1074.0
+},
+{
+"rank": 76,
+"name": "Luke Plapp",
+"team": "Team Jayco AlUla",
+"points": 1065.89
+},
+{
+"rank": 77,
+"name": "Jordan Jegat",
+"team": "TotalEnergies",
+"points": 1060.62
+},
+{
+"rank": 78,
+"name": "Clément Venturini",
+"team": "Unibet Rose Rockets",
+"points": 1060.0
+},
+{
+"rank": 79,
+"name": "Jhonatan Narváez",
+"team": "UAE Team Emirates - XRG",
+"points": 1053.0
+},
+{
+"rank": 80,
+"name": "Kévin Vauquelin",
+"team": "Netcompany INEOS",
+"points": 1050.03
+},
+{
+"rank": 81,
+"name": "Jakob Omrzel",
+"team": "Bahrain Victorious",
+"points": 1046.0
+},
+{
+"rank": 82,
+"name": "Bryan Coquard",
+"team": "Cofidis",
+"points": 1042.29
+},
+{
+"rank": 83,
+"name": "Andrea Vendrame",
+"team": "Team Jayco AlUla",
+"points": 1037.0
+},
+{
+"rank": 84,
+"name": "Filippo Zana",
+"team": "Soudal Quick-Step",
+"points": 1022.0
+},
+{
+"rank": 85,
+"name": "Corbin Strong",
+"team": "NSN Cycling Team",
+"points": 1018.0
+},
+{
+"rank": 86,
+"name": "Quinten Hermans",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 1010.5
+},
+{
+"rank": 87,
+"name": "António Morgado",
+"team": "UAE Team Emirates - XRG",
+"points": 1002.57
+},
+{
+"rank": 88,
+"name": "Lewis Askey",
+"team": "NSN Cycling Team",
+"points": 992.0
+},
+{
+"rank": 89,
+"name": "Michael Storer",
+"team": "Tudor Pro Cycling Team",
+"points": 989.0
+},
+{
+"rank": 90,
+"name": "Iván Romeo",
+"team": "Movistar Team",
+"points": 986.57
+},
+{
+"rank": 91,
+"name": "Mike Teunissen",
+"team": "XDS Astana Team",
+"points": 983.86
+},
+{
+"rank": 92,
+"name": "Finn Fisher-Black",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 979.86
+},
+{
+"rank": 93,
+"name": "Lennert van Eetvelt",
+"team": "Lotto Intermarché",
+"points": 972.0
+},
+{
+"rank": 94,
+"name": "Igor Arrieta",
+"team": "UAE Team Emirates - XRG",
+"points": 958.14
+},
+{
+"rank": 95,
+"name": "Mathias Vacek",
+"team": "Lidl - Trek",
+"points": 953.96
+},
+{
+"rank": 96,
+"name": "Anthony Turgis",
+"team": "TotalEnergies",
+"points": 945.76
+},
+{
+"rank": 97,
+"name": "Valentin Paret-Peintre",
+"team": "Soudal Quick-Step",
+"points": 942.88
+},
+{
+"rank": 98,
+"name": "Léo Bisiaux",
+"team": "Decathlon CMA CGM Team",
+"points": 941.5
+},
+{
+"rank": 99,
+"name": "Alessandro Romele",
+"team": "XDS Astana Team",
+"points": 927.0
+},
+{
+"rank": 100,
+"name": "Louis Barré",
+"team": "Team Visma | Lease a Bike",
+"points": 925.0
+},
+{
+"rank": 101,
+"name": "Alec Segaert",
+"team": "Bahrain Victorious",
+"points": 919.0
+},
+{
+"rank": 102,
+"name": "Ramses Debruyne",
+"team": "Alpecin - Premier Tech",
+"points": 917.62
+},
+{
+"rank": 103,
+"name": "Pavel Bittner",
+"team": "Team Picnic PostNL",
+"points": 891.0
+},
+{
+"rank": 104,
+"name": "Per Strand Hagenes",
+"team": "Team Visma | Lease a Bike",
+"points": 876.82
+},
+{
+"rank": 105,
+"name": "Cristián Rodríguez",
+"team": "XDS Astana Team",
+"points": 863.0
+},
+{
+"rank": 106,
+"name": "Ben Healy",
+"team": "EF Education - EasyPost",
+"points": 860.41
+},
+{
+"rank": 107,
+"name": "Ludovico Crescioli",
+"team": "Team Polti VisitMalta",
+"points": 839.0
+},
+{
+"rank": 108,
+"name": "Frits Biesterbos",
+"team": "Team Picnic PostNL",
+"points": 827.0
+},
+{
+"rank": 109,
+"name": "Thibaud Gruel",
+"team": "Groupama - FDJ United",
+"points": 825.0
+},
+{
+"rank": 110,
+"name": "Adam Yates",
+"team": "UAE Team Emirates - XRG",
+"points": 820.75
+},
+{
+"rank": 111,
+"name": "Arnaud de Lie",
+"team": "Lotto Intermarché",
+"points": 817.0
+},
+{
+"rank": 112,
+"name": "Rick Pluimers",
+"team": "Tudor Pro Cycling Team",
+"points": 816.14
+},
+{
+"rank": 113,
+"name": "Matthew Riccitello",
+"team": "Decathlon CMA CGM Team",
+"points": 811.88
+},
+{
+"rank": 114,
+"name": "Matteo Trentin",
+"team": "Tudor Pro Cycling Team",
+"points": 809.14
+},
+{
+"rank": 115,
+"name": "Alexandre Delettre",
+"team": "TotalEnergies",
+"points": 799.62
+},
+{
+"rank": 116,
+"name": "Ethan Vernon",
+"team": "NSN Cycling Team",
+"points": 791.0
+},
+{
+"rank": 117,
+"name": "Jay Vine",
+"team": "UAE Team Emirates - XRG",
+"points": 791.0
+},
+{
+"rank": 118,
+"name": "Luca Mozzato",
+"team": "Tudor Pro Cycling Team",
+"points": 780.0
+},
+{
+"rank": 119,
+"name": "Emiel Verstrynge",
+"team": "Alpecin - Premier Tech",
+"points": 777.62
+},
+{
+"rank": 120,
+"name": "Clément Berthet",
+"team": "Groupama - FDJ United",
+"points": 775.0
+},
+{
+"rank": 121,
+"name": "Anders Foldager",
+"team": "Team Jayco AlUla",
+"points": 768.0
+},
+{
+"rank": 122,
+"name": "Noa Isidore",
+"team": "Decathlon CMA CGM Team",
+"points": 768.0
+},
+{
+"rank": 123,
+"name": "Giovanni Lonardi",
+"team": "Team Polti VisitMalta",
+"points": 746.43
+},
+{
+"rank": 124,
+"name": "Tim Wellens",
+"team": "UAE Team Emirates - XRG",
+"points": 745.75
+},
+{
+"rank": 125,
+"name": "Jørgen Nordhagen",
+"team": "Team Visma | Lease a Bike",
+"points": 743.57
+},
+{
+"rank": 126,
+"name": "Alexis Renard",
+"team": "Cofidis",
+"points": 741.0
+},
+{
+"rank": 127,
+"name": "Aimé de Gendt",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 735.0
+},
+{
+"rank": 128,
+"name": "Daniel Felipe Martínez",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 714.72
+},
+{
+"rank": 129,
+"name": "Matteo Moschetti",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 709.0
+},
+{
+"rank": 130,
+"name": "Marc Hirschi",
+"team": "Tudor Pro Cycling Team",
+"points": 707.0
+},
+{
+"rank": 131,
+"name": "Arvid de Kleijn",
+"team": "Tudor Pro Cycling Team",
+"points": 696.0
+},
+{
+"rank": 132,
+"name": "Héctor Álvarez",
+"team": "Lidl - Trek Future Racing",
+"points": 689.76
+},
+{
+"rank": 133,
+"name": "Jon Barrenetxea",
+"team": "Movistar Team",
+"points": 685.0
+},
+{
+"rank": 134,
+"name": "Steffen De Schuyteneer",
+"team": "Lotto Intermarché",
+"points": 681.0
+},
+{
+"rank": 135,
+"name": "Sebastian Berwick",
+"team": "Caja Rural - Seguros RGA",
+"points": 678.0
+},
+{
+"rank": 136,
+"name": "Michael Valgren",
+"team": "EF Education - EasyPost",
+"points": 677.12
+},
+{
+"rank": 137,
+"name": "Aleksandr Vlasov",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 667.86
+},
+{
+"rank": 138,
+"name": "Yevgeniy Fedorov",
+"team": "XDS Astana Team",
+"points": 666.33
+},
+{
+"rank": 139,
+"name": "Stefan Küng",
+"team": "Tudor Pro Cycling Team",
+"points": 665.81
+},
+{
+"rank": 140,
+"name": "Diego Ulissi",
+"team": "XDS Astana Team",
+"points": 662.0
+},
+{
+"rank": 141,
+"name": "Luke Tuckwell",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 659.86
+},
+{
+"rank": 142,
+"name": "Orluis Aular",
+"team": "Movistar Team",
+"points": 656.43
+},
+{
+"rank": 143,
+"name": "Henok Mulubrhan",
+"team": "XDS Astana Team",
+"points": 653.0
+},
+{
+"rank": 144,
+"name": "Urko Berrade",
+"team": "Equipo Kern Pharma",
+"points": 652.71
+},
+{
+"rank": 145,
+"name": "Jonas Abrahamsen",
+"team": "Uno-X Mobility",
+"points": 648.25
+},
+{
+"rank": 146,
+"name": "Pau Miquel",
+"team": "Bahrain Victorious",
+"points": 648.0
+},
+{
+"rank": 147,
+"name": "Gianni Vermeersch",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 641.86
+},
+{
+"rank": 148,
+"name": "Andrew August",
+"team": "Netcompany INEOS",
+"points": 641.0
+},
+{
+"rank": 149,
+"name": "Matys Grisel",
+"team": "Lotto Intermarché",
+"points": 640.0
+},
+{
+"rank": 150,
+"name": "Jakob Söderqvist",
+"team": "Lidl - Trek",
+"points": 639.71
+},
+{
+"rank": 151,
+"name": "Hugo Hofstetter",
+"team": "NSN Cycling Team",
+"points": 636.0
+},
+{
+"rank": 152,
+"name": "Stanisław Aniołkowski",
+"team": "Cofidis",
+"points": 624.0
+},
+{
+"rank": 153,
+"name": "Xabier Berasategi",
+"team": "Euskaltel - Euskadi",
+"points": 622.0
+},
+{
+"rank": 154,
+"name": "Andrea Raccagni Noviero",
+"team": "Soudal Quick-Step",
+"points": 617.0
+},
+{
+"rank": 155,
+"name": "Iván Ramiro Sosa",
+"team": "Equipo Kern Pharma",
+"points": 613.0
+},
+{
+"rank": 156,
+"name": "Paul Penhoët",
+"team": "Groupama - FDJ United",
+"points": 609.0
+},
+{
+"rank": 157,
+"name": "Tim van Dijke",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 608.61
+},
+{
+"rank": 158,
+"name": "Riley Sheehan",
+"team": "NSN Cycling Team",
+"points": 608.0
+},
+{
+"rank": 159,
+"name": "Magnus Cort",
+"team": "Uno-X Mobility",
+"points": 606.96
+},
+{
+"rank": 160,
+"name": "Eric Antonio Fagúndez",
+"team": "Burgos Burpellet BH",
+"points": 605.43
+},
+{
+"rank": 161,
+"name": "Simone Gualdi",
+"team": "Lotto Intermarché",
+"points": 605.0
+},
+{
+"rank": 162,
+"name": "Clément Champoussin",
+"team": "XDS Astana Team",
+"points": 600.0
+},
+{
+"rank": 163,
+"name": "Dušan Rajović",
+"team": "Solution Tech NIPPO Rali",
+"points": 599.0
+},
+{
+"rank": 164,
+"name": "Max Walscheid",
+"team": "Lidl - Trek",
+"points": 597.67
+},
+{
+"rank": 165,
+"name": "Georg Zimmermann",
+"team": "Lotto Intermarché",
+"points": 594.0
+},
+{
+"rank": 166,
+"name": "Alexander Kamp",
+"team": "Uno-X Mobility",
+"points": 590.0
+},
+{
+"rank": 167,
+"name": "Jan Castellon",
+"team": "Caja Rural - Seguros RGA",
+"points": 589.0
+},
+{
+"rank": 168,
+"name": "Andreas Kron",
+"team": "Uno-X Mobility",
+"points": 585.0
+},
+{
+"rank": 169,
+"name": "Axel Laurance",
+"team": "Netcompany INEOS",
+"points": 584.0
+},
+{
+"rank": 170,
+"name": "Jason Tesson",
+"team": "TotalEnergies",
+"points": 577.0
+},
+{
+"rank": 171,
+"name": "Nicolas Vinokurov",
+"team": "XDS Astana Team",
+"points": 576.33
+},
+{
+"rank": 172,
+"name": "Alessandro Pinarello",
+"team": "NSN Cycling Team",
+"points": 576.0
+},
+{
+"rank": 173,
+"name": "Lennart Jasch",
+"team": "Tudor Pro Cycling Team",
+"points": 575.0
+},
+{
+"rank": 174,
+"name": "Maxim van Gils",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 568.47
+},
+{
+"rank": 175,
+"name": "Yannis Voisard",
+"team": "Tudor Pro Cycling Team",
+"points": 562.0
+},
+{
+"rank": 176,
+"name": "Marcel Camprubí",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 560.0
+},
+{
+"rank": 177,
+"name": "Luke Mudgway",
+"team": "Li Ning Star",
+"points": 559.0
+},
+{
+"rank": 178,
+"name": "Aubin Sparfel",
+"team": "Decathlon CMA CGM Development Team",
+"points": 559.0
+},
+{
+"rank": 179,
+"name": "Georg Steinhauser",
+"team": "EF Education - EasyPost",
+"points": 556.12
+},
+{
+"rank": 180,
+"name": "Pierre Gautherat",
+"team": "Decathlon CMA CGM Team",
+"points": 555.0
+},
+{
+"rank": 181,
+"name": "Guillaume Martin",
+"team": "Groupama - FDJ United",
+"points": 549.0
+},
+{
+"rank": 182,
+"name": "Emilien Jeannière",
+"team": "TotalEnergies",
+"points": 548.0
+},
+{
+"rank": 183,
+"name": "Robert Donaldson",
+"team": "Team Jayco AlUla",
+"points": 542.0
+},
+{
+"rank": 184,
+"name": "Alberto Bettiol",
+"team": "XDS Astana Team",
+"points": 538.0
+},
+{
+"rank": 185,
+"name": "Ben O'Connor",
+"team": "Team Jayco AlUla",
+"points": 532.75
+},
+{
+"rank": 186,
+"name": "Bart Lemmen",
+"team": "Team Visma | Lease a Bike",
+"points": 527.0
+},
+{
+"rank": 187,
+"name": "Brady Gilmore",
+"team": "NSN Cycling Team",
+"points": 526.0
+},
+{
+"rank": 188,
+"name": "Tobias Müller",
+"team": "Unibet Rose Rockets",
+"points": 526.0
+},
+{
+"rank": 189,
+"name": "Kevin Vermaerke",
+"team": "UAE Team Emirates - XRG",
+"points": 525.71
+},
+{
+"rank": 190,
+"name": "Luke Lamperti",
+"team": "EF Education - EasyPost",
+"points": 525.14
+},
+{
+"rank": 191,
+"name": "Matteo Malucelli",
+"team": "XDS Astana Team",
+"points": 516.0
+},
+{
+"rank": 192,
+"name": "Alessandro Borgo",
+"team": "Bahrain Victorious",
+"points": 516.0
+},
+{
+"rank": 193,
+"name": "Ilan van Wilder",
+"team": "Soudal Quick-Step",
+"points": 514.88
+},
+{
+"rank": 194,
+"name": "Mauri Vansevenant",
+"team": "Soudal Quick-Step",
+"points": 512.0
+},
+{
+"rank": 195,
+"name": "Axel Huens",
+"team": "Groupama - FDJ United",
+"points": 511.0
+},
+{
+"rank": 196,
+"name": "Clément Braz Afonso",
+"team": "Groupama - FDJ United",
+"points": 510
+},
+{
+"rank": 197,
+"name": "Edoardo Zambanini",
+"team": "Bahrain Victorious",
+"points": 506.0
+},
+{
+"rank": 198,
+"name": "Huub Artz",
+"team": "Lotto Intermarché",
+"points": 504.0
+},
+{
+"rank": 199,
+"name": "Domenico Pozzovivo",
+"team": "Solution Tech NIPPO Rali",
+"points": 504.0
+},
+{
+"rank": 200,
+"name": "Nils Politt",
+"team": "UAE Team Emirates - XRG",
+"points": 501.46
+},
+{
+"rank": 201,
+"name": "Alexey Lutsenko",
+"team": "NSN Cycling Team",
+"points": 499.0
+},
+{
+"rank": 202,
+"name": "Gerben Thijssen",
+"team": "Alpecin - Premier Tech",
+"points": 494.0
+},
+{
+"rank": 203,
+"name": "Matteo Sobrero",
+"team": "Lidl - Trek",
+"points": 492.33
+},
+{
+"rank": 204,
+"name": "Sam Welsford",
+"team": "Netcompany INEOS",
+"points": 488.0
+},
+{
+"rank": 205,
+"name": "Mattéo Vercher",
+"team": "TotalEnergies",
+"points": 483.62
+},
+{
+"rank": 206,
+"name": "Damiano Caruso",
+"team": "Bahrain Victorious",
+"points": 483.38
+},
+{
+"rank": 207,
+"name": "Ewen Costiou",
+"team": "Groupama - FDJ United",
+"points": 482.71
+},
+{
+"rank": 208,
+"name": "Henrik Pedersen",
+"team": "Uno-X Mobility",
+"points": 479.0
+},
+{
+"rank": 209,
+"name": "Sergio Higuita",
+"team": "XDS Astana Team",
+"points": 478.0
+},
+{
+"rank": 210,
+"name": "Matej Mohorič",
+"team": "Bahrain Victorious",
+"points": 475.67
+},
+{
+"rank": 211,
+"name": "Fred Wright",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 472.5
+},
+{
+"rank": 212,
+"name": "João Almeida",
+"team": "UAE Team Emirates - XRG",
+"points": 468.71
+},
+{
+"rank": 213,
+"name": "Tobias Foss",
+"team": "Netcompany INEOS",
+"points": 468.08
+},
+{
+"rank": 214,
+"name": "Noah Hobbs",
+"team": "EF Education - EasyPost",
+"points": 468.0
+},
+{
+"rank": 215,
+"name": "Lorenzo Fortunato",
+"team": "XDS Astana Team",
+"points": 468.0
+},
+{
+"rank": 216,
+"name": "Mick van Dijke",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 465.86
+},
+{
+"rank": 217,
+"name": "Roger Adrià",
+"team": "Movistar Team",
+"points": 465.0
+},
+{
+"rank": 218,
+"name": "Cian Uijtdebroeks",
+"team": "Movistar Team",
+"points": 462.67
+},
+{
+"rank": 219,
+"name": "Jan Hirt",
+"team": "NSN Cycling Team",
+"points": 462.0
+},
+{
+"rank": 220,
+"name": "Raúl García Pierna",
+"team": "Movistar Team",
+"points": 459.24
+},
+{
+"rank": 221,
+"name": "Pascal Ackermann",
+"team": "Team Jayco AlUla",
+"points": 458.75
+},
+{
+"rank": 222,
+"name": "José Manuel Díaz",
+"team": "Burgos Burpellet BH",
+"points": 458.43
+},
+{
+"rank": 223,
+"name": "Bastien Tronchon",
+"team": "Groupama - FDJ United",
+"points": 453.0
+},
+{
+"rank": 224,
+"name": "Ben Oliver",
+"team": "Modern Adventure Pro Cycling",
+"points": 452.0
+},
+{
+"rank": 225,
+"name": "Tommaso Dati",
+"team": "Team UKYO",
+"points": 451.5
+},
+{
+"rank": 226,
+"name": "Jenthe Biermans",
+"team": "Cofidis",
+"points": 451.0
+},
+{
+"rank": 227,
+"name": "Lander Loockx",
+"team": "Unibet Rose Rockets",
+"points": 447.0
+},
+{
+"rank": 228,
+"name": "Haoyu Su",
+"team": "XDS Astana Team",
+"points": 445.33
+},
+{
+"rank": 229,
+"name": "Ibon Ruiz",
+"team": "Equipo Kern Pharma",
+"points": 438.71
+},
+{
+"rank": 230,
+"name": "Nicolas Breuillard",
+"team": "TotalEnergies",
+"points": 437.76
+},
+{
+"rank": 231,
+"name": "Stan Dewulf",
+"team": "Decathlon CMA CGM Team",
+"points": 432.0
+},
+{
+"rank": 232,
+"name": "Tim Torn Teutenberg",
+"team": "Lidl - Trek",
+"points": 430
+},
+{
+"rank": 233,
+"name": "Alessandro Covi",
+"team": "Team Jayco AlUla",
+"points": 427.14
+},
+{
+"rank": 234,
+"name": "Rasmus Tiller",
+"team": "Uno-X Mobility",
+"points": 427.0
+},
+{
+"rank": 235,
+"name": "Maxime Decomble",
+"team": "Groupama - FDJ United",
+"points": 427.0
+},
+{
+"rank": 236,
+"name": "Tibor Del Grosso",
+"team": "Alpecin - Premier Tech",
+"points": 425.0
+},
+{
+"rank": 237,
+"name": "Alexis Guerin",
+"team": "Anicolor / Campicarn",
+"points": 425.0
+},
+{
+"rank": 238,
+"name": "Ashlin Barry",
+"team": "Team Visma | Lease a Bike Development",
+"points": 422.0
+},
+{
+"rank": 239,
+"name": "Vito Braet",
+"team": "Lotto Intermarché",
+"points": 419.0
+},
+{
+"rank": 240,
+"name": "Carter Bettles",
+"team": "Roojai Insurance Winspace",
+"points": 416.0
+},
+{
+"rank": 241,
+"name": "Henrique Bravo",
+"team": "Soudal Quick-Step Devo Team",
+"points": 414.0
+},
+{
+"rank": 242,
+"name": "Patrick Eddy",
+"team": "Team Brennan",
+"points": 413.0
+},
+{
+"rank": 243,
+"name": "Sam Maisonobe",
+"team": "Cofidis",
+"points": 411.0
+},
+{
+"rank": 244,
+"name": "César Macías",
+"team": "Burgos Burpellet BH",
+"points": 410.43
+},
+{
+"rank": 245,
+"name": "Axel Mariault",
+"team": "CIC Pro Cycling Academy",
+"points": 408.0
+},
+{
+"rank": 246,
+"name": "Antoine L'hote",
+"team": "Decathlon CMA CGM Team",
+"points": 407.0
+},
+{
+"rank": 247,
+"name": "Markel Beloki",
+"team": "EF Education - EasyPost",
+"points": 405.57
+},
+{
+"rank": 248,
+"name": "Jonathan Klever Caicedo",
+"team": "Wheeltop Rotor Chengdu Team",
+"points": 399.43
+},
+{
+"rank": 249,
+"name": "Martin Tjøtta",
+"team": "Uno-X Mobility",
+"points": 398.0
+},
+{
+"rank": 250,
+"name": "Florian Stork",
+"team": "Tudor Pro Cycling Team",
+"points": 395.0
+},
+{
+"rank": 251,
+"name": "Ben Turner",
+"team": "Netcompany INEOS",
+"points": 393.0
+},
+{
+"rank": 252,
+"name": "Chris Harper",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 391.5
+},
+{
+"rank": 253,
+"name": "Artem Shmidt",
+"team": "Netcompany INEOS",
+"points": 391.0
+},
+{
+"rank": 254,
+"name": "Filippo Fiorelli",
+"team": "Team Visma | Lease a Bike",
+"points": 389.0
+},
+{
+"rank": 255,
+"name": "Adrià Pericas",
+"team": "UAE Team Emirates - XRG",
+"points": 386.0
+},
+{
+"rank": 256,
+"name": "Emil Herzog",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 384.0
+},
+{
+"rank": 257,
+"name": "Matisse van Kerckhove",
+"team": "Team Visma | Lease a Bike Development",
+"points": 384
+},
+{
+"rank": 258,
+"name": "Ivo Oliveira",
+"team": "UAE Team Emirates - XRG",
+"points": 380.85
+},
+{
+"rank": 259,
+"name": "Rémi Cavagna",
+"team": "Groupama - FDJ United",
+"points": 377.37
+},
+{
+"rank": 260,
+"name": "Eduardo Sepúlveda",
+"team": "Li Ning Star",
+"points": 377.0
+},
+{
+"rank": 261,
+"name": "David Dekker",
+"team": "BEAT CC p/b Saxo",
+"points": 375.0
+},
+{
+"rank": 262,
+"name": "Felix Großschartner",
+"team": "UAE Team Emirates - XRG",
+"points": 374.32
+},
+{
+"rank": 263,
+"name": "Bruno Armirail",
+"team": "Team Visma | Lease a Bike",
+"points": 374.05
+},
+{
+"rank": 264,
+"name": "Wout Poels",
+"team": "Unibet Rose Rockets",
+"points": 371.0
+},
+{
+"rank": 265,
+"name": "Lorenzo Mark Finn",
+"team": "Red Bull - BORA - hansgrohe Rookies",
+"points": 368.86
+},
+{
+"rank": 266,
+"name": "Søren Kragh Andersen",
+"team": "Lidl - Trek",
+"points": 366.71
+},
+{
+"rank": 267,
+"name": "Mark Donovan",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 365.0
+},
+{
+"rank": 268,
+"name": "Milan Menten",
+"team": "Lotto Intermarché",
+"points": 363.0
+},
+{
+"rank": 269,
+"name": "Fernando Gaviria",
+"team": "Caja Rural - Seguros RGA",
+"points": 361.0
+},
+{
+"rank": 270,
+"name": "Carlos Canal",
+"team": "Movistar Team",
+"points": 361.0
+},
+{
+"rank": 271,
+"name": "Kim Heiduk",
+"team": "Netcompany INEOS",
+"points": 360.0
+},
+{
+"rank": 272,
+"name": "Alex Molenaar",
+"team": "Caja Rural - Seguros RGA",
+"points": 355.0
+},
+{
+"rank": 273,
+"name": "Jamie Meehan",
+"team": "Cofidis",
+"points": 354.0
+},
+{
+"rank": 274,
+"name": "Daan Hoole",
+"team": "Decathlon CMA CGM Team",
+"points": 352.67
+},
+{
+"rank": 275,
+"name": "Joris Delbove",
+"team": "TotalEnergies",
+"points": 352.62
+},
+{
+"rank": 276,
+"name": "Brent van Moer",
+"team": "Pinarello Q36.5 Pro Cycling Team",
+"points": 352.5
+},
+{
+"rank": 277,
+"name": "Carlos Rodríguez",
+"team": "Netcompany INEOS",
+"points": 352.28
+},
+{
+"rank": 278,
+"name": "Iván Cobo",
+"team": "Equipo Kern Pharma",
+"points": 351.0
+},
+{
+"rank": 279,
+"name": "Pau Martí",
+"team": "NSN Cycling Team",
+"points": 350.0
+},
+{
+"rank": 280,
+"name": "Matyáš Kopecký",
+"team": "Unibet Rose Rockets",
+"points": 349.0
+},
+{
+"rank": 281,
+"name": "Clément Russo",
+"team": "Groupama - FDJ United",
+"points": 348.71
+},
+{
+"rank": 282,
+"name": "Davide Ballerini",
+"team": "XDS Astana Team",
+"points": 348.0
+},
+{
+"rank": 283,
+"name": "Fredrik Dversnes Lavik",
+"team": "Uno-X Mobility",
+"points": 346.71
+},
+{
+"rank": 284,
+"name": "Johannes Kulset",
+"team": "Uno-X Mobility",
+"points": 346.0
+},
+{
+"rank": 285,
+"name": "Marceli Bogusławski",
+"team": "ATT Investments",
+"points": 346.0
+},
+{
+"rank": 286,
+"name": "Henri Uhlig",
+"team": "Alpecin - Premier Tech",
+"points": 343.0
+},
+{
+"rank": 287,
+"name": "Jambaljamts Sainbayar",
+"team": "Burgos Burpellet BH",
+"points": 343.0
+},
+{
+"rank": 288,
+"name": "Dylan Teuns",
+"team": "Cofidis",
+"points": 342.0
+},
+{
+"rank": 289,
+"name": "Clément Izquierdo",
+"team": "Cofidis",
+"points": 342.0
+},
+{
+"rank": 290,
+"name": "Jefferson Alveiro Cepeda",
+"team": "Movistar Team",
+"points": 341.1
+},
+{
+"rank": 291,
+"name": "Stefano Oldani",
+"team": "Caja Rural - Seguros RGA",
+"points": 341.0
+},
+{
+"rank": 292,
+"name": "Gotzon Martín",
+"team": "Euskaltel - Euskadi",
+"points": 341.0
+},
+{
+"rank": 293,
+"name": "Lukas Nerurkar",
+"team": "EF Education - EasyPost",
+"points": 338.57
+},
+{
+"rank": 294,
+"name": "Harry Sweeny",
+"team": "EF Education - EasyPost",
+"points": 338.0
+},
+{
+"rank": 295,
+"name": "Gregor Mühlberger",
+"team": "Decathlon CMA CGM Team",
+"points": 337.0
+},
+{
+"rank": 296,
+"name": "Tiago Antunes",
+"team": "Efapel Cycling",
+"points": 337.0
+},
+{
+"rank": 297,
+"name": "Tord Gudmestad",
+"team": "Decathlon CMA CGM Team",
+"points": 336.0
+},
+{
+"rank": 298,
+"name": "Santiago Umba",
+"team": "Solution Tech NIPPO Rali",
+"points": 336.0
+},
+{
+"rank": 299,
+"name": "Toms Skujiņš",
+"team": "Lidl - Trek",
+"points": 335.53
+},
+{
+"rank": 300,
+"name": "Adrien Boichis",
+"team": "Red Bull - BORA - hansgrohe",
+"points": 335.0
+}
+]
+}

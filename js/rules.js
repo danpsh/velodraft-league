@@ -1,10 +1,8 @@
-// The Rules page: how VeloDraft works, the Grand Tours and their scoring,
-// the season-long league and the big dates, in one place anyone can link to.
+// The Rules page: how the UCI Points League works, in one place anyone can
+// link to. (The Grand Tour and Annual rules, guide.js, are hidden for now.)
 import { watchUser } from './firebase.js';
-import { loadRaceCalendar } from './feed.js';
 import { SEASON } from './league-model.js';
-import { nextGrandTour } from './season-model.js';
-import { seasonGuide } from './guide.js';
+import { uciCover } from './uci-pitch.js';
 import { el, render, mountShell, showUser, setNav, setHeaderAction, mainTabs, signInButton, notice } from './ui.js';
 
 const app = document.getElementById('app');
@@ -12,24 +10,17 @@ mountShell();
 app.classList.add('page--bleed');
 
 const problems = el('div', { class: 'home-wrap' });
-const guide = seasonGuide();
 render(app,
   problems,
   el('section', { class: 'home-band home-band--paper rules-head' },
     el('div', { class: 'home-wrap' },
       el('p', { class: 'home-eyebrow' }, `${SEASON} · the rules`),
       el('h1', { class: 'title' }, 'How VeloDraft works'),
-      el('p', { class: 'home-lede' }, 'Two players, one league. A fresh draft for each Grand Tour, and an optional season-long league. Every stage counts.'),
+      el('p', { class: 'home-lede' }, 'Two players, one league. Draft 30 riders each and score every UCI point they earn in 2027.'),
       el('nav', { class: 'rules-jump', 'aria-label': 'On this page' },
-        [['#how', 'How it works'], ['#grand-tours', 'Grand Tours'], ['#format', 'Scoring'], ['#season', 'Season-long'], ['#dates', 'Big dates']]
+        [['#how', 'How it works'], ['#rules', 'The rules'], ['#lrcp', 'LRCP'], ['#format', 'Top scorers']]
           .map(([href, label]) => el('a', { href }, label))))),
-  ...guide.coverSections({ withDates: true }));
-
-loadRaceCalendar().then((calendar) => {
-  if (!calendar) return;
-  guide.fill(calendar.races);
-  setNav({ note: nextGrandTour(calendar.races).title });
-}, (error) => console.error(error));
+  ...uciCover({ rules: true }));
 
 watchUser((user) => {
   showUser(user);

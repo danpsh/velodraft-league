@@ -91,6 +91,23 @@ GT_TOP = 12
 STARTLIST_DAYS_BEFORE = 4
 OUT_OF_RACE = {"DNF", "DNS", "OTL", "DSQ", "DSG"}
 
+# The UCI Points League: every rider's UCI points this season, from PCS's
+# "season individual" UCI ranking (UCI points summed from Jan 1), 100 riders a
+# page. Refreshed once a week, on an evening run, from the day after the
+# season's first race: UCI_PAGES pages (top 500) = 50 credits a week.
+UCI_FILE = os.environ.get("UCI_FILE", "data/uci-{year}.json")
+UCI_PAGES = int(os.environ.get("UCI_PAGES", "5"))
+UCI_EVERY_DAYS = 7
+UCI_PATH = "rankings/me/uci-season-individual"
+
+
+def uci_page_path(page):
+    """Page 1 is riders 1-100, page 2 riders 101-200, and so on. Only the
+    rankings.php form of the address pages (checked Dec 18, 2026: page=3
+    starts at rank 201; "rankings/me/...?page=2" shows page 1 again)."""
+    return UCI_PATH if page == 1 else f"rankings.php?p=me&s=uci-season-individual&page={page}&filter=Filter"
+
+
 requests_made = 0   # answered requests: the ones ScraperAPI counts
 failures = 0        # attempts that got no usable answer (not counted by ScraperAPI)
 credits = 0         # what ScraperAPI says the answered requests cost
@@ -327,6 +344,97 @@ def parse_page(html):
             date = datetime.date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
             break
     return {"title": title, "is_ttt": is_ttt, "date": date, "names": names, "tables": tables, "gt": parse_gt(tree)}
+
+
+def parse_uci_ranking(html):
+    """[(rank, name, team, points)] from a UCI season ranking page."""
+    tree = HTMLParser(html)
+    out = []
+    for table in tree.css("table.basic"):
+        heads = [h.text(strip=True).lower() for h in table.css("thead th")]
+        if "points" not in heads:
+            continue
+        col = heads.index("points")
+        for row in (table.css_first("tbody") or table).css("tr"):
+            cells = row.css("td")
+            link = row.css_first('a[href*="rider/"]')
+            if not link or len(cells) <= col:
+                continue
+            rank_text = cells[0].text(strip=True)
+            points_text = cells[col].text(strip=True).replace(",", "")
+            if not rank_text.isdigit() or not re.fullmatch(r"\d+(\.\d+)?", points_text):
+                continue
+            team_link = row.css_first('a[href*="team/"]')
+            out.append((int(rank_text), rider_name(link.attributes.get("href", ""), link.text(separator=" ", strip=True)),
+                        team_link.text(strip=True) if team_link else "", float(points_text)))
+        if out:
+            break
+    return out
+
+
+def uci_due(data, races):
+    """Whether the weekly UCI refresh should run today."""
+    starts = sorted(r["start"] for r in races if r.get("start", "").startswith(str(YEAR)))
+    if not starts or TODAY <= datetime.date.fromisoformat(starts[0]):
+        return False  # no points before the season's first race is over
+    if HOUR < AFTERNOON_HOUR:
+        return False  # evening runs only
+    last = (data.get("dates") or [None])[-1]
+    return not last or (TODAY - datetime.date.fromisoformat(last)).days >= UCI_EVERY_DAYS
+
+
+def uci_refresh(races):
+    """Fetches the UCI season ranking and adds this week to data/uci-YEAR.json.
+    All pages or nothing, so a week's numbers are never half old, half new."""
+    if UCI_PAGES <= 0:
+        return
+    path = UCI_FILE.format(year=YEAR)
+    data = load_json(path, {"season": YEAR, "dates": [], "riders": []})
+    if not uci_due(data, races):
+        return
+    rows = []
+    for page in range(1, UCI_PAGES + 1):
+        try:
+            got = parse_uci_ranking(fetch(uci_page_path(page)))
+        except NotFound:
+            break
+        except FetchFailed as e:
+            print(f"UCI ranking page {page} failed ({str(e)[-80:]}); trying again next run.")
+            return
+        expected_first = (page - 1) * 100 + 1
+        if got and got[0][0] != expected_first:
+            print(f"UCI ranking page {page} starts at rank {got[0][0]}, not {expected_first}: not saved.")
+            return
+        rows += got
+        if len(got) < 100 or (got and got[-1][3] <= 0):
+            break
+    if not rows:
+        print("UCI ranking: no riders on the page yet.")
+        return
+    week = len(data["dates"])
+    by_key = {key(r["name"]): r for r in data["riders"]}
+    seen = set()
+    for _, name, team, points in rows:
+        k = key(name)
+        if not k or k in seen:
+            continue
+        seen.add(k)
+        r = by_key.get(k)
+        if not r:
+            r = by_key[k] = {"name": name, "team": team, "points": 0, "w": [0] * week}
+        r.update(name=name, team=team, points=points)
+    for r in by_key.values():
+        # A rider who dropped out of the top pages keeps his last total.
+        r["w"] = (r.get("w") or [])[:week] + [0] * max(0, week - len(r.get("w") or []))
+        r["w"].append(r["points"])
+    data["dates"].append(TODAY.isoformat())
+    data["riders"] = sorted(by_key.values(), key=lambda r: -r["points"])
+    data["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    print(f"Wrote {path}: {len(rows)} riders ranked, week {week + 1}.")
 
 
 def table_rows(table):
@@ -621,6 +729,11 @@ def daily():
     except OutOfBudget as e:
         print(f"STOPPED: {e}. The next run carries on from here.")
 
+    try:
+        uci_refresh(races)
+    except OutOfBudget as e:
+        print(f"UCI ranking not refreshed: {e}. The next evening run tries again.")
+
     for path, feed, was in gt_feeds.values():
         if json.dumps(feed, sort_keys=True) != was:
             feed["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
@@ -666,6 +779,13 @@ def dump(path, html):
                 print(f"            {link}")
     # Each results table: its size, its headers, its first rows, and any row
     # whose rank is not a number (DNF, DNS, OTL, DSQ…).
+    # Filter forms (rankings pages page with these).
+    for form in tree.css("form")[:4]:
+        fields = []
+        for f in form.css("select, input"):
+            opts = [o.attributes.get("value", "") for o in f.css("option")][:6]
+            fields.append(f"{f.attributes.get('name')}={f.attributes.get('value', '')}{opts if opts else ''}")
+        print(f"  form action={form.attributes.get('action')!r} method={form.attributes.get('method')!r}: {fields[:14]}")
     tabs = [n.text(strip=True)[:20] for n in tree.css("ul.restabs a, ul.tabs a, .resTab, [data-tab]")][:20]
     print("  tabs:", tabs)
     for i, table in enumerate(tree.css("table")):

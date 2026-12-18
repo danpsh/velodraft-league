@@ -35,3 +35,11 @@ export const RACE_CALENDAR_URL = 'data/annual-2027-races.json';
 //                mountains: [3], youth: [3] }] }
 // A missing file means the start list is not out yet.
 export const GT_FEED_URL = (game) => `data/gt-2027-${game}.json`;
+
+// Every rider's UCI points this season (ProCyclingStats' UCI season
+// ranking), refreshed weekly by the scraper. Missing until the first refresh.
+export const UCI_RANKING_URL = 'data/uci-2027.json';
+// Leagues the site follows without their players signing in (rosters only).
+export const TRACKED_URL = (id) => `data/tracked/${id}-2027.json`;
+// Last season's UCI points (top 300), used to sort the UCI draft room.
+export const UCI_LAST_SEASON_URL = 'data/uci-2026.json';

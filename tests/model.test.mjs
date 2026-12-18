@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GAMES, LIMITS, SEASON, cleanName, newInviteCode, normalizeGames, hasAnyGame,
+  GAMES, OPEN_GAMES, LIMITS, SEASON, cleanName, newInviteCode, normalizeGames, hasAnyGame,
   validateLeagueInput, buildLeague, buildInvite, buildJoin, describeLeague, inviteUrl,
   normalizeExcluded, excludedRiders, excludedSummary, EXCLUDABLE_RIDERS,
 } from '../js/league-model.js';
 
-const ALL = { annual: true, giro: true, tour: true, vuelta: true };
+const ALL = { uci: false, annual: true, giro: true, tour: true, vuelta: true };
 
 test('cleanName trims, collapses spaces and caps length', () => {
   assert.equal(cleanName('  Daniel   vs\tTanner \n', 60), 'Daniel vs Tanner');
@@ -25,11 +25,14 @@ test('invite codes are 24 unambiguous characters and do not repeat', () => {
   assert.equal(seen.size, 500);
 });
 
-test('normalizeGames accepts a list or a map and always returns all four keys', () => {
-  assert.deepEqual(normalizeGames(['annual', 'tour']), { annual: true, giro: false, tour: true, vuelta: false });
-  assert.deepEqual(normalizeGames({ giro: true, tour: false, bogus: true }), { annual: false, giro: true, tour: false, vuelta: false });
+test('normalizeGames accepts a list or a map and always returns all five keys', () => {
+  assert.deepEqual(normalizeGames(['annual', 'tour']), { uci: false, annual: true, giro: false, tour: true, vuelta: false });
+  assert.deepEqual(normalizeGames({ giro: true, tour: false, bogus: true }), { uci: false, annual: false, giro: true, tour: false, vuelta: false });
+  assert.deepEqual(normalizeGames(['uci']), { uci: true, annual: false, giro: false, tour: false, vuelta: false });
   assert.equal(hasAnyGame(normalizeGames([])), false);
-  assert.equal(GAMES.length, 4);
+  assert.equal(GAMES.length, 5);
+  // New leagues are offered the UCI Points League only.
+  assert.deepEqual(OPEN_GAMES.map((g) => g.id), ['uci']);
 });
 
 test('validateLeagueInput reports the first problem', () => {
