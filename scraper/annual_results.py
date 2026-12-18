@@ -666,6 +666,13 @@ def dump(path, html):
                 print(f"            {link}")
     # Each results table: its size, its headers, its first rows, and any row
     # whose rank is not a number (DNF, DNS, OTL, DSQ…).
+    # Filter forms (rankings pages page with these).
+    for form in tree.css("form")[:4]:
+        fields = []
+        for f in form.css("select, input"):
+            opts = [o.attributes.get("value", "") for o in f.css("option")][:6]
+            fields.append(f"{f.attributes.get('name')}={f.attributes.get('value', '')}{opts if opts else ''}")
+        print(f"  form action={form.attributes.get('action')!r} method={form.attributes.get('method')!r}: {fields[:14]}")
     tabs = [n.text(strip=True)[:20] for n in tree.css("ul.restabs a, ul.tabs a, .resTab, [data-tab]")][:20]
     print("  tabs:", tabs)
     for i, table in enumerate(tree.css("table")):
