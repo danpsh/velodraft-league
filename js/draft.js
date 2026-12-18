@@ -792,18 +792,32 @@ async function uciPool() {
   if (!last) return pool;
   const uci = new Map();
   for (const r of last.riders) uci.set(riderKey(r.name), r);
-  const riders = pool.riders.map((r, i) => {
-    const hit = uci.get(riderKey(r.name)) || [...uci.values()].find((u) => sameRider(u.name, r.name));
+  const lastFor = (name) => {
+    const key = riderKey(name);
+    return uci.get(key) || last.riders.find((u) => sameRider(riderKey(u.name), key));
+  };
+  let riders = pool.riders.map((r, i) => {
+    const hit = lastFor(r.name);
     return { ...r, pts: hit ? Math.round(hit.points) : 0, order: i };
   });
   // Riders on last season's UCI list but not in the pool still belong in it.
-  const have = new Set(riders.map((r) => riderKey(r.name)));
   for (const u of last.riders) {
-    if (!have.has(riderKey(u.name)) && !riders.some((r) => sameRider(r.name, u.name))) {
+    const key = riderKey(u.name);
+    if (!riders.some((r) => sameRider(riderKey(r.name), key))) {
       riders.push({ name: u.name, team: u.team || '', pts: Math.round(u.points), wins: 0, order: 1e6 });
     }
   }
-  riders.sort((a, b) => b.pts - a.pts || a.order - b.order);
+  // One entry per rider: the pool can hold a longer and a shorter form of
+  // the same name ("Fredrik Dversnes" on his team, "Fredrik Dversnes Lavik"
+  // in last season's results). Keep the one with a 2027 team.
+  const kept = [];
+  for (const r of riders) {
+    const key = riderKey(r.name);
+    const twin = kept.findIndex((k) => sameRider(riderKey(k.name), key));
+    if (twin < 0) { kept.push(r); continue; }
+    if (!kept[twin].team && r.team) kept[twin] = { ...r, pts: Math.max(r.pts, kept[twin].pts) };
+  }
+  riders = kept.sort((a, b) => b.pts - a.pts || a.order - b.order);
   return { basedOn: `${last.season} UCI points`, riders };
 }
 

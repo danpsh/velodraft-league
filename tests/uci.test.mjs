@@ -69,3 +69,16 @@ test('LRCP\'s league: 60 picks in snake order, every rider on last season\'s ran
   const missing = lrcp.picks.filter((p) => !linked.has(norm(p.match || p.name))).map((p) => p.name);
   assert.deepEqual(missing, []);
 });
+
+test('the same rider cannot be drafted twice under a longer or shorter name', async () => {
+  const { pickProblem } = await import('../js/draft-model.js');
+  const league = { memberIds: ['a', 'b'] };
+  const draft = {
+    status: 'live', total: 60, firstUid: 'a', order: 'alternate',
+    picks: [{ key: 'daniel felipe martinez', name: 'Daniel Felipe Martínez', uid: 'a' }],
+    keys: ['daniel felipe martinez'],
+  };
+  assert.match(pickProblem(draft, league, 'b', { name: 'Daniel Martínez' }), /already been drafted, as Daniel Felipe Martínez/);
+  // Different riders with the same surname are still fine.
+  assert.equal(pickProblem(draft, league, 'b', { name: 'Lenny Martinez' }), null);
+});
