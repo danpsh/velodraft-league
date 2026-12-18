@@ -464,7 +464,6 @@ function paintLobby(v) {
         el('p', { class: 'field__hint' }, el('a', { href: IS_GT ? 'rules.html#format' : IS_UCI ? 'rules.html' : 'rules.html#season' }, 'All the rules'))))));
 }
 
-const winsNote = (wins) => (wins ? `${wins} ${wins === 1 ? 'win' : 'wins'}` : '');
 
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
@@ -486,7 +485,7 @@ function paintRiders(v) {
   const matches = query ? open.filter((r) => r.key.includes(query) || r.teamKey.includes(query)) : open;
   const limit = state.showAll || query ? matches.length : 60;
   const rows = matches.slice(0, limit).map((rider, i) => riderRow({
-    rank: state.onlyShortlist ? i + 1 : rider.rank, name: rider.name, team: rider.team, pts: rider.pts, note: winsNote(rider.wins),
+    rank: state.onlyShortlist ? i + 1 : rider.rank, name: rider.name, team: rider.team, pts: rider.pts,
     action: el('span', { class: 'rider-row__actions' },
       state.onlyShortlist && !query
         ? el('button', {
