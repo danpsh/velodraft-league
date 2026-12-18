@@ -3,7 +3,7 @@
 // the score, the latest chat, and the season-long league if it plays one.
 import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
-import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages, watchLeague } from './data.js';
+import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages, watchLeague, watchDraft } from './data.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
@@ -15,7 +15,7 @@ import { loadUciRanking } from './feed.js';
 import { scoreUci, fmtPoints } from './uci-engine.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, leagueNav,
-  statusBadge, copyText, managerTag,
+  statusBadge, copyText, managerTag, setYourMove,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -212,7 +212,7 @@ function grandToursCard(league) {
 
 // The UCI Points League on the overview: the draft's state and your move,
 // then the score once drafted.
-async function uciCard(league, view, uid) {
+async function uciCard(league, view, uid, known) {
   const id = encodeURIComponent(league.id);
   const draftHref = `draft.html?league=${id}&game=uci`;
   const strip = (tone, text, href, label) => el('section', { class: `next-step next-step--${tone}` },
@@ -221,7 +221,7 @@ async function uciCard(league, view, uid) {
       el('p', { class: 'next-step__text' }, text)),
     el('a', { class: `btn btn--small ${tone === 'mine' ? 'btn--dark' : ''}`, href }, label));
   if (view.isPending) return null;
-  const draft = await getDraft(league.id, 'uci').catch(() => null);
+  const draft = known !== undefined ? known : await getDraft(league.id, 'uci').catch(() => null);
   const d = describeDraft(draft, league, uid);
   if (!draft) return strip('mine', 'Set up your draft with your friend.', draftHref, 'Open the draft room');
   if (draft.status === 'lobby') {
@@ -295,6 +295,7 @@ function chatPreview(league, user, view) {
 
 let stopChat = null;
 let stopWaiting = null;
+let stopDraft = null;
 
 function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
@@ -316,7 +317,17 @@ function show(league, user, annualDraft) {
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));
   const uciStep = el('div', { class: 'league-home__step' });
-  if (league.games && league.games.uci) uciCard(league, view, user.uid).then((card) => render(uciStep, card), (error) => console.error(error));
+  if (stopDraft) { stopDraft(); stopDraft = null; }
+  if (league.games && league.games.uci && !view.isPending) {
+    // Live: the card follows the draft as picks are made, and the browser
+    // tab's title says "(1)" while it is your move.
+    stopDraft = watchDraft(league.id, 'uci', (draft) => {
+      uciCard(league, view, user.uid, draft || null).then((card) => {
+        render(uciStep, card);
+        setYourMove(card && card.classList.contains('next-step--mine') ? 1 : 0);
+      }, (error) => console.error(error));
+    }, (error) => console.error(error));
+  }
   const gtStep = el('div', { class: 'league-home__step' });
   if (!view.isPending) gtStepCard(league, user.uid).then((card) => render(gtStep, card), (error) => console.error(error));
   // Leagues without a Grand Tour keep the season-long countdown card.

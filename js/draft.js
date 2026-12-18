@@ -19,7 +19,7 @@ import {
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
-  riderRow, riderListHead, leagueNav, setTabBadge,
+  riderRow, riderListHead, leagueNav, setTabBadge, setYourMove,
 } from './ui.js';
 
 // Whole numbers with thousands separators: 63,775.
@@ -674,6 +674,7 @@ function paint() {
     render(ui.status);
     render(ui.undo);
     setTabBadge('draft', null);
+    setYourMove(0);
     paintLobby(v);
     return;
   }
@@ -688,6 +689,7 @@ function paint() {
   paintStatus(v);
   paintTurnbar(v);
   setTabBadge('draft', v.status === 'live' && (v.canPick || (v.undo && !v.undo.mine)) ? (v.canPick ? 'Your pick' : 'Undo?') : null);
+  setYourMove(v.status === 'live' && (v.canPick || (v.undo && !v.undo.mine)) ? 1 : 0);
   paintUndo(v);
   paintLobby(v);
   paintRiders(v);
