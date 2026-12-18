@@ -41,7 +41,7 @@ function rulesBand() {
 
 export function uciCover({ rules = false } = {}) {
   const topList = el('ol', { class: 'uci-top' });
-  loadUciLastSeason().then((last) => render(topList, last.riders.slice(0, 8).map((r) => el('li', { class: 'uci-top__row' },
+  loadUciLastSeason().then((last) => render(topList, last.riders.slice(0, 10).map((r) => el('li', { class: 'uci-top__row' },
     el('span', { class: 'uci-top__rank' }, String(r.rank)),
     el('span', { class: 'uci-top__name' }, r.name),
     el('span', { class: 'uci-top__pts' }, fmtPoints(Math.round(r.points))))))).catch(() => {});
@@ -57,7 +57,7 @@ export function uciCover({ rules = false } = {}) {
     band('format', 'card', el('div', { class: 'home-wrap home-split' },
       el('div', { class: 'home-card' },
         el('div', { class: 'home-card__head' },
-          el('h2', { class: 'home-card__label' }, 'Last season’s top scorers'),
+          el('h2', { class: 'home-card__label' }, 'Last season’s top 10'),
           el('span', { class: 'home-card__aside' }, '2026 UCI points')),
         topList,
         el('p', { class: 'home-card__note' }, 'UCI points come from every race on the calendar: one-day races, stage results, final GC and the jerseys. Scores follow the UCI season ranking, refreshed every week.')),
