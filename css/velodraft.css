@@ -2306,3 +2306,6 @@ a.gt-league__name::after { content: " →"; }
 
 .invite-next { margin-top: 14px; font-size: 14px; }
 .invite-actions { margin-top: 10px; } .invite-actions .btn { flex: 1; }
+
+.site-footer__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
+.site-footer__note { letter-spacing: 0; text-transform: none; opacity: .8; }
