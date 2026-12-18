@@ -2283,3 +2283,9 @@ a.gt-league__name::after { content: " →"; }
   .roster-pair[data-show="1"] .roster-pair__grid > :nth-child(1) { display: none; }
   .roster-pair__grid { margin-bottom: 0; }
 }
+
+/* The UCI dashboard's sections are spaced by the stack's gap alone. */
+.uci-dash > .hero, .uci-dash .dash-grid { margin-bottom: 0; }
+.score--empty { padding: 20px 24px; }
+.score--empty .hero__label { margin-bottom: 10px; }
+@media (max-width: 640px) { .score--empty { padding: 16px 18px; } }

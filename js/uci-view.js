@@ -12,9 +12,7 @@ function scoreboard(s, players, { you = null } = {}) {
   const name = (p) => (p.uid === you ? `${p.name} (you)` : p.name);
   const leader = players.find((p) => p.uid === s.leader);
   const started = players.some((p) => s.totals[p.uid] > 0);
-  const line = !started
-    ? 'No UCI points yet: the season starts with the Tour Down Under on Jan 19.'
-    : leader
+  const line = leader
       ? `${leader.uid === you ? 'You lead' : `${leader.name} leads`} by ${fmtPoints(Math.round(s.lead))} UCI points`
       : 'Level on points';
   const side = (p) => el('div', { class: 'score__side' },
@@ -22,14 +20,14 @@ function scoreboard(s, players, { you = null } = {}) {
     el('div', { class: 'score__pts' }, fmtPoints(Math.round(s.totals[p.uid]))),
     started ? el('div', { class: 'score__stats' }, `${s.rosters[p.uid].filter((r) => r.points > 0).length} of ${s.rosters[p.uid].length} riders scoring`) : null);
   const total = s.totals[a.uid] + s.totals[b.uid];
-  return el('section', { class: 'hero score score--uci' },
+  return el('section', { class: `hero score score--uci${started ? '' : ' score--empty'}` },
     el('p', { class: 'hero__label' }, '2027 UCI points'),
     el('div', { class: 'score__row' }, side(a), el('span', { class: 'vs' }, 'vs'), side(b)),
     total ? el('div', { class: 'share', role: 'img', 'aria-label': 'Share of the points' },
       el('div', { class: 'share__bar' }, players.map((p) => el('span', { class: `share__part share__part--${p.slot === 1 ? 1 : 0}`, style: `flex-grow: ${s.totals[p.uid]}` }))),
       el('div', { class: 'share__labels', 'aria-hidden': 'true' },
         players.map((p) => el('span', {}, `${p.name} ${Math.round((s.totals[p.uid] / total) * 100)}%`)))) : null,
-    el('p', { class: 'hero__note' }, line + (s.updated ? ` · updated ${day(s.updated.slice(0, 10))}` : '')),
+    started ? el('p', { class: 'hero__note' }, line + (s.updated ? ` · updated ${day(s.updated.slice(0, 10))}` : '')) : null,
     gapChart(s, players));
 }
 
@@ -137,7 +135,7 @@ export function uciDashboard({ players, picks, ranking, you = null, lastSeason =
   // The two rosters side by side (stacked on a phone); below them, the top
   // scorers and how it scores side by side, or how it scores alone before
   // anyone has scored.
-  return el('div', { class: 'stack' },
+  return el('div', { class: 'stack uci-dash' },
     scoreboard(s, players, { you }),
     rosterPair(players, s, { you, last }),
     top ? el('div', { class: 'dash-grid' }, top, how) : how);
