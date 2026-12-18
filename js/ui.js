@@ -326,7 +326,7 @@ export function riderRow({ rank = '', name, team = '', pts = 0, note = '', actio
       el('span', { class: 'rider-row__name' }, name),
       el('span', { class: 'rider-row__team' + (team ? '' : ' rider-row__team--none') }, team || 'No 2027 team listed')),
     el('span', { class: 'rider-row__pts' },
-      el('span', { class: 'rider-row__num' }, pts ? String(pts) : '–'),
+      el('span', { class: 'rider-row__num' }, pts ? Math.round(pts).toLocaleString('en-US') : '–'),
       note ? el('span', { class: 'rider-row__note' }, note) : null),
     action);
 }

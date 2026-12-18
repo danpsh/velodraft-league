@@ -22,6 +22,8 @@ import {
   riderRow, riderListHead, leagueNav, setTabBadge,
 } from './ui.js';
 
+// Whole numbers with thousands separators: 63,775.
+const num = (n) => Math.round(n || 0).toLocaleString('en-US');
 const params = new URLSearchParams(location.search);
 const GAME = isGrandTour(params.get('game')) || params.get('game') === 'uci' ? params.get('game') : 'annual';
 const IS_UCI = GAME === 'uci';
@@ -579,16 +581,16 @@ function paintRosters(v) {
         const group = picks.slice(pick.slot - 1, pick.slot + 4);
         items.push(el('li', { class: 'roster__group' },
           el('span', {}, `Picks ${pick.slot}–${pick.slot + 4}`),
-          el('span', {}, String(group.reduce((sum, p) => sum + ptsOf(p), 0)))));
+          el('span', {}, num(group.reduce((sum, p) => sum + ptsOf(p), 0)))));
       }
       items.push(el('li', {},
         el('span', { class: 'roster__slot' }, String(pick.slot)),
         el('span', { class: 'roster__name' }, pick.name),
-        el('span', { class: 'roster__pts' }, ptsOf(pick) ? String(ptsOf(pick)) : '–')));
+        el('span', { class: 'roster__pts' }, ptsOf(pick) ? num(ptsOf(pick)) : '–')));
     });
     return el('div', { class: 'roster' },
       el('div', { class: 'roster__head' }, managerTag(player), el('span', { class: 'roster__count' }, `${picks.length}/${each}`)),
-      el('p', { class: 'roster__total' }, el('strong', {}, String(total)), ` pts in ${year}`),
+      el('p', { class: 'roster__total' }, el('strong', {}, num(total)), ` pts in ${year}`),
       picks.length
         ? el('ol', { class: 'roster__list' }, items)
         : el('p', { class: 'field__hint' }, 'No picks yet.'));
