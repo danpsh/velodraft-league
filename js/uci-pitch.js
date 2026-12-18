@@ -2,8 +2,7 @@
 // LRCP's league, and what scores. The Annual and Grand Tour leagues are
 // hidden for now, so their sections (guide.js) are not shown.
 import { el, render } from './ui.js';
-import { loadTracked, loadUciLastSeason, loadRaceCalendar } from './feed.js';
-import { shortName, dateRange } from './season-model.js';
+import { loadTracked, loadUciLastSeason } from './feed.js';
 import { fmtPoints, linkRiders } from './uci-engine.js';
 import { norm } from './annual-engine.js';
 import { HOME_PHOTO_CREDITS } from './gt-imagery.js';
@@ -66,26 +65,6 @@ function rulesBand() {
       rule('Private', 'Only the two of you can see your league. LRCP’s league is the one public league on the site.'))));
 }
 
-// The next few big races, with a link to the full calendar.
-function comingUp() {
-  const list = el('ol', { class: 'race-strip' });
-  loadRaceCalendar().then((calendar) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const next = [...((calendar && calendar.races) || [])].filter((r) => r.end >= today)
-      .sort((a, b) => a.start.localeCompare(b.start)).slice(0, 6);
-    render(list, next.map((r) => el('li', { class: 'race-strip__race' },
-      el('span', { class: 'race-strip__when' }, dateRange(r.start, r.end)),
-      el('span', { class: 'race-strip__name' }, shortName(r)),
-      el('span', { class: 'race-strip__tier' }, r.kind === 'oneday' ? 'One-day' : 'Stage race'))));
-  }).catch(() => {});
-  return band('coming-up', 'sage', el('div', { class: 'home-wrap' },
-    el('div', { class: 'home-head' },
-      el('h2', { class: 'home-h2' }, 'Coming up'),
-      el('a', { class: 'home-head__aside', href: 'calendar.html' }, 'Full race calendar →')),
-    el('div', { class: 'race-road', 'aria-hidden': 'true' }),
-    list));
-}
-
 export function uciCover({ rules = false } = {}) {
   const topList = el('ol', { class: 'uci-top' });
   loadUciLastSeason().then((last) => render(topList, last.riders.slice(0, 8).map((r) => el('li', { class: 'uci-top__row' },
@@ -96,7 +75,6 @@ export function uciCover({ rules = false } = {}) {
     band('how', 'ink', el('div', { class: 'home-wrap' },
       el('h2', { class: 'visually-hidden' }, 'How it works'), uciSteps())),
     rules ? rulesBand() : null,
-    comingUp(),
     band('lrcp', 'stone', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'Play along with LRCP'),
