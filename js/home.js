@@ -1,7 +1,7 @@
 // Home page: the head-to-head pitch for visitors, "Your leagues" for
 // signed-in players. The rules live on their own page (rules.html).
 import { watchUser } from './firebase.js';
-import { listMyLeagues, getDraft, getTransfers } from './data.js';
+import { listMyLeagues, getDraft, getTransfers, watchDraft, watchLeague } from './data.js';
 import { loadAnnualFeed, loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, SEASON, isShownLeague, SHOW_OLD_FORMATS } from './league-model.js';
 import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
@@ -13,7 +13,7 @@ import { uciCover } from './uci-pitch.js';
 import { describeDraft } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
-  matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction, mainTabs,
+  matchup, gameChips, statusBadge, copyText, setNav, setHeaderAction, mainTabs, setYourMove,
 } from './ui.js';
 
 const app = document.getElementById('app');
@@ -181,7 +181,12 @@ async function fillGlance(league, uid, slot, onGlance = () => {}) {
   }
 }
 
+// Live updates on "Your leagues": stopped and restarted on each refresh.
+let stops = [];
+
 async function showLeagues(user) {
+  stops.forEach((stop) => stop());
+  stops = [];
   document.body.classList.remove('home-dark');
   app.classList.remove('page--bleed');
   setNav({ segments: [], matchup: null, tabs: mainTabs('leagues', { signedIn: true }) });
@@ -200,14 +205,28 @@ async function showLeagues(user) {
   const yourMove = el('section', { class: 'your-move', hidden: true, 'aria-labelledby': 'your-move-title' },
     el('h2', { class: 'your-move__title', id: 'your-move-title' }, 'Your move'), moveList);
   let leagueCount = 0;
-  const addMove = (league, glance) => {
-    if (glance.tone !== 'mine' || leagueCount < 2) return;
-    moveList.append(el('li', {},
+  // What is waiting on you, by league; redrawn whenever a league changes.
+  const moves = new Map();
+  const paintMoves = () => {
+    const all = [...moves.values()].flatMap((m) => m.list);
+    setYourMove(all.length);
+    if (leagueCount < 2) return;
+    render(moveList, all.map(({ league, glance }) => el('li', {},
       el('a', { class: 'your-move__item', href: glanceHref(league.id, glance) },
         el('span', { class: 'your-move__league' }, league.name),
         el('span', { class: 'your-move__text' }, glance.text),
-        el('span', { class: 'your-move__go', 'aria-hidden': 'true' }, '→'))));
-    yourMove.hidden = false;
+        el('span', { class: 'your-move__go', 'aria-hidden': 'true' }, '→')))));
+    yourMove.hidden = !all.length;
+  };
+  const refresh = (c) => {
+    const entry = { list: [] };
+    moves.set(c.league.id, entry);
+    paintMoves();
+    fillGlance(c.league, user.uid, c.glance, (league, glance) => {
+      if (moves.get(league.id) !== entry || glance.tone !== 'mine') return; // a newer refresh took over
+      entry.list.push({ league, glance });
+      paintMoves();
+    });
   };
   render(app, head, yourMove, list);
 
@@ -226,7 +245,21 @@ async function showLeagues(user) {
     }
     const cards = leagues.map((league) => ({ league, ...leagueCard(league, user.uid) }));
     render(list, cards.map((c) => c.card));
-    cards.forEach((c) => fillGlance(c.league, user.uid, c.glance, addMove));
+    cards.forEach((c) => {
+      if (c.league.memberIds.length < 2) {
+        // Waiting for the friend: show the league as soon as they join.
+        stops.push(watchLeague(c.league.id, (now) => {
+          if (now && now.memberIds && now.memberIds.length === 2) showLeagues(user);
+        }, () => {}));
+        return;
+      }
+      if (c.league.games && c.league.games.uci) {
+        // The first snapshot fills the card; later ones follow the draft.
+        stops.push(watchDraft(c.league.id, 'uci', () => refresh(c), () => refresh(c)));
+      } else {
+        refresh(c);
+      }
+    });
   } catch (error) {
     render(list, notice(friendlyError(error) || 'Could not load your leagues.',
       { action: el('button', { class: 'btn btn--small', type: 'button', onclick: () => showLeagues(user) }, 'Retry') }));
@@ -235,6 +268,7 @@ async function showLeagues(user) {
 
 watchUser((user) => {
   showUser(user);
+  if (!user) { stops.forEach((stop) => stop()); stops = []; setYourMove(0); }
   if (user) showLeagues(user);
   else render(app, welcome());
 });
