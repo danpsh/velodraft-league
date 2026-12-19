@@ -13,7 +13,7 @@ const MEMBERS = ['dan', 'tan'];
 let env;
 
 before(async () => {
-  const text = readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 1, 18)', 'timestamp.date(2020, 1, 1)');
+  const text = readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 10, 14)', 'timestamp.date(2020, 1, 1)');
   if (!text.includes('timestamp.date(2020, 1, 1)')) throw new Error('rules no longer have the Annual lock date');
   env = await initializeTestEnvironment({ projectId: 'demo-velodraft', firestore: { rules: text } });
 });
