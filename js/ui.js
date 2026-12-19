@@ -173,7 +173,7 @@ export function mountShell() {
   const footer = document.getElementById('site-footer');
   footer.className = 'site-footer';
   render(footer, el('div', { class: 'site-footer__row' },
-    el('span', {}, `© ${new Date().getFullYear()} VeloDraft™ · ${SEASON} season`),
+    el('span', {}, `© ${new Date().getFullYear()} VeloDraft™ · ${SEASON} season · `, el('a', { href: 'about.html' }, 'About')),
     el('span', { class: 'site-footer__note' }, 'A fan-made game. Not affiliated with the UCI, LRCP or ProCyclingStats. Points data from ProCyclingStats.')));
 }
 
