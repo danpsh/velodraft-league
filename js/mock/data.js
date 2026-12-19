@@ -57,7 +57,7 @@ async function botPick() {
   const d = draft;
   const options = [];
   for (const r of pool) {
-    if (!pickProblem(d, LEAGUE, BOT, { name: r.name })) options.push(r);
+    if (!r.flag && !pickProblem(d, LEAGUE, BOT, { name: r.name })) options.push(r); // the bot skips flagged riders
     if (options.length === 3) break;
   }
   if (!options.length) return;

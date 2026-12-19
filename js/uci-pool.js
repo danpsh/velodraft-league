@@ -6,6 +6,33 @@ import { riderKey } from './draft-model.js';
 
 let cached = null;
 
+// Riders who retired or are suspended, kept by hand in data/rider-status.json.
+let statusPromise = null;
+export function loadRiderStatus() {
+  if (!statusPromise) {
+    statusPromise = fetch('data/rider-status.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((s) => ({ retired: (s && s.retired) || [], suspended: (s && s.suspended) || [] }));
+  }
+  return statusPromise;
+}
+
+// The status entry for a rider name (same rider under a longer or shorter
+// name counts), or null.
+export function statusFor(list, name) {
+  const key = riderKey(name);
+  return list.find((s) => sameRider(riderKey(s.name), key)) || null;
+}
+
+// What to warn about before drafting a rider: suspended, or no 2027 team.
+export function riderFlag(rider, status) {
+  const banned = statusFor(status.suspended, rider.name);
+  if (banned) return { kind: 'suspended', label: 'Suspended', note: banned.note };
+  if (!rider.team) return { kind: 'noteam', label: 'No 2027 team', note: 'No 2027 team on the list yet. He may have retired or not signed anywhere, and might not race in 2027.' };
+  return null;
+}
+
 // The UCI Points League's riders: everyone in the rider pool (2027 teams),
 // ranked by last season's UCI points when that list is there, then by last
 // season's fantasy points.
@@ -45,7 +72,14 @@ async function build() {
 
 export function uciPool() {
   if (!cached) {
-    cached = build();
+    // Retired riders are left off; everyone else carries a flag when there is
+    // something to warn about.
+    cached = Promise.all([build(), loadRiderStatus()]).then(([pool, status]) => ({
+      ...pool,
+      riders: pool.riders
+        .filter((r) => !statusFor(status.retired, r.name))
+        .map((r) => ({ ...r, flag: riderFlag(r, status) })),
+    }));
     cached.catch(() => { cached = null; });
   }
   return cached;
