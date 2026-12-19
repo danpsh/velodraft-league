@@ -121,8 +121,9 @@ export function nextGrandTour(races, now = Date.now()) {
   const start = parse(current.race.start);
   const end = parse(current.race.end || current.race.start);
   const when = (gt) => dateRange(gt.race.start, gt.race.end);
-  const annualRow = today <= parse(ANNUAL_DRAFT.closes)
-    ? ['Season-long league', `Draft ${dateRange(ANNUAL_DRAFT.opens, ANNUAL_DRAFT.closes)}`] : null;
+  // Before the season starts, a reminder that the Annual League is open too.
+  const firstStart = Math.min(...(races || []).map((r) => parse(r.start)));
+  const annualRow = today < firstStart ? ['Annual League', 'Draft any time'] : null;
   if (today < start) {
     return {
       title: `${current.name} starts ${dateRange(current.race.start)}`,
@@ -167,12 +168,14 @@ export function leagueGrandTours(games, now = Date.now()) {
 }
 
 // The Annual League draft window (also described in league-model's GAMES).
-export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-01-17' };
+// Annual drafts are open all season: a league that drafts late scores from the
+// day after its draft starts (see entriesFromDraft). They close after the last
+// race, Il Lombardia on Oct 13.
+export const ANNUAL_DRAFT = { opens: '2026-12-01', closes: '2027-10-13' };
 
-// Annual drafts lock at the end of Jan 17 (00:00 UTC Jan 18), before the Tour
-// Down Under. firestore.rules has the same date (annualDraftCloses). A league
-// that hasn't finished its draft by then sits out the Annual League.
-export const ANNUAL_DRAFT_CLOSES = Date.UTC(2027, 0, 18);
+// Annual drafts close at the end of Oct 13 (00:00 UTC Oct 14), after the last
+// race. firestore.rules has the same date (annualDraftCloses).
+export const ANNUAL_DRAFT_CLOSES = Date.UTC(2027, 9, 14);
 export function annualDraftOpen(now = Date.now()) {
   return now < ANNUAL_DRAFT_CLOSES;
 }
@@ -187,23 +190,19 @@ export function nextDeadline(races, windows = [], now = Date.now()) {
   const sorted = [...(races || [])].sort((x, y) => parse(x.start) - parse(y.start));
   const first = sorted[0] || null;
   const moment = seasonMoment(races, now);
-  const opens = parse(ANNUAL_DRAFT.opens);
-  const closes = parse(ANNUAL_DRAFT.closes);
   const day = (ms) => dateRange(new Date(ms).toISOString().slice(0, 10));
   const nextWin = windows.find((w) => today < w.closes) || null;
   const winRow = nextWin ? [`${nextWin.race.replace(/'/g, '’').replace(/ d’Italia| de France| a España/, '')} transfers`, `${day(nextWin.opens)} – ${new Date(nextWin.closes).getUTCDate()}`] : null;
   const firstTile = first && today < parse(first.start) ? { num: days(parse(first.start)), label: 'days to first race' } : null;
   const firstRow = first ? ['First race', `${shortName(first)}, ${dateRange(first.start, first.end)}`] : null;
-  const draftRow = ['Draft window', `${day(opens)} – ${new Date(closes).getUTCDate()}`];
+  const draftRow = ['Draft', 'Any time'];
 
-  if (today < opens) {
-    return { title: `Annual drafts open ${day(opens)}`, tiles: [{ num: days(opens), label: 'days to draft' }, firstTile].filter(Boolean), rows: [draftRow, firstRow, winRow].filter(Boolean) };
-  }
-  if (today <= closes) {
-    return { title: `Annual drafts close ${day(closes)}`, tiles: [{ num: days(closes), label: days(closes) === 1 ? 'day left to draft' : 'days left to draft' }, firstTile].filter(Boolean), rows: [draftRow, firstRow, winRow].filter(Boolean) };
+  // Before the first race: the countdown to it. Drafts are open all season.
+  if (first && today < parse(first.start)) {
+    return { title: `The season starts ${dateRange(first.start)}`, tiles: [firstTile].filter(Boolean), rows: [draftRow, firstRow, winRow].filter(Boolean) };
   }
   if (moment.phase === 'after') {
-    return { title: `The ${new Date(opens).getUTCFullYear()} season is complete`, tiles: [], rows: [] };
+    return { title: `The ${new Date(parse(ANNUAL_DRAFT.closes)).getUTCFullYear()} season is complete`, tiles: [], rows: [] };
   }
   const left = sorted.filter((r) => parse(r.end || r.start) >= today).length;
   const nextRace = moment.phase === 'on' ? moment.next : moment.race;

@@ -27,11 +27,11 @@ const GAME_DATES = {
   giro: ['May 8 – 30', 'Draft May 5 – 8'],
   tour: ['Jul 2 – 25', 'Draft Jun 29 – Jul 2'],
   vuelta: ['Sep 4 – 26', 'Draft Sep 1 – 4'],
-  annual: ['Optional · 60 races', 'Draft Jan 8 – 17'],
+  annual: ['60 races · stage results', 'Draft any time'],
 };
 
 // One short screen: your name, what you'll play, and (tucked away) an
-// optional league name. Nothing is ticked for you. Who is left out of a
+// optional league name. The UCI Points League starts ticked. Who is left out of a
 // draft (Pogačar) is chosen in the draft room.
 function form(user) {
   const problems = el('div');
@@ -50,13 +50,13 @@ function form(user) {
   };
   managerName.addEventListener('input', showAuto);
   showAuto();
-  // With one competition on offer (the UCI Points League) it is simply
-  // shown, already chosen. With several, nothing is ticked: you choose. A
-  // competition whose draft has closed can't be chosen any more.
+  // With one competition on offer it is simply shown, already chosen. With
+  // several, the UCI Points League starts ticked and you add or swap others.
+  // A competition whose draft has closed can't be chosen any more.
   const only = OPEN_GAMES.length === 1;
   const boxes = OPEN_GAMES.map((game) => {
     const closed = game.id === 'uci' ? false : game.id === 'annual' ? !annualDraftOpen() : draftWindowState(game.id) === 'closed';
-    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed, checked: only, hidden: only });
+    const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed, checked: only || game.id === 'uci', hidden: only });
     return { game, box, closed };
   });
   const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
@@ -76,7 +76,7 @@ function form(user) {
       gamesProblem,
       el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>
         el('label', { class: `game-card game-card--${game.id}${closed ? ' game-card--closed' : ''}` }, box,
-          el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Season-long' : game.id === 'uci' ? 'UCI Points League' : game.short),
+          el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Annual League' : game.id === 'uci' ? 'UCI Points League' : game.short),
           closed
             ? el('span', { class: 'game-card__when' }, 'Draft closed for 2027')
             : GAME_DATES[game.id].map((line) => el('span', { class: 'game-card__when' }, line)))))),

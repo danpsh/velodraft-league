@@ -31,8 +31,8 @@ test('normalizeGames accepts a list or a map and always returns all five keys', 
   assert.deepEqual(normalizeGames(['uci']), { uci: true, annual: false, giro: false, tour: false, vuelta: false });
   assert.equal(hasAnyGame(normalizeGames([])), false);
   assert.equal(GAMES.length, 5);
-  // New leagues are offered the UCI Points League only.
-  assert.deepEqual(OPEN_GAMES.map((g) => g.id), ['uci']);
+  // New leagues are offered all three games, the UCI Points League first.
+  assert.deepEqual(OPEN_GAMES.map((g) => g.id), ['uci', 'annual', 'giro', 'tour', 'vuelta']);
 });
 
 test('validateLeagueInput reports the first problem', () => {

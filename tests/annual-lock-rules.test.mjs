@@ -1,4 +1,4 @@
-// Security rules test: Annual drafts lock at the end of Jan 17, 2027. Loads
+// Security rules test: Annual drafts close after the last race (end of Oct 13, 2027). Loads
 // the rules with the lock moved into the past.
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { buildLobby, buildStart, buildPick } from '../js/draft-model.js';
 
 const MEMBERS = ['dan', 'tan'];
 let env;
-const rules = (lock) => readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 1, 18)', lock);
+const rules = (lock) => readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 10, 14)', lock);
 
 before(async () => {
   const text = rules('timestamp.date(2020, 1, 1)');

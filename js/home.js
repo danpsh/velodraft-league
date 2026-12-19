@@ -65,8 +65,27 @@ function welcome() {
         srcset: 'assets/photos/dolomites-1000.jpg 1000w, assets/photos/dolomites-2000.jpg 2000w',
         sizes: '100vw', alt: '', loading: 'eager', decoding: 'async',
       }))),
+    pickYourGame(),
     ...uciCover(),
   ];
+}
+
+// Three ways to play, UCI Points League first. Each card opens its rules tab.
+function pickYourGame() {
+  const card = (id, tag, name, line, lead = false) => el('a', { class: `game-pick__card${lead ? ' game-pick__card--lead' : ''}`, href: `rules.html#${id}` },
+    el('span', { class: 'game-pick__tag' }, tag),
+    el('span', { class: 'game-pick__name' }, name),
+    el('span', { class: 'game-pick__line' }, line),
+    el('span', { class: 'game-pick__go' }, 'The rules →'));
+  return el('section', { id: 'games', class: 'home-band home-band--paper' },
+    el('div', { class: 'home-wrap' },
+      el('div', { class: 'home-head' },
+        el('h2', { class: 'home-h2' }, 'Pick your game'),
+        el('span', { class: 'home-head__aside' }, 'Play one, or all three')),
+      el('div', { class: 'game-pick' },
+        card('uci', 'LRCP’s format', 'UCI Points', 'Every UCI point your 30 riders earn in 2027. No add/drops. Draft any time.', true),
+        card('annual', 'The original', 'Annual League', 'Every top 10 of every stage and one-day race, 60 races. Three swaps before each Grand Tour.'),
+        card('grand-tours', 'Giro · Tour · Vuelta', 'Grand Tours', 'A fresh draft of 20 riders for each Grand Tour. Stages, GC and jerseys score.'))));
 }
 
 // ----- Signed in: your leagues -----

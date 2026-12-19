@@ -208,10 +208,30 @@ export function describeDraft(draft, league, uid) {
   };
 }
 
+// A Firestore timestamp, Date, or ms as ms (null if missing).
+export function toMs(t) {
+  if (t == null) return null;
+  if (typeof t.toMillis === 'function') return t.toMillis();
+  if (t instanceof Date) return +t;
+  if (typeof t === 'number') return t;
+  if (typeof t.seconds === 'number') return t.seconds * 1000;
+  return null;
+}
+
+// Annual League riders score from the day after the draft started (UTC), so
+// a league that drafts mid-season can't pick riders who have just won. A
+// draft started before the first race loses nothing. null = no start date.
+export function draftScoresFrom(draft) {
+  const started = toMs(draft && draft.startedAt);
+  if (started == null) return null;
+  return (Math.floor(started / 86400000) + 1) * 86400000;
+}
+
 // Roster rows for the scoring engine, in pick order. Drafted riders count
-// for the whole season, so they carry no add or drop date.
+// from the day after the draft started (see draftScoresFrom).
 export function entriesFromDraft(draft) {
-  return (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid }));
+  const add = draftScoresFrom(draft);
+  return (draft ? draft.picks : []).map((pick) => (add == null ? { name: pick.name, owner: pick.uid } : { name: pick.name, owner: pick.uid, add }));
 }
 
 // The riders offered in a draft: everyone on next season's WorldTeams and

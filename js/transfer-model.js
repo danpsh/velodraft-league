@@ -13,7 +13,7 @@
 // - Swaps take effect when the race starts: the outgoing rider scores for you
 //   up to the day before, the incoming rider from the first day on. A dropped
 //   rider keeps the points he scored while he was yours.
-import { riderKey, otherMember } from './draft-model.js';
+import { riderKey, otherMember, draftScoresFrom } from './draft-model.js';
 
 const DAY = 86400000;
 
@@ -166,7 +166,8 @@ export function buildDone({ transfers, uid, windowId, first, now }) {
 // starts); the incoming rider is added from the race's first day and inherits
 // the outgoing rider's draft slot.
 export function entriesWithTransfers(draft, transfers) {
-  const entries = (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid, key: pick.key }));
+  const add = draftScoresFrom(draft);
+  const entries = (draft ? draft.picks : []).map((pick) => ({ name: pick.name, owner: pick.uid, key: pick.key, ...(add == null ? {} : { add }) }));
   for (const move of (transfers && transfers.moves) || []) {
     const window = windowById(move.window);
     if (!window) continue;

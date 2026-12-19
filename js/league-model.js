@@ -19,7 +19,6 @@ export const GAMES = [
   },
   {
     id: 'giro',
-    hidden: true,
     name: "Giro d'Italia",
     short: 'Giro',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -27,7 +26,6 @@ export const GAMES = [
   },
   {
     id: 'tour',
-    hidden: true,
     name: 'Tour de France',
     short: 'Tour',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -35,7 +33,6 @@ export const GAMES = [
   },
   {
     id: 'vuelta',
-    hidden: true,
     name: 'Vuelta a España',
     short: 'Vuelta',
     note: 'Stage results, the GC standings and the jerseys all score.',
@@ -43,11 +40,10 @@ export const GAMES = [
   },
   {
     id: 'annual',
-    hidden: true,
     name: 'Annual League',
     short: 'Annual',
-    note: 'Also: the whole season, 60 races. A win is worth 30, 20 or 10 points by tier, and the top 10 score.',
-    draft: 'Draft window Jan 8 to 17, before the Tour Down Under.',
+    note: 'The whole season, 60 races. A win is worth 30, 20 or 10 points by tier, and the top 10 score.',
+    draft: 'Draft any time: 30 riders each, three swaps before each Grand Tour. Riders score from the day after your draft starts.',
   },
 ];
 
@@ -111,14 +107,16 @@ export function normalizeGames(selected) {
   return games;
 }
 
-// The Annual and Grand Tour leagues are hidden for now (Dec 2026): leagues
-// that play only those are left off "Your leagues" (their pages still open
-// from a direct link). Set to true to bring them back.
-export const SHOW_OLD_FORMATS = false;
+// All three games are on offer (Dec 2026): the UCI Points League first, then
+// the Annual League and the Grand Tours. Set to false to show only leagues
+// that play the UCI Points League.
+export const SHOW_OLD_FORMATS = true;
 export const isShownLeague = (league) => SHOW_OLD_FORMATS || !!(league && league.games && league.games.uci);
 
-// The competitions a new league can choose.
-export const OPEN_GAMES = GAMES.filter((g) => !g.hidden);
+// The competitions a new league can choose, UCI Points League first.
+const OFFER_ORDER = ['uci', 'annual', 'giro', 'tour', 'vuelta'];
+export const OPEN_GAMES = GAMES.filter((g) => !g.hidden)
+  .sort((a, b) => OFFER_ORDER.indexOf(a.id) - OFFER_ORDER.indexOf(b.id));
 
 export function hasAnyGame(games) {
   return GAMES.some((g) => games && games[g.id] === true);

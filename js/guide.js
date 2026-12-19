@@ -5,7 +5,7 @@ import { SEASON } from './league-model.js';
 import {
   bigDates, tierCounts, shortName, dateRange, TIER_POINTS, GT_POINTS, GT_PICKS, GT_SWAPS_PER_REST_DAY,
 } from './season-model.js';
-import { GT_IMAGERY, HOME_PHOTO_CREDITS } from './gt-imagery.js';
+import { GT_IMAGERY } from './gt-imagery.js';
 import { howSteps } from './pitch.js';
 import { el, render } from './ui.js';
 
@@ -64,7 +64,7 @@ export function seasonGuide() {
   const gtScoring = gtScoringTable();
 
   const gtText = `Same friend, a fresh draft for each race. In the three days before stage 1, once the start list is out, you each draft ${GT_PICKS} riders. Stage results, the GC and the jerseys all score.`;
-  const seasonText = 'Draft 30 riders in January and score in 60 races, Tour Down Under to Lombardia. Optional: tick it when you start a league.';
+  const seasonText = 'Draft 30 riders and score in 60 races, Tour Down Under to Lombardia: every stage and one-day result, top 10 by race tier. Draft any time; your riders score from the day after your draft starts. Three swaps before each Grand Tour.';
 
   // The cover: how it works, the Grand Tours, their scoring, then the
   // season-long league and its first races.
@@ -99,17 +99,13 @@ export function seasonGuide() {
           el('li', {}, 'Only the two of you can see your league'))))),
     band('season', 'sage', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
-        el('h2', { class: 'home-h2' }, 'Also: a season-long league'),
+        el('h2', { class: 'home-h2' }, 'Scoring and races'),
         el('a', { class: 'home-head__aside', href: 'annual.html?example' }, 'See an example season →')),
       el('p', { class: 'home-text' }, seasonText),
       el('div', { class: 'home-card home-card--flat' }, tiers),
       el('h3', { class: 'home-h3' }, 'First races'),
       el('div', { class: 'race-road', 'aria-hidden': 'true' }),
-      firstRaces,
-      el('p', { class: 'photo-credit' }, 'Photos on Unsplash: ',
-        HOME_PHOTO_CREDITS
-          .flatMap((c, i) => [i ? ', ' : '', el('a', { href: c.url, target: '_blank', rel: 'noopener' }, `${c.what} by ${c.by}`)]),
-        '.'))),
+      firstRaces)),
     withDates ? band('dates', 'card', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
         el('h2', { class: 'home-h2' }, 'The big ten'),
