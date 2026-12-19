@@ -8,7 +8,7 @@ import {
   getLeague, watchDraft, saveDraftSetup, startDraft, makePick, requestUndo, clearUndo, approveUndo,
 } from './data.js';
 import { loadRiderPool, loadGtFeed } from './feed.js';
-import { uciPool } from './uci-pool.js';
+import { uciPool, loadRiderStatus, statusFor } from './uci-pool.js';
 import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
 import { dateRange, annualDraftOpen } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
@@ -176,6 +176,11 @@ async function start() {
 
 async function draftRider(rider) {
   if (state.busy) return;
+  // A typed name can't bring back a retired rider: he would never score.
+  if (IS_UCI) {
+    const gone = statusFor((await loadRiderStatus()).retired, rider.name);
+    if (gone) { state.armed = null; say(`${gone.name} can't be drafted: ${gone.note.toLowerCase().replace(/\.$/, '')}, so he won't score any 2027 points.`); paint(); return; }
+  }
   state.busy = true; state.armed = null; paint();
   try {
     await makePick(state.league, GAME, state.user, rider);
@@ -509,6 +514,9 @@ function paintRiders(v) {
   const limit = state.showAll || query ? matches.length : 60;
   const rows = matches.slice(0, limit).map((rider, i) => riderRow({
     rank: state.onlyShortlist ? i + 1 : rider.rank, name: rider.name, team: rider.team, pts: rider.pts,
+    flag: rider.flag,
+    // A flagged rider (suspended, or no 2027 team) says why on the first tap.
+    warning: rider.flag && state.armed === rider.key ? `${rider.flag.note} Tap Confirm to draft him anyway.` : '',
     action: el('span', { class: 'rider-row__actions' },
       state.onlyShortlist && !query
         ? el('button', {
@@ -529,8 +537,11 @@ function paintRiders(v) {
   const typed = state.search.replace(/\s+/g, ' ').trim();
   const known = state.pool.some((r) => r.key === query);
   const isTeam = Boolean(query) && state.pool.some((r) => r.teamKey && r.teamKey.includes(query));
+  const retired = IS_UCI && state.riderStatus && typed.length >= 3 && !known ? statusFor(state.riderStatus.retired, typed) : null;
   if (leftOut.has(query)) {
     extras.push(el('p', { class: 'field__hint' }, `${DRAFT_LEAVE_OUT.find((r) => r.key === query).name} is left out of this draft.`));
+  } else if (retired) {
+    extras.push(el('p', { class: 'field__hint' }, `${retired.name} is not on the list: ${retired.note.charAt(0).toLowerCase()}${retired.note.slice(1).replace(/\.$/, '')}, so he won't score any 2027 points.`));
   } else if (typed.length >= 3 && !known && !isTeam) {
     // Before offering a name that is not on the list, suggest listed riders
     // it is close to: a misspelt pick would never score.
@@ -828,6 +839,7 @@ async function open(user) {
     state.window = IS_GT ? draftWindowState(GAME) : (IS_UCI || annualDraftOpen() ? 'open' : 'closed');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
+    if (IS_UCI) loadRiderStatus().then((s) => { state.riderStatus = s; if (ui) paint(); });
     build();
 
     (IS_GT ? gtPool() : IS_UCI ? uciPool() : loadRiderPool())

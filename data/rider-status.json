@@ -1,0 +1,26 @@
+{
+  "updated": "2026-12-19",
+  "about": "Kept by hand. Retired riders are left off the UCI draft list and can't be drafted. Suspended riders stay on it with a warning. Riders with no 2027 team are flagged from the team list automatically.",
+  "retired": [
+    { "name": "Ion Izagirre", "note": "Retired at the end of 2026." },
+    { "name": "Pello Bilbao", "note": "Retired at the end of 2026." },
+    { "name": "Damiano Caruso", "note": "Retired at the end of 2026." },
+    { "name": "Magnus Cort", "note": "Retired at the end of 2026." },
+    { "name": "Alexey Lutsenko", "note": "Retired at the end of 2026." },
+    { "name": "Max Walscheid", "note": "Retired at the end of 2026." },
+    { "name": "Simon Yates", "note": "Retired at the end of 2026." },
+    { "name": "Nairo Quintana", "note": "Retired at the end of 2026." },
+    { "name": "Julian Alaphilippe", "note": "Retired at the end of 2026." },
+    { "name": "Steven Kruijswijk", "note": "Retired at the end of 2026." },
+    { "name": "Bob Jungels", "note": "Retired at the end of 2026." },
+    { "name": "Bauke Mollema", "note": "Retired at the end of 2026." },
+    { "name": "Jacopo Mosca", "note": "Retired at the end of 2026." },
+    { "name": "Luka Mezgec", "note": "Retired at the end of 2026." },
+    { "name": "Guillaume Boivin", "note": "Retired at the end of 2026." },
+    { "name": "Jasper De Buyst", "note": "Retired at the end of 2026." },
+    { "name": "Jonas Hvideberg", "note": "Retired at the end of 2026." }
+  ],
+  "suspended": [
+    { "name": "Harold Tejada", "note": "Provisionally suspended (biological passport case, Nov 2026), and his 2027 contract was cancelled. He may not race in 2027." }
+  ]
+}
