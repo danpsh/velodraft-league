@@ -7,8 +7,8 @@ import { watchUser } from './firebase.js';
 import {
   getLeague, watchDraft, saveDraftSetup, startDraft, makePick, requestUndo, clearUndo, approveUndo,
 } from './data.js';
-import { loadRiderPool, loadGtFeed, loadUciLastSeason } from './feed.js';
-import { sameRider } from './annual-engine.js';
+import { loadRiderPool, loadGtFeed } from './feed.js';
+import { uciPool } from './uci-pool.js';
 import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
 import { dateRange, annualDraftOpen } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
@@ -19,20 +19,23 @@ import {
 import { nudgeMessage, smsHref } from './nudge-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInCard, managerTag,
-  riderRow, riderListHead, leagueNav, setTabBadge, setYourMove,
+  riderRow, riderListHead, leagueNav, setTabBadge, setYourMove, setNav, mainTabs,
 } from './ui.js';
 
 // Whole numbers with thousands separators: 63,775.
 const num = (n) => Math.round(n || 0).toLocaleString('en-US');
 const params = new URLSearchParams(location.search);
-const GAME = isGrandTour(params.get('game')) || params.get('game') === 'uci' ? params.get('game') : 'annual';
+// The mock draft (mock.html): this same draft room against a bot, with no
+// account. That page swaps the data layer for one that lives in the browser.
+const MOCK = document.body.dataset.mock === '1';
+const GAME = MOCK ? 'uci' : isGrandTour(params.get('game')) || params.get('game') === 'uci' ? params.get('game') : 'annual';
 const IS_UCI = GAME === 'uci';
 const IS_GT = !IS_UCI && GAME !== 'annual';
 const CAL = IS_GT ? gtCalendar(GAME) : null;
 const GAME_NAME = IS_GT ? CAL.name : (IS_UCI ? 'UCI Points League' : 'Annual League');
 const app = document.getElementById('app');
-const leagueId = params.get('league');
-const leagueHref = `league.html?id=${encodeURIComponent(leagueId || '')}`;
+const leagueId = MOCK ? 'mock' : params.get('league');
+const leagueHref = MOCK ? 'index.html' : `league.html?id=${encodeURIComponent(leagueId || '')}`;
 const dashboardHref = IS_GT
   ? `gt.html?league=${encodeURIComponent(leagueId || '')}&game=${GAME}`
   : `${IS_UCI ? 'uci' : 'annual'}.html?league=${encodeURIComponent(leagueId || '')}`;
@@ -63,7 +66,7 @@ const state = {
   forceTyped: false,   // the player chose to draft a typed name despite close matches
   // The setup being chosen before it is first sent: who picks first, the
   // pick order and who is left out. Once sent, the draft holds it.
-  setup: { firstUid: null, order: DEFAULT_ORDER, excluded: [] },
+  setup: { firstUid: MOCK ? 'you' : null, order: DEFAULT_ORDER, excluded: [] },
 };
 
 // Your queue lives in this browser only, per league: a light convenience,
@@ -116,7 +119,7 @@ function starButton(rider) {
 }
 let stopWatching = null;
 let ui = null;
-const baseTitle = `Draft room · VeloDraft League`;
+const baseTitle = MOCK ? `Mock draft · VeloDraft League` : `Draft room · VeloDraft League`;
 
 const nameOf = (uid) => (state.players[uid] ? state.players[uid].name : 'Player');
 const otherUid = () => (state.league.memberIds || []).find((id) => id !== state.user.uid);
@@ -238,6 +241,7 @@ const onPhone = () => typeof matchMedia === 'function' && matchMedia('(pointer: 
 const draftUrl = () => `${location.origin}${location.pathname}?league=${encodeURIComponent(leagueId)}`;
 
 function nudgeButton(kind, v) {
+  if (MOCK) return null;
   const rival = nameOf(otherUid());
   const label = `Nudge ${rival}`;
   const body = nudgeMessage({
@@ -304,6 +308,17 @@ function paintStatus(v) {
     return;
   }
   document.title = baseTitle;
+  if (v.status === 'done' && MOCK) {
+    render(ui.status, el('section', { class: 'draft-status draft-status--mine' },
+      el('div', {},
+        el('p', { class: 'hero__label' }, 'Mock draft complete'),
+        el('p', { class: 'draft-status__pick' }, 'Now do it for real'),
+        el('p', { class: 'card__text' }, 'Challenge a friend: same draft room, 30 riders each, and every 2027 UCI point counts.')),
+      el('div', { class: 'draft-status__turn' },
+        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'),
+        el('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, 'Mock again'))));
+    return;
+  }
   if (v.status === 'done') {
     render(ui.status, el('section', { class: 'draft-status' },
       el('div', {},
@@ -368,7 +383,7 @@ function setupCard(v) {
       el('legend', {}, 'Who picks first?'),
       el('div', { class: 'choices choices--two' }, players.map((p) => radio('first', p.uid, setup.firstUid === p.uid,
         (uid) => changeSetup({ firstUid: uid }),
-        el('span', { class: 'choice__name' }, p.uid === state.user.uid ? `${p.name} (you)` : p.name))))),
+        el('span', { class: 'choice__name' }, p.uid === state.user.uid && !MOCK ? `${p.name} (you)` : p.name))))),
     el('fieldset', { class: 'fieldset' },
       el('legend', {}, 'Pick order'),
       el('div', { class: 'choices' }, DRAFT_ORDERS.map((o) => radio('order', o.id, setup.order === o.id,
@@ -431,7 +446,12 @@ function paintLobby(v) {
   }
 
   let action;
-  if (v.status === 'none') {
+  if (v.status === 'none' && MOCK) {
+    action = el('section', { class: 'card draft-agree draft-agree--mine' },
+      el('p', { class: 'card__label' }, 'Mock draft'),
+      el('p', { class: 'card__text' }, `You against ${friend}, 30 riders each. Choose who picks first and the order, then start. Nothing is saved: reload to start over.`),
+      el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: () => sendSetup() }, 'Start the mock draft'));
+  } else if (v.status === 'none') {
     action = el('section', { class: 'card draft-agree' },
       el('p', { class: 'card__label' }, 'Agree on the setup'),
       el('p', { class: 'card__text' }, `Choose the setup, then send it to ${friend}. They start the draft to agree, or change it and send it back.`),
@@ -786,43 +806,6 @@ async function gtPool() {
   return { basedOn: annual ? annual.basedOn : '', riders };
 }
 
-// The UCI Points League's riders: everyone in the rider pool (2027 teams),
-// ranked by last season's UCI points when that list is there, then by last
-// season's fantasy points.
-async function uciPool() {
-  const [pool, last] = await Promise.all([loadRiderPool(), loadUciLastSeason().catch(() => null)]);
-  if (!last) return pool;
-  const uci = new Map();
-  for (const r of last.riders) uci.set(riderKey(r.name), r);
-  const lastFor = (name) => {
-    const key = riderKey(name);
-    return uci.get(key) || last.riders.find((u) => sameRider(riderKey(u.name), key));
-  };
-  let riders = pool.riders.map((r, i) => {
-    const hit = lastFor(r.name);
-    return { ...r, pts: hit ? Math.round(hit.points) : 0, order: i };
-  });
-  // Riders on last season's UCI list but not in the pool still belong in it.
-  for (const u of last.riders) {
-    const key = riderKey(u.name);
-    if (!riders.some((r) => sameRider(riderKey(r.name), key))) {
-      riders.push({ name: u.name, team: u.team || '', pts: Math.round(u.points), wins: 0, order: 1e6 });
-    }
-  }
-  // One entry per rider: the pool can hold a longer and a shorter form of
-  // the same name ("Fredrik Dversnes" on his team, "Fredrik Dversnes Lavik"
-  // in last season's results). Keep the one with a 2027 team.
-  const kept = [];
-  for (const r of riders) {
-    const key = riderKey(r.name);
-    const twin = kept.findIndex((k) => sameRider(riderKey(k.name), key));
-    if (twin < 0) { kept.push(r); continue; }
-    if (!kept[twin].team && r.team) kept[twin] = { ...r, pts: Math.max(r.pts, kept[twin].pts) };
-  }
-  riders = kept.sort((a, b) => b.pts - a.pts || a.order - b.order);
-  return { basedOn: `${last.season} UCI points`, riders };
-}
-
 async function open(user) {
   render(app, loading('Opening the draft room'));
   try {
@@ -839,7 +822,8 @@ async function open(user) {
     }
     state.user = user;
     state.league = league;
-    leagueNav(league, user.uid, 'draft', { game: GAME });
+    if (MOCK) setNav({ segments: [], matchup: null, note: '', tabs: mainTabs('mock') });
+    else leagueNav(league, user.uid, 'draft', { game: GAME });
     state.window = IS_GT ? draftWindowState(GAME) : (IS_UCI || annualDraftOpen() ? 'open' : 'closed');
     state.players = Object.fromEntries(describeLeague(league, user.uid).players.map((p) => [p.uid, p]));
     state.draft = undefined;
@@ -873,7 +857,7 @@ async function open(user) {
 }
 
 watchUser((user) => {
-  showUser(user);
+  showUser(MOCK ? null : user);
   if (stopWatching) { stopWatching(); stopWatching = null; }
   ui = null;
   if (!leagueId) {
