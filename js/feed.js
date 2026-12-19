@@ -2,34 +2,28 @@
 import { ANNUAL_FEED, RIDER_POOL_URL, RIDER_TEAMS_URL, RACE_CALENDAR_URL, GT_FEED_URL, UCI_RANKING_URL, TRACKED_URL, UCI_LAST_SEASON_URL } from './config.js';
 import { stagesSoFar } from './gt-model.js';
 import { mergeRiderPool } from './draft-model.js';
-import { readSheets, readFirstSheet, rowsToObjects } from './xlsx.js';
-
-async function fetchBuffer(url) {
-  const response = await fetch(url, { cache: 'no-cache' });
-  if (!response.ok) {
-    const error = new Error(`HTTP ${response.status} for ${url}`);
-    error.status = response.status;
-    throw error;
-  }
-  return response.arrayBuffer();
-}
 
 let annualPromise = null;
 
-// The season's race schedule and every result so far.
-// A missing or empty results file just means no races have been scored yet.
+const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+
+// The season's results so far, as rows the scoring engine reads ({ Date,
+// 'Race Name', Stage, '1st' … '10th' }). The schedule (race tiers) comes from
+// the race calendar, so it is left empty here. No file yet = no results yet.
 export function loadAnnualFeed() {
   if (!annualPromise) {
     annualPromise = (async () => {
-      const sheets = await readSheets(await fetchBuffer(ANNUAL_FEED.config));
-      const schedule = rowsToObjects(sheets.Schedule || sheets.schedule || []);
-      let results = [];
-      try {
-        results = rowsToObjects(await readFirstSheet(await fetchBuffer(ANNUAL_FEED.results)));
-      } catch (error) {
-        if (error.status !== 404) throw error;
-      }
-      return { schedule, results, year: ANNUAL_FEED.year };
+      const response = await fetch(ANNUAL_FEED.results, { cache: 'no-cache' });
+      if (response.status === 404) return { schedule: [], results: [], year: ANNUAL_FEED.year };
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${ANNUAL_FEED.results}`);
+      const data = await response.json();
+      const results = (data.rows || []).map((row) => ({
+        Date: row.date,
+        'Race Name': row.race,
+        Stage: row.stage || '',
+        ...Object.fromEntries((row.top10 || []).slice(0, 10).map((name, i) => [PLACES[i], name])),
+      }));
+      return { schedule: [], results, year: data.year || ANNUAL_FEED.year };
     })();
     annualPromise.catch(() => { annualPromise = null; });
   }

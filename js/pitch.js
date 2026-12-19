@@ -23,7 +23,7 @@ export function deadlineCard({ label = 'Next Grand Tour', id = 'deadline-title',
       d.rows.length ? el('dl', { class: 'deadline__rows' }, d.rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])) : null);
   };
   const fallback = () => render(card, el('p', { class: 'deadline__label' }, label),
-    el('h2', { class: 'deadline__title', id }, annual ? 'Annual drafts: Jan 8 – 17' : 'Giro d’Italia: May 8 – 30'));
+    el('h2', { class: 'deadline__title', id }, annual ? 'Annual League: draft any time' : 'Giro d’Italia: May 8 – 30'));
   render(card, el('p', { class: 'deadline__label' }, label), el('p', { class: 'loading' }, 'Loading the calendar…'));
   return { card, paint, fallback };
 }

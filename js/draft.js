@@ -409,7 +409,7 @@ function paintLobby(v) {
       el('p', { class: 'card__label' }, 'Draft closed'),
       el('p', { class: 'card__text' }, IS_GT
         ? `Stage 1 has started and the draft was not finished, so this league sits out the ${CAL.short}.`
-        : 'Annual drafts locked at the end of Jan 17 and this one was not finished, so this league sits out the Annual League.'),
+        : 'Annual drafts closed after the last race of the season and this one was not finished.'),
       el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
     return;
   }
@@ -429,7 +429,7 @@ function paintLobby(v) {
   if (!IS_GT && state.window === 'closed') {
     render(ui.lobby, el('section', { class: 'card' },
       el('p', { class: 'card__label' }, 'Draft closed'),
-      el('p', { class: 'card__text' }, 'Annual drafts locked at the end of Jan 17, before the Tour Down Under, so this league sits out the Annual League. The Grand Tours each have their own draft.'),
+      el('p', { class: 'card__text' }, 'Annual drafts closed after the last race of the season. The Grand Tours each have their own draft.'),
       el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
     return;
   }

@@ -312,7 +312,7 @@ function show(league, user, annualDraft) {
       ? 'You are in. Open the draft room whenever you are both ready: 30 riders each, and every 2027 UCI point counts.'
       : playsGt
       ? `You are in. Each Grand Tour draft opens three days before stage 1, once the start list is out: ${firstGt.draftWhen} for the ${firstGt.short}.`
-      : 'You are in. Annual drafts run Jan 8 \u2013 17: agree the setup in the draft room whenever you are both ready.', { good: true }));
+      : 'You are in. Open the draft room whenever you are both ready: 30 riders each, and they score from the day after your draft starts.', { good: true }));
   }
 
   const step = el('div', { class: 'league-home__step' }, nextStepCard(league, view, null));

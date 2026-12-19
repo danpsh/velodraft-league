@@ -471,3 +471,26 @@ test('transfer windows: fewer points goes first, then one swap each in turn', as
   const created = buildDone({ transfers: null, uid: 'tan', windowId: 'giro', first: 'tan', now: 4 });
   assert.deepEqual(Object.keys(created).sort(), ['counts', 'createdAt', 'done', 'dropped', 'first', 'game', 'held', 'moves', 'updatedAt']);
 });
+
+test('a late Annual draft scores from the day after it started', async () => {
+  const { entriesFromDraft } = await import('../js/draft-model.js');
+  const { entriesWithTransfers } = await import('../js/transfer-model.js');
+  const { computeAnnual } = await import('../js/annual-engine.js');
+  const draft = {
+    startedAt: new Date(Date.UTC(2027, 2, 10, 15)), // Mar 10, mid-afternoon
+    picks: [{ name: 'Rider A', key: 'rider a', uid: 'a' }, { name: 'Rider B', key: 'rider b', uid: 'b' }],
+  };
+  const schedule = [{ race_name: 'Early', tier: 'Tier 1' }, { race_name: 'Same day', tier: 'Tier 1' }, { race_name: 'Later', tier: 'Tier 1' }];
+  const results = [
+    { Date: '2027-03-01', 'Race Name': 'Early', '1st': 'Rider A' },
+    { Date: '2027-03-10', 'Race Name': 'Same day', '1st': 'Rider A' },
+    { Date: '2027-03-11', 'Race Name': 'Later', '1st': 'Rider B', '2nd': 'Rider A' },
+  ];
+  for (const entries of [entriesFromDraft(draft), entriesWithTransfers(draft, null)]) {
+    const out = computeAnnual({ owners: ['a', 'b'], entries, schedule, results, defaultYear: 2027 });
+    assert.deepEqual(out.totals, { a: 27, b: 30 });
+  }
+  // A draft before the season loses nothing.
+  const early = computeAnnual({ owners: ['a', 'b'], entries: entriesFromDraft({ ...draft, startedAt: new Date(Date.UTC(2027, 0, 10)) }), schedule, results, defaultYear: 2027 });
+  assert.equal(early.totals.a, 87);
+});
