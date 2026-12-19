@@ -315,7 +315,8 @@ function paintStatus(v) {
         el('p', { class: 'draft-status__pick' }, 'Now do it for real'),
         el('p', { class: 'card__text' }, 'Challenge a friend: same draft room, 30 riders each, and every 2027 UCI point counts.')),
       el('div', { class: 'draft-status__turn' },
-        el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'),
+        el('a', { class: 'btn btn--primary', href: 'mock-league.html' }, 'See your league'),
+        el('a', { class: 'btn', href: 'create.html' }, 'Challenge a friend'),
         el('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, 'Mock again'))));
     return;
   }

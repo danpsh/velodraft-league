@@ -12,7 +12,7 @@ export const BOT = 'velobot';
 const BOT_NAME = 'VeloBot';
 const LEAGUE = {
   id: 'mock',
-  name: 'Mock draft',
+  name: 'You vs VeloBot',
   ownerId: 'you',
   memberIds: ['you', BOT],
   members: { you: { name: 'You', slot: 0 }, [BOT]: { name: BOT_NAME, slot: 1 } },
@@ -35,6 +35,9 @@ function notAllowed(message) {
 
 function changed(next) {
   draft = { ...draft, ...next };
+  // Kept for this tab only, so the mock league page (mock-league.html) can
+  // show the finished draft. Closing the tab forgets it.
+  try { sessionStorage.setItem('vdMockDraft', JSON.stringify(draft)); } catch { /* private mode */ }
   listeners.forEach((fn) => fn(copy(draft)));
   botTurn();
 }
@@ -80,6 +83,12 @@ function botTurn() {
 
 export async function getLeague() {
   return copy(LEAGUE);
+}
+
+// The mock league page reads the draft made in this tab; the draft room
+// itself always starts fresh.
+export async function getDraft() {
+  try { return JSON.parse(sessionStorage.getItem('vdMockDraft') || 'null'); } catch { return null; }
 }
 
 export function watchDraft(leagueId, gameId, onChange) {
