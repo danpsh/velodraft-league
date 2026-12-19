@@ -222,6 +222,7 @@ export function mainTabs(current, { signedIn = false } = {}) {
   return [
     signedIn ? { label: 'Your leagues', href: 'index.html', active: current === 'leagues' } : { label: 'Home', href: 'index.html', active: current === 'home' },
     { label: 'LRCP', href: 'lrcp.html', active: current === 'lrcp' },
+    { label: 'Mock draft', href: 'mock.html', active: current === 'mock' },
     { label: 'Rules', href: 'rules.html', active: current === 'rules' },
   ].filter(Boolean);
 }

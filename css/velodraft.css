@@ -922,6 +922,10 @@ a.match-chip:hover { border-color: var(--ink); }
 .rider-row--custom .rider-row__meta { font-family: var(--body); font-size: 12px; letter-spacing: 0; }
 
 .roster-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 520px) {
+  /* Phones: one roster under the other, so long names fit on one line. */
+  .roster-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+}
 
 .roster__head {
   display: flex;

@@ -57,8 +57,8 @@ function welcome() {
         el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, all season long.'),
         el('div', { class: 'home-actions' },
           signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
-          el('a', { class: 'btn btn--big', href: 'join.html' }, 'Join with a code')),
-        el('p', { class: 'home-note' }, 'Sign in with Google. ', el('a', { href: 'lrcp.html' }, 'Or follow LRCP’s league first.'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
+          el('a', { class: 'btn btn--big', href: 'mock.html' }, 'Try a mock draft')),
+        el('p', { class: 'home-note' }, 'Sign in with Google. The mock draft needs no account. ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
         src: 'assets/photos/dolomites-2000.jpg',
