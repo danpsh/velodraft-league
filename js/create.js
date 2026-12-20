@@ -17,7 +17,7 @@ function heading() {
     el('div', {},
       el('p', { class: 'eyebrow' }, `${SEASON} season · 1-on-1`),
       el('h1', { class: 'title' }, 'Challenge a friend'),
-      el('p', { class: 'lede' }, 'Draft 30 riders each and score every UCI point of 2027. Pick your name, then send your friend the invite link.')));
+      el('p', { class: 'lede' }, 'Pick a game, choose your name, then send your friend the invite link. Start with the UCI Points League: 30 riders each, every 2027 UCI point counts.')));
 }
 
 // When each competition runs or drafts, for its card.
