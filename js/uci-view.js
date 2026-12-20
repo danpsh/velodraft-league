@@ -69,7 +69,11 @@ function gapChart(s, players) {
 
 // Before the season, each rider's line shows last season's UCI points. Each
 // row shows the draft round (two picks a round, one each) and the overall pick.
-function roster(p, s, { you = null, last = null } = {}) {
+// The name a rider is shown under: the UCI ranking's (ProCyclingStats') form
+// when he is linked, so "Isaac del Toro Romero" reads "Isaac Del Toro".
+const shownName = (r, names) => r.as || (names && names.get(r.pick)) || r.name;
+
+function roster(p, s, { you = null, last = null, names = null } = {}) {
   const riders = s.rosters[p.uid];
   const started = !!s.updated;
   return el('section', { class: 'card' },
@@ -81,7 +85,7 @@ function roster(p, s, { you = null, last = null } = {}) {
         el('span', { class: 'uci-roster__round' }, `Rd ${Math.ceil(r.pick / 2)}`),
         el('span', { class: 'uci-roster__overall' }, `#${r.pick}`)),
       el('span', { class: 'uci-roster__main' },
-        el('span', { class: 'uci-roster__name' }, r.name),
+        el('span', { class: 'uci-roster__name', title: r.name }, shownName(r, names)),
         el('span', { class: 'uci-roster__team' }, started
           ? (r.linked ? (r.team || '') : 'No UCI points yet')
           : (last && last.get(r.pick) != null ? `${last.season}: ${fmtPoints(Math.round(last.get(r.pick)))} pts` : ''))),
@@ -113,7 +117,7 @@ function topScorers(s, players) {
     el('ol', { class: 'uci-roster' }, s.top.map((r, i) => el('li', { class: 'uci-roster__row' },
       el('span', { class: 'uci-roster__pick' }, String(i + 1)),
       el('span', { class: 'uci-roster__main' },
-        el('span', { class: 'uci-roster__name' }, dot(byUid[r.uid]), r.name),
+        el('span', { class: 'uci-roster__name' }, dot(byUid[r.uid]), shownName(r)),
         el('span', { class: 'uci-roster__team' }, `${byUid[r.uid].name} · Rd ${Math.ceil(r.pick / 2)} · #${r.pick}`)),
       el('span', { class: 'uci-roster__pts', title: fmtPoints(r.points) }, fmtPoints(Math.round(r.points)))))));
 }
@@ -123,10 +127,13 @@ export function uciDashboard({ players, picks, ranking, you = null, lastSeason =
   const s = scoreUci({ players, picks, ranking });
   // Last season's points by pick number, shown until this season's start.
   let last = null;
+  let names = null;
   if (lastSeason && !s.updated) {
     const old = scoreUci({ players, picks, ranking: { ...lastSeason, dates: [] } });
-    last = new Map(Object.values(old.rosters).flat().filter((r) => r.linked).map((r) => [r.pick, r.points]));
+    const linked = Object.values(old.rosters).flat().filter((r) => r.linked);
+    last = new Map(linked.map((r) => [r.pick, r.points]));
     last.season = lastSeason.season;
+    names = new Map(linked.filter((r) => r.as).map((r) => [r.pick, r.as]));
   }
   const how = el('section', { class: 'card uci-how' },
     el('p', { class: 'card__label' }, 'How it scores'),
@@ -137,6 +144,6 @@ export function uciDashboard({ players, picks, ranking, you = null, lastSeason =
   // anyone has scored.
   return el('div', { class: 'stack uci-dash' },
     scoreboard(s, players, { you }),
-    rosterPair(players, s, { you, last }),
+    rosterPair(players, s, { you, last, names }),
     top ? el('div', { class: 'dash-grid' }, top, how) : how);
 }

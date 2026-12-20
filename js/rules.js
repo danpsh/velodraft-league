@@ -62,8 +62,10 @@ function fillRaceColumns(races) {
   render(raceColumns, Object.keys(TIER_POINTS).map((tier) => {
     const list = races.filter((r) => r.tier === tier).sort((a, b) => a.start.localeCompare(b.start));
     const pts = ANNUAL_TIER[tier];
-    return el('div', { class: 'race-col' },
-      el('div', { class: 'race-col__head' },
+    // On a phone the three columns stack, so Tier 2 and 3 start folded.
+    const folded = tier !== 'Tier 1' && matchMedia('(max-width: 860px)').matches;
+    return el('details', { class: 'race-col', open: !folded },
+      el('summary', { class: 'race-col__head' },
         el('h3', { class: 'race-col__tier' }, tier),
         el('span', { class: 'race-col__count' }, `${list.length} races`)),
       el('p', { class: 'race-col__pts' }, `Top 10 score: ${Object.values(pts).join(' · ')}`),
