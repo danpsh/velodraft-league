@@ -32,19 +32,19 @@ function once(load) {
 const calendarOnce = once(loadRaceCalendar);
 const feedOnce = once(loadAnnualFeed);
 
-// ----- Signed out: the pitch -----
+// ----- The pitch: signed out, or signed in on the Home tab (index.html?home) -----
 
-function welcome() {
+function welcome(user = null) {
   const problems = el('div', { class: 'home-wrap' });
   const onError = (message) => render(problems, notice(message));
 
   app.classList.add('page--bleed');
   setNav({
     segments: [],
-    tabs: mainTabs('home', { signedIn: false }),
+    tabs: mainTabs('home', { signedIn: !!user }),
     matchup: null,
   });
-  setHeaderAction(signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
+  setHeaderAction(user ? null : signInButton({ label: 'Sign in', kind: 'btn--primary btn--small', onError }));
 
   return [
     problems,
@@ -57,9 +57,15 @@ function welcome() {
           el('span', { class: 'home-title__mark' }, 'Win the season.')),
         el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, all season long.'),
         el('div', { class: 'home-actions' },
-          signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
-          el('a', { class: 'btn btn--big', href: 'mock.html' }, 'Try a mock draft')),
-        el('p', { class: 'home-note' }, 'Sign in with Google. The mock draft needs no account. ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
+          user
+            ? el('a', { class: 'btn btn--primary btn--big', href: 'create.html' }, 'Challenge a friend')
+            : signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
+          user
+            ? el('a', { class: 'btn btn--big', href: 'index.html' }, 'Your leagues')
+            : el('a', { class: 'btn btn--big', href: 'mock.html' }, 'Try a mock draft')),
+        user
+          ? el('p', { class: 'home-note' }, el('a', { href: 'mock.html' }, 'Try a mock draft.'), ' ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.'))
+          : el('p', { class: 'home-note' }, 'Sign in with Google. The mock draft needs no account. ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
         src: 'assets/photos/dolomites-2000.jpg',
@@ -292,6 +298,11 @@ async function showLeagues(user) {
 watchUser((user) => {
   showUser(user);
   if (!user) { stops.forEach((stop) => stop()); stops = []; setYourMove(0); }
-  if (user) showLeagues(user);
-  else render(app, welcome());
+  // Signed in, the page opens on your leagues; the Home tab (?home) shows the
+  // same front page visitors see.
+  if (user && !new URLSearchParams(location.search).has('home')) showLeagues(user);
+  else {
+    document.body.classList.remove('home-dark');
+    render(app, welcome(user));
+  }
 });

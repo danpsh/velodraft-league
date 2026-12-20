@@ -220,7 +220,8 @@ export function setNav(next = {}) {
 // (Dec 2026): the site leads with the UCI Points League and LRCP's league.
 export function mainTabs(current, { signedIn = false } = {}) {
   return [
-    signedIn ? { label: 'Your leagues', href: 'index.html', active: current === 'leagues' } : { label: 'Home', href: 'index.html', active: current === 'home' },
+    { label: 'Home', href: signedIn ? 'index.html?home' : 'index.html', active: current === 'home' },
+    signedIn ? { label: 'Leagues', href: 'index.html', active: current === 'leagues' } : null,
     { label: 'LRCP', href: 'lrcp.html', active: current === 'lrcp' },
     { label: 'Mock draft', href: 'mock.html', active: current === 'mock' },
     { label: 'Rules', href: 'rules.html', active: current === 'rules' },
