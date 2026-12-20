@@ -2390,7 +2390,15 @@ a.gt-league__name::after { content: " →"; }
 .race-col__head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
 .race-col__tier { margin: 0; font-family: var(--display); font-size: 20px; text-transform: uppercase; }
 .race-col__count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.race-col__pts { margin: 8px 0 6px; font-family: var(--mono); font-size: 11px; color: var(--muted-2); }
+.race-col__pts { margin: 10px 0 8px; }
+.race-col__pts-label { margin: 0 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); }
+/* Points for 1st to 10th: five to a row, place above points. */
+.pts-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.pts-strip__cell { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 6px; background: var(--tint); }
+.pts-strip__cell:first-child { background: var(--yellow); }
+.pts-strip__place { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.pts-strip__cell:first-child .pts-strip__place { color: var(--ink); }
+.pts-strip__pts { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--ink); }
 .race-col__list { list-style: none; margin: 0; padding: 0; }
 .race-col__race { display: grid; gap: 1px; padding: 6px 0; border-top: 1px solid var(--line); }
 .race-col__race:first-child { border-top: 0; }

@@ -68,7 +68,11 @@ function fillRaceColumns(races) {
       el('summary', { class: 'race-col__head' },
         el('h3', { class: 'race-col__tier' }, tier),
         el('span', { class: 'race-col__count' }, `${list.length} races`)),
-      el('p', { class: 'race-col__pts' }, `Top 10 score: ${Object.values(pts).join(' · ')}`),
+      el('div', { class: 'race-col__pts' },
+        el('p', { class: 'race-col__pts-label' }, 'Points by place'),
+        el('ol', { class: 'pts-strip' }, Object.values(pts).map((p, i) => el('li', { class: 'pts-strip__cell' },
+          el('span', { class: 'pts-strip__place' }, PLACES[i]),
+          el('span', { class: 'pts-strip__pts' }, String(p)))))),
       el('ol', { class: 'race-col__list' }, list.map((r) => el('li', { class: 'race-col__race' },
         el('span', { class: 'race-col__name' }, shortName(r)),
         el('span', { class: 'race-col__when' }, `${dateRange(r.start, r.end)}${r.kind === 'stage' ? ' · stages' : ''}`)))));
