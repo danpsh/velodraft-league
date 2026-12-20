@@ -36,7 +36,7 @@ function rulesBand() {
       rule('Updated weekly', 'Points are refreshed once a week, starting the day after the Tour Down Under begins on Jan 19, until the season ends.'),
       rule('Join any time', 'Every 2027 point counts whenever you draft, so a league started in June still scores from January.'),
       rule('Undo, only together', 'A pick is final once confirmed. Undo the last pick only if your friend agrees.'),
-      rule('Private', 'Only the two of you can see your league. LRCP’s league is the one public league on the site.'))));
+      rule('Private', 'Only the two of you can see your league. The fan tracker of the LRCP draft is the only public page.'))));
 }
 
 export function uciCover({ rules = false } = {}) {
@@ -51,9 +51,9 @@ export function uciCover({ rules = false } = {}) {
     rules ? rulesBand() : null,
     band('lrcp', 'stone', el('div', { class: 'home-wrap' },
       el('div', { class: 'home-head' },
-        el('h2', { class: 'home-h2' }, 'Play along with LRCP'),
+        el('h2', { class: 'home-h2' }, 'Play along at home'),
         el('a', { class: 'home-head__aside', href: 'lrcp.html' }, 'See their rosters →')),
-      el('p', { class: 'home-text' }, 'Patrick and Benji drafted their 2027 teams on the LRCP stream: 30 riders each, every UCI point counts. Follow their league here all season, then draft your own against a friend, the same way.'))),
+      el('p', { class: 'home-text' }, 'Patrick and Benji drafted their 2027 teams on the LRCP stream: 30 riders each, every UCI point counts. Follow both squads on our unofficial fan tracker all season, then draft your own against a friend, the same way.'))),
     band('format', 'card', el('div', { class: 'home-wrap home-split' },
       el('div', { class: 'home-card' },
         el('div', { class: 'home-card__head' },

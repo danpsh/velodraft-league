@@ -11,7 +11,7 @@ mountShell();
 setNav({ tabs: mainTabs('lrcp'), segments: [], matchup: null });
 
 async function show(user) {
-  render(app, loading('Loading the LRCP league'));
+  render(app, loading('Loading the tracker'));
   try {
     const [league, ranking, lastSeason] = await Promise.all([loadTracked('lrcp'), loadUciRanking().catch(() => null), loadUciLastSeason().catch(() => null)]);
     const [a, b] = league.players;
@@ -20,9 +20,10 @@ async function show(user) {
     render(app,
       el('div', { class: 'page-head' },
         el('div', {},
-          el('p', { class: 'eyebrow' }, `LRCP · ${league.season} season · UCI points`),
+          el('p', { class: 'eyebrow' }, `Fan tracker · ${league.season} · UCI points`),
           el('h1', { class: 'title' }, `${a.name} vs ${b.name}`),
-          el('p', { class: 'lede' }, league.about))),
+          el('p', { class: 'lede' }, league.about),
+          el('p', { class: 'lrcp-unofficial' }, 'Unofficial: made by a fan of the show, not by Lanterne Rouge. The scores are VeloDraft’s own count.'))),
       uciDashboard({ players: league.players, picks, ranking, lastSeason }),
       el('section', { class: 'card lrcp-play' },
         el('p', { class: 'card__label' }, 'Play it yourself'),
@@ -35,7 +36,7 @@ async function show(user) {
           el('a', { class: 'btn', href: 'rules.html' }, 'How it works'))));
   } catch (error) {
     console.error(error);
-    render(app, notice('The LRCP league could not be loaded right now. Reload to try again.'));
+    render(app, notice('The tracker could not be loaded right now. Reload to try again.'));
   }
 }
 
