@@ -2335,11 +2335,11 @@ a.gt-league__name::after { content: " →"; }
 @media (max-width: 560px) {
   /* Phones: one row per game, name on the left and its line on the right,
      so the three tabs line up instead of wrapping unevenly. */
-  .rules-tabs { grid-template-columns: 1fr; gap: 6px; margin-top: 18px; }
-  .rules-tab { grid-template-columns: auto 1fr; align-items: baseline; gap: 12px; padding: 11px 14px; }
-  .rules-tab__label { font-size: 15px; white-space: nowrap; }
-  .rules-tab__line { font-size: 13px; text-align: right; }
-  .rules-tab--on { box-shadow: inset 5px 0 0 var(--yellow); padding-left: 18px; }
+  .rules-tabs { grid-template-columns: 1fr; gap: 10px; margin-top: 22px; }
+  .rules-tab { grid-template-columns: 1fr; gap: 4px; padding: 16px 18px; min-height: 76px; align-content: center; }
+  .rules-tab__label { font-size: 21px; white-space: nowrap; }
+  .rules-tab__line { font-size: 15px; }
+  .rules-tab--on { box-shadow: inset 6px 0 0 var(--yellow); padding-left: 24px; }
 }
 
 /* Home: "Pick your game" cards under the hero. */
