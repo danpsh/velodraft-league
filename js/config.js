@@ -3,7 +3,11 @@
 // data is firestore.rules and the list of authorized domains in Firebase.
 export const firebaseConfig = {
   apiKey: 'AIzaSyD_3SXnlHLdcRs2ZLjKcAhJVQRTpucOdkQ',
-  authDomain: 'velodraft-league.firebaseapp.com',
+  // Sign-in runs on our own domain: the helper pages in __/auth/ are copied
+  // from velodraft-league.firebaseapp.com/__/auth/. Phones that keep each
+  // site's storage apart (in-app browsers, Chrome tabs) lose the sign-in
+  // when it hops to firebaseapp.com.
+  authDomain: 'velodraft.app',
   projectId: 'velodraft-league',
   storageBucket: 'velodraft-league.firebasestorage.app',
   messagingSenderId: '495101461741',
