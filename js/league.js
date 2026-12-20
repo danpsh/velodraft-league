@@ -305,7 +305,7 @@ function addGameCard(league, user) {
   if (!offers.length || (league.memberIds || []).length < 2) return null;
   const problem = el('div');
   const names = { uci: 'UCI Points League', annual: 'Annual League', giro: 'Giro', tour: 'Tour', vuelta: 'Vuelta' };
-  const lines = { uci: 'Every 2027 UCI point, 30 riders each', annual: 'Stage results, 60 races, 30 riders each', giro: 'May 8 – 30', tour: 'Jul 2 – 25', vuelta: 'Sep 4 – 26' };
+  const lines = { uci: 'Every 2027 UCI point, 30 riders each', annual: 'Stage results, 60 races', giro: 'May 8 – 30', tour: 'Jul 2 – 25', vuelta: 'Sep 4 – 26' };
   return el('section', { class: 'card add-game' },
     el('p', { class: 'card__label' }, 'Add a game'),
     el('p', { class: 'card__text' }, 'Play more than one game with the same friend. Either of you can add one; you each draft for it in its own draft room.'),
