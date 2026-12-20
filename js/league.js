@@ -3,7 +3,8 @@
 // the score, the latest chat, and the season-long league if it plays one.
 import { draftWindowState } from './gt-model.js';
 import { watchUser } from './firebase.js';
-import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages, watchLeague, watchDraft } from './data.js';
+import { getLeague, deleteLeague, getDraft, getTransfers, watchMessages, watchLeague, watchDraft, addGame } from './data.js';
+import { addableGames } from './game-offer.js';
 import { loadRaceCalendar } from './feed.js';
 import { describeLeague, inviteUrl, excludedSummary, SEASON } from './league-model.js';
 import { leagueGlance, gtGlance, currentGrandTour } from './glance-model.js';
@@ -297,6 +298,36 @@ let stopChat = null;
 let stopWaiting = null;
 let stopDraft = null;
 
+// Games the league doesn't play yet. Either player can add one; Grand Tours
+// show greyed out until their drafts open.
+function addGameCard(league, user) {
+  const offers = addableGames(league);
+  if (!offers.length || (league.memberIds || []).length < 2) return null;
+  const problem = el('div');
+  const names = { uci: 'UCI Points League', annual: 'Annual League', giro: 'Giro', tour: 'Tour', vuelta: 'Vuelta' };
+  const lines = { uci: 'Every 2027 UCI point, 30 riders each', annual: 'Stage results, 60 races, 30 riders each', giro: 'May 8 – 30', tour: 'Jul 2 – 25', vuelta: 'Sep 4 – 26' };
+  return el('section', { class: 'card add-game' },
+    el('p', { class: 'card__label' }, 'Add a game'),
+    el('p', { class: 'card__text' }, 'Play more than one game with the same friend. Either of you can add one; you each draft for it in its own draft room.'),
+    problem,
+    el('ul', { class: 'add-game__list' }, offers.map(({ game, state, note }) => el('li', { class: `add-game__item${state === 'soon' ? ' add-game__item--soon' : ''}` },
+      el('span', { class: 'add-game__name' }, names[game.id] || game.name),
+      el('span', { class: 'add-game__line' }, state === 'soon' ? `${lines[game.id]} · ${note}` : lines[game.id]),
+      el('button', {
+        class: 'btn btn--small', type: 'button', disabled: state !== 'open',
+        onclick: async (event) => {
+          event.target.disabled = true;
+          try {
+            await addGame(league, game.id);
+            load(user);
+          } catch (error) {
+            event.target.disabled = false;
+            render(problem, notice(friendlyError(error) || 'Could not add that game.'));
+          }
+        },
+      }, state === 'soon' ? 'Soon' : 'Add')))));
+}
+
 function show(league, user, annualDraft) {
   const view = describeLeague(league, user.uid);
   document.title = `${league.name} · VeloDraft League`;
@@ -356,7 +387,8 @@ function show(league, user, annualDraft) {
       annualGame ? el('section', { class: 'card' },
         el('p', { class: 'card__label' }, playsGt ? 'Also: the season-long Annual League' : 'Annual League'),
         el('ul', { class: 'game-list' }, gameRow(annualGame, league, view, annualDraft))) : null,
-      excludedSummary(league) ? el('p', { class: 'field__hint' }, excludedSummary(league)) : null),
+      excludedSummary(league) ? el('p', { class: 'field__hint' }, excludedSummary(league)) : null,
+      view.isPending ? null : addGameCard(league, user)),
     el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
 
   if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());

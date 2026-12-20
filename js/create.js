@@ -1,6 +1,5 @@
 // Create a league: your name, what you'll play, then the invite link.
-import { annualDraftOpen } from './season-model.js';
-import { draftWindowState } from './gt-model.js';
+import { gameOffer } from './game-offer.js';
 import { watchUser } from './firebase.js';
 import { createLeague } from './data.js';
 import {
@@ -55,9 +54,12 @@ function form(user) {
   // A competition whose draft has closed can't be chosen any more.
   const only = OPEN_GAMES.length === 1;
   const boxes = OPEN_GAMES.map((game) => {
-    const closed = game.id === 'uci' ? false : game.id === 'annual' ? !annualDraftOpen() : draftWindowState(game.id) === 'closed';
+    // Grand Tours are greyed out until their drafts open; a league can add
+    // them later from its own page.
+    const offer = gameOffer(game.id);
+    const closed = offer.state !== 'open';
     const box = el('input', { type: 'checkbox', name: 'games', value: game.id, disabled: closed, checked: only || game.id === 'uci', hidden: only });
-    return { game, box, closed };
+    return { game, box, closed, offer };
   });
   const submit = el('button', { class: 'btn btn--primary btn--wide', type: 'submit' }, 'Create and get invite link');
   // A problem shows next to the field it is about.
@@ -74,11 +76,12 @@ function form(user) {
     el('fieldset', { class: 'fieldset', hidden: only },
       el('legend', {}, only ? 'What you’ll play' : 'What will you play?'),
       gamesProblem,
-      el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed }) =>
+      el('div', { class: 'game-cards' }, boxes.map(({ game, box, closed, offer }) =>
         el('label', { class: `game-card game-card--${game.id}${closed ? ' game-card--closed' : ''}` }, box,
           el('span', { class: 'game-card__name' }, game.id === 'annual' ? 'Annual League' : game.id === 'uci' ? 'UCI Points League' : game.short),
           closed
-            ? el('span', { class: 'game-card__when' }, 'Draft closed for 2027')
+            ? [el('span', { class: 'game-card__when' }, offer.note || 'Not open'),
+              offer.state === 'soon' ? el('span', { class: 'game-card__when' }, GAME_DATES[game.id][0]) : null]
             : GAME_DATES[game.id].map((line) => el('span', { class: 'game-card__when' }, line)))))),
     el('details', { class: 'setup-more' },
       el('summary', {}, 'League name', el('span', { class: 'setup-more__summary' }, 'optional')),
