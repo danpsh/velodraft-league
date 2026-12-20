@@ -2322,7 +2322,7 @@ a.gt-league__name::after { content: " →"; }
 /* Rules page: one tab per game (rules.html#uci, #annual, #grand-tours). */
 .rules-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
 .rules-tab {
-  display: grid; gap: 4px; padding: 12px 14px;
+  display: grid; gap: 4px; padding: 12px 14px; align-content: start;
   border: 2px solid var(--ink); border-radius: 8px; background: var(--card);
   color: var(--ink); text-decoration: none;
 }
@@ -2333,10 +2333,13 @@ a.gt-league__name::after { content: " →"; }
 .rules-tab--on:hover { background: var(--ink); }
 .rules-tab--on .rules-tab__line { color: var(--paper); opacity: .8; }
 @media (max-width: 560px) {
-  .rules-tabs { gap: 6px; }
-  .rules-tab { padding: 10px 8px; }
-  .rules-tab__label { font-size: 15px; }
-  .rules-tab__line { font-size: 11px; }
+  /* Phones: one row per game, name on the left and its line on the right,
+     so the three tabs line up instead of wrapping unevenly. */
+  .rules-tabs { grid-template-columns: 1fr; gap: 6px; margin-top: 18px; }
+  .rules-tab { grid-template-columns: auto 1fr; align-items: baseline; gap: 12px; padding: 11px 14px; }
+  .rules-tab__label { font-size: 15px; white-space: nowrap; }
+  .rules-tab__line { font-size: 13px; text-align: right; }
+  .rules-tab--on { box-shadow: inset 5px 0 0 var(--yellow); padding-left: 18px; }
 }
 
 /* Home: "Pick your game" cards under the hero. */
