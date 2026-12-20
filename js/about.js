@@ -36,7 +36,14 @@ render(app,
       el('div', { class: 'home-actions' },
         el('a', { class: 'btn btn--primary btn--big', href: 'create.html' }, 'Challenge a friend'),
         el('a', { class: 'btn btn--big', href: 'mock.html' }, 'Try a mock draft'),
-        el('a', { class: 'btn btn--big', href: 'rules.html' }, 'Read the rules')))));
+        el('a', { class: 'btn btn--big', href: 'rules.html' }, 'Read the rules')),
+      el('div', { class: 'home-head', id: 'contact', style: 'margin-top: 48px' },
+        el('h2', { class: 'home-h2' }, 'Get in touch')),
+      el('p', { class: 'home-lede' }, 'Found a bug, a wrong result or a rider who should be on the list? Have an idea? Email ',
+        el('a', { href: 'mailto:hello@velodraft.app' }, 'hello@velodraft.app'),
+        ' or find VeloDraft on X at ',
+        el('a', { href: 'https://x.com/Velo_Draft', rel: 'noopener' }, '@Velo_Draft'),
+        '.'))));
 
 watchUser((user) => {
   showUser(user);
