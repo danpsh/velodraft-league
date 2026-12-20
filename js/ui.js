@@ -330,18 +330,23 @@ export function signInCard(text) {
 //   rank | name, with the team under it | points, with a note under them | button
 // `flag` ({ kind, label }) adds a tag such as "Suspended"; `warning` is a
 // line shown under the name, e.g. before confirming a flagged pick.
-export function riderRow({ rank = '', name, team = '', pts = 0, note = '', action, flag = null, warning = '' }) {
+export function riderRow({ rank = '', name, team = '', pts = 0, note = '', action, flag = null, warning = '', onName = null, open = false, details = null }) {
+  // With onName, the name is a button that opens the rider's card (details).
+  const label = onName
+    ? el('button', { class: 'rider-row__name-btn', type: 'button', 'aria-expanded': open ? 'true' : 'false', title: 'Show his UCI points by season', onclick: onName }, name)
+    : name;
   return el('li', { class: 'rider-row' + (warning ? ' rider-row--warned' : '') },
     el('span', { class: 'rider-row__rank' }, rank === '' ? '' : String(rank)),
     el('span', { class: 'rider-row__main' },
-      el('span', { class: 'rider-row__name' }, name,
+      el('span', { class: 'rider-row__name' }, label,
         flag && flag.kind === 'suspended' ? el('span', { class: `rider-flag rider-flag--${flag.kind}` }, flag.label) : null),
       el('span', { class: 'rider-row__team' + (team ? '' : ' rider-row__team--none') }, team || 'No 2027 team listed')),
     el('span', { class: 'rider-row__pts' },
       el('span', { class: 'rider-row__num' }, pts ? Math.round(pts).toLocaleString('en-US') : '–'),
       note ? el('span', { class: 'rider-row__note' }, note) : null),
     action,
-    warning ? el('span', { class: 'rider-row__warn', role: 'alert' }, warning) : null);
+    warning ? el('span', { class: 'rider-row__warn', role: 'alert' }, warning) : null,
+    open && details ? details : null);
 }
 
 // The column labels above a riderRow list.

@@ -9,6 +9,7 @@ import {
 } from './data.js';
 import { loadRiderPool, loadGtFeed } from './feed.js';
 import { uciPool, loadRiderStatus, statusFor } from './uci-pool.js';
+import { loadUciHistory, riderHistory } from './uci-history.js';
 import { gtCalendar, draftWindowState, isGrandTour } from './gt-model.js';
 import { dateRange, annualDraftOpen } from './season-model.js';
 import { describeLeague, SEASON } from './league-model.js';
@@ -57,6 +58,8 @@ const state = {
   showAll: false,
   ptsByKey: new Map(), // rider key -> last season's points
   poolYear: '',        // the season those points are from, e.g. '2026'
+  infoFor: null,       // key of the rider whose UCI-by-season card is open
+  history: null,       // recent seasons' UCI rankings, loaded on the first tap
   statusInView: true,  // whether the big pick banner is on screen
   copiedUntil: 0,      // the nudge button says "Copied" until then
   team: '',            // team filter: '' = all teams
@@ -503,6 +506,30 @@ function paintLobby(v) {
 }
 
 
+// Tapping a rider's name opens a card with his UCI points by season; tapping
+// again closes it. The seasons load on the first tap.
+function toggleInfo(key) {
+  state.infoFor = state.infoFor === key ? null : key;
+  if (state.infoFor && !state.history) {
+    loadUciHistory().then((seasons) => { state.history = seasons; paintRiders(view()); });
+  }
+  paintRiders(view());
+}
+
+function historyCard(rider) {
+  if (!state.history) return el('div', { class: 'rider-history' }, el('p', { class: 'rider-history__note' }, 'Loading…'));
+  const rows = riderHistory(state.history, rider.name);
+  if (!rows.length) return el('div', { class: 'rider-history' }, el('p', { class: 'rider-history__note' }, 'No past seasons on file yet.'));
+  return el('div', { class: 'rider-history' },
+    el('p', { class: 'rider-history__label' }, 'UCI points by season'),
+    el('dl', { class: 'rider-history__list' }, rows.flatMap((r) => [
+      el('dt', {}, String(r.season)),
+      el('dd', {}, r.points === null
+        ? el('span', { class: 'rider-history__none' }, `Outside the top ${r.listed}`)
+        : [el('strong', {}, r.points.toLocaleString('en-US')), el('span', { class: 'rider-history__rank' }, ` pts · #${r.rank}`)]),
+    ])));
+}
+
 function paintRiders(v) {
   if (v.status !== 'live') { render(ui.riders); return; }
   pruneQueue(v);
@@ -525,6 +552,9 @@ function paintRiders(v) {
   const rows = matches.slice(0, limit).map((rider, i) => riderRow({
     rank: state.onlyShortlist ? i + 1 : rider.rank, name: rider.name, team: rider.team, pts: rider.pts,
     flag: rider.flag,
+    onName: () => toggleInfo(rider.key),
+    open: state.infoFor === rider.key,
+    details: state.infoFor === rider.key ? historyCard(rider) : null,
     // A flagged rider (suspended, or no 2027 team) says why on the first tap.
     warning: rider.flag && state.armed === rider.key ? `${rider.flag.note} Tap Confirm to draft him anyway.` : '',
     action: el('span', { class: 'rider-row__actions' },
