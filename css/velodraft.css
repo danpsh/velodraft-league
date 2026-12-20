@@ -2414,3 +2414,25 @@ a.gt-league__name::after { content: " →"; }
 .add-game__item .btn { grid-column: 2; grid-row: 1 / span 2; }
 .add-game__item--soon { opacity: .55; }
 .game-pick__card--soon { opacity: .55; border-style: dashed; }
+
+/* Mobile audit (Dec 2026) */
+@media (max-width: 420px) {
+  /* League tabs: Overview · Draft room · Dashboard · Chat fit on one row. */
+  .site-tab { padding: 11px 6px 8px; font-size: 12px; letter-spacing: 0.02em; }
+  .site-tabs__list { padding-right: 14px; }
+  /* Challenge a friend: shorter game names so the two-column cards don't wrap to three lines. */
+  .game-card__name { font-size: 16px; line-height: 1.15; }
+}
+@media (max-width: 720px) {
+  /* Draft room setup: the Send / Start button stays in reach at the bottom of
+     the screen while you choose who picks first and the order. */
+  .draft-lobby .stack { display: contents; }
+  .draft-agree { position: sticky; bottom: 10px; z-index: 5; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+}
+.race-col > summary { list-style: none; cursor: pointer; }
+.race-col > summary::-webkit-details-marker { display: none; }
+@media (max-width: 860px) {
+  .race-col__count::after { content: ' ▾'; }
+  .race-col[open] .race-col__count::after { content: ' ▴'; }
+  .race-col:not([open]) .race-col__head { border-bottom: 0; padding-bottom: 0; }
+}
