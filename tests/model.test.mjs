@@ -151,16 +151,17 @@ test('who is left out of a draft: the league\'s choice plus the draft room\'s', 
   assert.deepEqual(buildDraftList({ uid: 'u', now: 1, excluded: ['x'] }), { excluded: [], flippedBy: 'u', updatedAt: 1 });
 });
 
-test('Grand Tours are greyed out until the Giro draft opens; games can only be added', async () => {
+test('the Annual League is greyed out until Jan 8 and the Grand Tours until the Giro draft opens; games can only be added', async () => {
   const { gameOffer, addableGames, buildAddGame } = await import('../js/game-offer.js');
   const dec = Date.UTC(2026, 11, 20);
   assert.equal(gameOffer('uci', dec).state, 'open');
-  assert.equal(gameOffer('annual', dec).state, 'open');
+  assert.deepEqual(gameOffer('annual', dec), { state: 'soon', note: 'Opens Jan\u00a08' });
+  assert.equal(gameOffer('annual', Date.UTC(2027, 0, 8)).state, 'open');
   assert.deepEqual(gameOffer('giro', dec), { state: 'soon', note: 'Opens May\u00a05' });
   assert.equal(gameOffer('vuelta', Date.UTC(2027, 4, 6)).state, 'open');
   assert.equal(gameOffer('giro', Date.UTC(2027, 4, 9)).state, 'closed');
   assert.equal(gameOffer('annual', Date.UTC(2027, 9, 20)).state, 'closed');
   const league = { games: { uci: true, annual: false, giro: false, tour: false, vuelta: false } };
-  assert.deepEqual(addableGames(league, dec).map((g) => `${g.game.id}:${g.state}`), ['annual:open', 'giro:soon', 'tour:soon', 'vuelta:soon']);
+  assert.deepEqual(addableGames(league, dec).map((g) => `${g.game.id}:${g.state}`), ['annual:soon', 'giro:soon', 'tour:soon', 'vuelta:soon']);
   assert.deepEqual(buildAddGame({ games: { annual: false, giro: false, tour: false, vuelta: false } }, 'uci').games.uci, true);
 });

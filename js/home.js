@@ -75,6 +75,7 @@ function welcome() {
 function pickYourGame() {
   // The Grand Tours are greyed out until their drafts open (May 5).
   const gtOffer = gameOffer('giro');
+  const annualOffer = gameOffer('annual');
   const card = (id, tag, name, line, lead = false, soon = false) => el('a', { class: `game-pick__card${lead ? ' game-pick__card--lead' : ''}${soon ? ' game-pick__card--soon' : ''}`, href: `rules.html#${id}` },
     el('span', { class: 'game-pick__tag' }, tag),
     el('span', { class: 'game-pick__name' }, name),
@@ -87,7 +88,7 @@ function pickYourGame() {
         el('span', { class: 'home-head__aside' }, 'Play one, or all three')),
       el('div', { class: 'game-pick' },
         card('uci', 'LRCP’s format', 'UCI Points', 'Every UCI point your 30 riders earn in 2027. No add/drops. Draft any time.', true),
-        card('annual', 'The original', 'Annual League', 'Every top 10 of every stage and one-day race, 60 races. Three swaps before each Grand Tour.'),
+        card('annual', annualOffer.state === 'soon' ? `${annualOffer.note} · The original` : 'The original', 'Annual League', 'Every top 10 of every stage and one-day race, 60 races. Three swaps before each Grand Tour.', false, annualOffer.state === 'soon'),
         card('grand-tours', gtOffer.state === 'soon' ? `${gtOffer.note} · Giro · Tour · Vuelta` : 'Giro · Tour · Vuelta', 'Grand Tours', 'A fresh draft of 20 riders for each Grand Tour. Stages, GC and jerseys score.', false, gtOffer.state === 'soon'))));
 }
 

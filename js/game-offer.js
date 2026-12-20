@@ -3,12 +3,13 @@
 // check exactly what the pages show.
 //
 // - UCI Points League: always.
-// - Annual League: until its drafts close after the last race.
+// - Annual League: locked (greyed out) until Jan 8, then until its drafts
+//   close after the last race.
 // - Grand Tours: locked (greyed out) until the Giro draft opens, then each one
 //   until its own stage 1 starts.
 import { GAMES } from './league-model.js';
 import { gtCalendar, draftWindowState } from './gt-model.js';
-import { annualDraftOpen, dateRange } from './season-model.js';
+import { annualDraftOpen, dateRange, ANNUAL_DRAFT } from './season-model.js';
 
 const GT_IDS = ['giro', 'tour', 'vuelta'];
 const day = (ms) => dateRange(new Date(ms).toISOString().slice(0, 10));
@@ -21,7 +22,11 @@ export function grandToursOpen() {
 // { state: 'open' | 'soon' | 'closed', note } for one game at `now`.
 export function gameOffer(id, now = Date.now()) {
   if (id === 'uci') return { state: 'open', note: '' };
-  if (id === 'annual') return annualDraftOpen(now) ? { state: 'open', note: '' } : { state: 'closed', note: 'Draft closed for 2027' };
+  if (id === 'annual') {
+    const opens = Date.parse(`${ANNUAL_DRAFT.opens}T00:00:00Z`);
+    if (now < opens) return { state: 'soon', note: `Opens ${day(opens)}` };
+    return annualDraftOpen(now) ? { state: 'open', note: '' } : { state: 'closed', note: 'Draft closed for 2027' };
+  }
   if (GT_IDS.includes(id)) {
     if (now < grandToursOpen()) return { state: 'soon', note: `Opens ${day(grandToursOpen())}` };
     if (draftWindowState(id, now) === 'closed') return { state: 'closed', note: 'Draft closed for 2027' };

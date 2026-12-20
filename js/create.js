@@ -26,7 +26,7 @@ const GAME_DATES = {
   giro: ['May 8 – 30', 'Draft May 5 – 8'],
   tour: ['Jul 2 – 25', 'Draft Jun 29 – Jul 2'],
   vuelta: ['Sep 4 – 26', 'Draft Sep 1 – 4'],
-  annual: ['60 races · stage results', 'Draft any time'],
+  annual: ['60 races · stage results', 'Draft any time from Jan 8'],
 };
 
 // One short screen: your name, what you'll play, and (tucked away) an

@@ -168,10 +168,11 @@ export function leagueGrandTours(games, now = Date.now()) {
 }
 
 // The Annual League draft window (also described in league-model's GAMES).
-// Annual drafts are open all season: a league that drafts late scores from the
+// The Annual League opens to new leagues on Jan 8 (greyed out before that)
+// and drafts stay open all season: a league that drafts late scores from the
 // day after its draft starts (see entriesFromDraft). They close after the last
 // race, Il Lombardia on Oct 13.
-export const ANNUAL_DRAFT = { opens: '2026-12-01', closes: '2027-10-13' };
+export const ANNUAL_DRAFT = { opens: '2027-01-08', closes: '2027-10-13' };
 
 // Annual drafts close at the end of Oct 13 (00:00 UTC Oct 14), after the last
 // race. firestore.rules has the same date (annualDraftCloses).
