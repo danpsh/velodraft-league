@@ -10,6 +10,7 @@ import { computeAnnual } from './annual-engine.js';
 import { scheduleFromCalendar } from './dashboard-model.js';
 import { seasonMoment, shortName, dateRange } from './season-model.js';
 import { uciCover } from './uci-pitch.js';
+import { gameOffer } from './game-offer.js';
 import { describeDraft } from './draft-model.js';
 import {
   el, render, loading, notice, friendlyError, mountShell, showUser, signInButton,
@@ -72,7 +73,9 @@ function welcome() {
 
 // Three ways to play, UCI Points League first. Each card opens its rules tab.
 function pickYourGame() {
-  const card = (id, tag, name, line, lead = false) => el('a', { class: `game-pick__card${lead ? ' game-pick__card--lead' : ''}`, href: `rules.html#${id}` },
+  // The Grand Tours are greyed out until their drafts open (May 5).
+  const gtOffer = gameOffer('giro');
+  const card = (id, tag, name, line, lead = false, soon = false) => el('a', { class: `game-pick__card${lead ? ' game-pick__card--lead' : ''}${soon ? ' game-pick__card--soon' : ''}`, href: `rules.html#${id}` },
     el('span', { class: 'game-pick__tag' }, tag),
     el('span', { class: 'game-pick__name' }, name),
     el('span', { class: 'game-pick__line' }, line),
@@ -85,7 +88,7 @@ function pickYourGame() {
       el('div', { class: 'game-pick' },
         card('uci', 'LRCP’s format', 'UCI Points', 'Every UCI point your 30 riders earn in 2027. No add/drops. Draft any time.', true),
         card('annual', 'The original', 'Annual League', 'Every top 10 of every stage and one-day race, 60 races. Three swaps before each Grand Tour.'),
-        card('grand-tours', 'Giro · Tour · Vuelta', 'Grand Tours', 'A fresh draft of 20 riders for each Grand Tour. Stages, GC and jerseys score.'))));
+        card('grand-tours', gtOffer.state === 'soon' ? `${gtOffer.note} · Giro · Tour · Vuelta` : 'Giro · Tour · Vuelta', 'Grand Tours', 'A fresh draft of 20 riders for each Grand Tour. Stages, GC and jerseys score.', false, gtOffer.state === 'soon'))));
 }
 
 // ----- Signed in: your leagues -----

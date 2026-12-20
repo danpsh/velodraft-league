@@ -2380,3 +2380,15 @@ a.gt-league__name::after { content: " →"; }
   font-size: 13px;
   line-height: 1.4;
 }
+
+/* League page: "Add a game". Grand Tours are greyed out until their drafts open. */
+.add-game__list { list-style: none; margin: 12px 0 0; padding: 0; }
+.add-game__item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
+  padding: 10px 0; border-top: 1px solid var(--line);
+}
+.add-game__name { font-weight: 700; }
+.add-game__line { grid-column: 1; font-size: 13px; color: var(--muted); }
+.add-game__item .btn { grid-column: 2; grid-row: 1 / span 2; }
+.add-game__item--soon { opacity: .55; }
+.game-pick__card--soon { opacity: .55; border-style: dashed; }
