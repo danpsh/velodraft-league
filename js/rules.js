@@ -22,7 +22,7 @@ export const RULE_TABS = [
 ];
 
 const guide = seasonGuide();
-const guideBands = Object.fromEntries(guide.coverSections({ withDates: true }).map((node) => [node.id, node]));
+const guideBands = Object.fromEntries(guide.coverSections().map((node) => [node.id, node]));
 // The guide's section ids would clash with the UCI tab's and the tabs' own.
 guideBands['grand-tours'].id = 'gt-races';
 guideBands.format.id = 'gt-scoring';
@@ -106,7 +106,7 @@ const gtScoring = el('section', { id: 'gt-points', class: 'home-band home-band--
 
 const panels = {
   uci: uciCover({ rules: true }),
-  annual: [annualRules, annualRaces, guideBands.dates],
+  annual: [annualRules, annualRaces],
   'grand-tours': [gtRules, gtScoring, guideBands['grand-tours']],
 };
 const panelNodes = Object.fromEntries(Object.entries(panels).map(([id, nodes]) => [id,
