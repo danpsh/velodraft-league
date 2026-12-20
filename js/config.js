@@ -44,3 +44,6 @@ export const UCI_RANKING_URL = 'data/uci-2027.json';
 export const TRACKED_URL = (id) => `data/tracked/${id}-2027.json`;
 // Last season's UCI points (top 300), used to sort the UCI draft room.
 export const UCI_LAST_SEASON_URL = 'data/uci-2026.json';
+// Recent seasons' UCI points, shown when you tap a rider in the draft room.
+// Same format as uci-2026.json; a season whose file is missing is skipped.
+export const UCI_HISTORY_URLS = ['data/uci-2026.json', 'data/uci-2025.json', 'data/uci-2024.json'];

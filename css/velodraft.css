@@ -2436,3 +2436,25 @@ a.gt-league__name::after { content: " →"; }
   .race-col[open] .race-col__count::after { content: ' ▴'; }
   .race-col:not([open]) .race-col__head { border-bottom: 0; padding-bottom: 0; }
 }
+
+/* Draft room: tap a rider's name for his UCI points by season. */
+.rider-row__name-btn {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0;
+  text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.rider-row__name-btn:hover, .rider-row__name-btn[aria-expanded="true"] { text-decoration-style: solid; }
+.rider-history {
+  grid-column: 2 / -1;
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--ink);
+  background: var(--tint);
+}
+.rider-history__label { margin: 0 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rider-history__list { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.rider-history__list dt { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.rider-history__list dd { margin: 0; font-family: var(--mono); font-size: 13px; }
+.rider-history__rank, .rider-history__none, .rider-history__note { color: var(--muted); }
+.rider-history__note { margin: 0; font-size: 13px; }
+@media (max-width: 420px) { .rider-history { grid-column: 1 / -1; } }
