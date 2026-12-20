@@ -111,3 +111,21 @@ test('there are no transfers in the UCI Points League', async () => {
 });
 
 function assert(ok) { if (!ok) throw new Error('assertion failed'); }
+
+test('either player can add a game to an active league, but never turn one off', async () => {
+  const { buildAddGame } = await import('../js/game-offer.js');
+  await activeLeague(UCI_ONLY);
+  const league = { id: 'L1', games: UCI_ONLY };
+  await assertSucceeds(updateDoc(doc(dbFor('tan'), 'leagues', 'L1'), buildAddGame(league, 'giro')));
+  await assertSucceeds(updateDoc(doc(dbFor('dan'), 'leagues', 'L1'), { games: { ...UCI_ONLY, giro: true, annual: true } }));
+  // Turning a game off, or a non-player adding one, is refused.
+  await assertFails(updateDoc(doc(dbFor('dan'), 'leagues', 'L1'), { games: { ...UCI_ONLY, uci: false, giro: true, annual: true } }));
+  await assertFails(updateDoc(doc(dbFor('eve'), 'leagues', 'L1'), { games: { ...UCI_ONLY, giro: true, annual: true, tour: true } }));
+  // Only the games can change this way.
+  await assertFails(updateDoc(doc(dbFor('dan'), 'leagues', 'L1'), { games: { ...UCI_ONLY, giro: true, annual: true, tour: true }, name: 'Renamed' }));
+});
+
+test('a league still waiting for the friend cannot add games', async () => {
+  await assertSucceeds(create(dbFor('dan'), ['uci']));
+  await assertFails(updateDoc(doc(dbFor('dan'), 'leagues', 'L1'), { games: { ...UCI_ONLY, annual: true } }));
+});

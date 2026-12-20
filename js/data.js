@@ -4,6 +4,7 @@ import {
   onSnapshot, runTransaction, serverTimestamp, arrayUnion, addDoc, deleteDoc, orderBy, limit,
 } from './firebase.js';
 import { cleanMessage, MESSAGE_LIMIT } from './chat-model.js';
+import { buildAddGame } from './game-offer.js';
 import { buildLeague, buildInvite, buildJoin, newInviteCode, leagueTitle } from './league-model.js';
 import { swapProblem, buildSwap, buildDone, windowTurn, openWindow } from './transfer-model.js';
 import {
@@ -69,6 +70,11 @@ export function watchLeague(leagueId, onChange, onError) {
 }
 
 // The public preview behind an invite link, or null if the code is unknown.
+// Turns on a game the league doesn't play yet (either player can).
+export async function addGame(league, gameId) {
+  await updateDoc(doc(db, 'leagues', league.id), buildAddGame(league, gameId));
+}
+
 export async function getInvite(code) {
   const snapshot = await getDoc(doc(db, 'invites', code));
   return snapshot.exists() ? { code: snapshot.id, ...snapshot.data() } : null;

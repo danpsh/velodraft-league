@@ -179,6 +179,20 @@ service cloud.firestore {
         && request.resource.data.joinedWith == resource.data.inviteCode
         && request.resource.data.joinedAt == request.time;
 
+      // Add a game: either player in an active league can turn on a
+      // competition the league doesn't play yet (e.g. the Grand Tours once
+      // their drafts open). Games are only ever turned on, never off.
+      function turnedOn(key) {
+        return !(key in request.resource.data.games.diff(resource.data.games).affectedKeys())
+          || request.resource.data.games[key] == true;
+      }
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIds
+        && resource.data.memberIds.size() == 2
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['games'])
+        && validGames(request.resource.data.games)
+        && turnedOn('annual') && turnedOn('giro') && turnedOn('tour') && turnedOn('vuelta') && turnedOn('uci');
+
       // Delete: the owner can remove a league nobody has joined yet.
       allow delete: if signedIn()
         && resource.data.ownerId == request.auth.uid
