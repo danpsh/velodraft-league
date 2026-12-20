@@ -79,6 +79,33 @@ function botTurn() {
   }
 }
 
+// Finishes the mock draft at once: every pick left, in the pick order. Your
+// picks come from `preferKeys` (your starred riders, in order) first, then the
+// best rider left; VeloBot picks as it always does. Nothing is saved.
+async function autoFinish(preferKeys = []) {
+  if (!draft || draft.status !== 'live' || draft.undo) return;
+  clearTimeout(botTimer);
+  const pool = (await uciPool()).riders;
+  const byKey = new Map(pool.map((r) => [riderKey(r.name), r]));
+  let d = { ...draft };
+  for (let guard = 0; d.status === 'live' && guard < 200; guard += 1) {
+    const uid = describeDraft(d, LEAGUE, 'you').onClock;
+    const ok = (r) => r && !pickProblem(d, LEAGUE, uid, { name: r.name });
+    let choice = null;
+    if (uid === 'you') choice = preferKeys.map((k) => byKey.get(k)).find(ok) || pool.find((r) => !r.flag && ok(r));
+    else {
+      const options = pool.filter((r) => !r.flag && ok(r)).slice(0, 3);
+      const roll = Math.random();
+      choice = options[roll < 0.7 ? 0 : roll < 0.9 ? 1 : 2] || options[0];
+    }
+    if (!choice) break;
+    d = { ...d, ...buildPick(d, { uid, rider: { name: choice.name }, now: now() }) };
+  }
+  draft = d;
+  changed({});
+}
+if (typeof window !== 'undefined') window.vdMockAutoFinish = autoFinish;
+
 // ----- What the draft room calls -----
 
 export async function getLeague() {

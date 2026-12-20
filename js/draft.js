@@ -306,7 +306,17 @@ function paintStatus(v) {
           : (v.myTurn
             ? el('span', { class: 'status status--pending' }, 'Your pick')
             : el('span', { class: 'draft-status__waiting' }, `Waiting for ${nameOf(v.onClock)}`)),
-        !v.undo && !v.myTurn ? nudgeButton('pick', v) : null),
+        !v.undo && !v.myTurn ? nudgeButton('pick', v) : null,
+        // The mock draft can be finished in one go: your starred riders first,
+        // then the best left on last season's points.
+        MOCK && !v.undo && typeof window.vdMockAutoFinish === 'function'
+          ? el('button', {
+            class: 'btn btn--small', type: 'button', disabled: state.busy,
+            onclick: async () => {
+              state.busy = true; paint();
+              try { await window.vdMockAutoFinish(state.queue); } finally { state.busy = false; paint(); }
+            },
+          }, 'Auto-finish') : null),
       el('div', { class: 'draft-status__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(v.total), 'aria-valuenow': String(v.made) },
         el('span', { style: `width:${(v.made / v.total) * 100}%` })),
       v.made + 1 < v.total ? el('p', { class: 'draft-status__next' }, `Next: ${nextTurns(v)}`) : null));
