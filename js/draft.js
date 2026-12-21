@@ -70,6 +70,9 @@ const state = {
   // The setup being chosen before it is first sent: who picks first, the
   // pick order and who is left out. Once sent, the draft holds it.
   setup: { firstUid: MOCK ? 'you' : null, order: DEFAULT_ORDER, excluded: [] },
+  // The mock draft opens on one "Draft now" button; the setup choices show
+  // only if the player asks to change them.
+  mockSetupOpen: false,
 };
 
 // Your queue lives in this browser only, per league: a light convenience,
@@ -461,6 +464,19 @@ function paintLobby(v) {
       el('p', { class: 'card__label' }, 'Waiting for the start list'),
       el('p', { class: 'card__text' }, `The ${CAL.short} draft opens as soon as the start list is published. Check back soon: it closes when stage 1 starts on ${dateRange(CAL.start)}.`),
       el('a', { class: 'btn', href: leagueHref }, 'Back to the league')));
+    return;
+  }
+
+  // The mock draft starts in one tap: you pick first, snake order, nobody
+  // left out. The setup is there for anyone who wants to change it.
+  if (v.status === 'none' && MOCK && !state.mockSetupOpen) {
+    render(ui.lobby, el('section', { class: 'card draft-agree--mine draft-quick' },
+      el('p', { class: 'card__label' }, 'Mock draft'),
+      el('h2', { class: 'card__title' }, `You against ${friend}`),
+      el('p', { class: 'card__text' }, `${each} riders each, sorted by last season's UCI points. You pick first in a snake draft. Free, no account, nothing saved.`),
+      el('div', { class: 'form-actions draft-quick__actions' },
+        el('button', { class: 'btn btn--primary btn--big', type: 'button', disabled: state.busy, onclick: () => sendSetup() }, 'Draft now'),
+        el('button', { class: 'btn', type: 'button', disabled: state.busy, onclick: () => { state.mockSetupOpen = true; paint(); } }, 'Change the setup'))));
     return;
   }
 
