@@ -1601,7 +1601,8 @@ html { scroll-padding-top: calc(var(--header-h, 110px) + 12px); }
   /* Phones: the competition switch goes, and the tabs stay on one row that
      scrolls sideways, with a fade at the right edge to show there is more. */
   .seg { display: none; }
-  .site-tabs__list { flex-wrap: nowrap; overflow-x: auto; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 20px; }
+  .site-tabs__list { flex-wrap: nowrap; overflow-x: auto; padding-right: 20px; }
+  .site-tabs__list--more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .site-tab { padding: 11px 9px 8px; }
   .site-tabs__row { padding: 0 8px; }
   .site-tabs__note { display: none; }
@@ -2067,7 +2068,7 @@ a.gt-league__name:hover { text-decoration: underline; }
 .home-h3 { margin: 0 0 10px; font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; }
 
 /* Grand Tour dashboard (gt.html) */
-.score__stats.gt-parts { margin-top: 4px; opacity: .85; }
+.score__stats.gt-parts { margin-top: 4px; }
 .race-row__sum--flat { cursor: default; }
 .race-row__sum--flat:hover { background: none; }
 .race-row__tier .dot { display: inline-block; margin-right: 5px; vertical-align: -1px; }
@@ -2195,7 +2196,8 @@ a.gt-league__name:hover { text-decoration: underline; }
 .turn-card .btn { margin-top: 6px; }
 
 /* A competition whose 2027 draft has closed can't be chosen. */
-.game-card--closed { opacity: .5; cursor: not-allowed; }
+.game-card--closed { background: transparent; border-color: var(--line-2); cursor: not-allowed; }
+.game-card--closed .game-card__name, .game-card--closed .game-card__when { color: var(--soft); }
 
 /* A rider ProCyclingStats lists as out of the race (DNF, DNS…). */
 .swap-list__out { margin-left: 6px; font: 600 12px/1 var(--mono, monospace); color: var(--red, #cf2e2e); text-transform: uppercase; }
@@ -2321,7 +2323,9 @@ a.gt-league__name::after { content: " →"; }
 .invite-actions { margin-top: 10px; } .invite-actions .btn { flex: 1; }
 
 .site-footer__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
-.site-footer__note { letter-spacing: 0; text-transform: none; opacity: .8; }
+.site-footer__note { letter-spacing: 0; text-transform: none; flex-basis: 100%; }
+.site-footer__links { display: inline-flex; gap: 20px; white-space: nowrap; }
+.site-footer__links a { padding: 4px 0; }
 
 /* Rules page: one tab per game (rules.html#uci, #annual, #grand-tours). */
 .rules-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
@@ -2400,7 +2404,7 @@ a.gt-league__name::after { content: " →"; }
 .pts-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .pts-strip__cell { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 6px; background: var(--tint); }
 .pts-strip__cell:first-child { background: var(--yellow); }
-.pts-strip__place { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.pts-strip__place { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .pts-strip__cell:first-child .pts-strip__place { color: var(--ink); }
 .pts-strip__pts { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--ink); }
 .race-col__list { list-style: none; margin: 0; padding: 0; }
@@ -2427,8 +2431,10 @@ a.gt-league__name::after { content: " →"; }
 .add-game__name { font-weight: 700; }
 .add-game__line { grid-column: 1; font-size: 13px; color: var(--muted); }
 .add-game__item .btn { grid-column: 2; grid-row: 1 / span 2; }
-.add-game__item--soon { opacity: .55; }
-.game-pick__card--soon { opacity: .55; border-style: dashed; }
+.add-game__item--soon .add-game__name, .add-game__item--soon .add-game__line { color: var(--soft); }
+.add-game__item--soon .btn[disabled] { opacity: 1; color: var(--soft); border-color: var(--line-2); background: transparent; box-shadow: none; }
+.game-pick__card--soon { background: transparent; border-style: dashed; border-color: var(--soft); }
+.game-pick__card--soon, .game-pick__card--soon * { color: var(--soft); }
 
 /* Mobile audit (Dec 2026) */
 @media (max-width: 420px) {
@@ -2476,3 +2482,38 @@ a.gt-league__name::after { content: " →"; }
 
 /* LRCP tracker: says plainly it isn't the show's own. */
 .lrcp-unofficial { margin: 10px 0 0; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+/* ---------- Phones (second mobile pass, Dec 21 2026) ---------- */
+
+.home-h2, .how-step__title, .uci-rule__title { line-height: 1.15; }
+.draft-agree--mine .card__label { color: var(--ink); }
+.draft-status__pick + .card__text { margin-top: 6px; }
+
+/* The gap chart early in the season: the line stops on the left, so its
+   number goes to the right of the line, clear of the labels. */
+.gap__end--early { transform: translate(8px, -50%); }
+.gap__plot { margin: 26px 0 22px; }
+.gap__side--top { top: -22px; }
+.gap__side--bottom { bottom: -20px; }
+
+@media (max-width: 720px) {
+  /* The live draft room: the banner already says which draft this is, so the
+     heading goes and more riders fit on the first screen. */
+  .page-head--live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .draft-panel--riders > .card__label { display: none; }
+  .rider-head__pts { justify-self: end; }
+  .rider-row__name-btn { padding: 6px 0 2px; }
+
+  /* The Start / Send button pinned under the setup covers less of it. */
+  .draft-agree { padding: 12px 16px; }
+  .draft-agree > .card__label { display: none; }
+  .draft-agree > .card__text { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
+  .draft-agree > .btn { width: 100%; min-height: 46px; }
+
+  .home-head { gap: 4px 12px; }
+  .home-head__aside:not(a) { min-height: 0; }
+  .race-col > summary { min-height: 44px; align-items: center; }
+  .site-tab__badge-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .back-link { display: inline-block; padding: 10px 0; }
+  .site-footer__links a { padding: 10px 0; }
+}

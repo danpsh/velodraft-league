@@ -104,7 +104,7 @@ function gapChart(data, players) {
   plot.append(
     el('span', { class: 'gap__side gap__side--top' }, `${a.name} ahead`),
     el('span', { class: 'gap__side gap__side--bottom' }, `${b.name} ahead`),
-    el('span', { class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}`, style: `left:${(x(last.stage) / W) * 100}%;top:${(y(last.gap) / H) * 100}%` },
+    el('span', { class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}${x(last.stage) < W * 0.55 ? ' gap__end--early' : ''}`, style: `left:${(x(last.stage) / W) * 100}%;top:${(y(last.gap) / H) * 100}%` },
       last.gap === 0 ? 'Level' : `+${Math.abs(last.gap)}`));
   const ticks = points.filter((p) => p.stage === first || p.stage % 5 === 0 || p.stage === lastStage)
     // Labels closer than 8% of the width would overlap on a phone: keep the

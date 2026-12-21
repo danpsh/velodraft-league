@@ -288,6 +288,7 @@ function turnText(v) {
 // whose turn it is stays in view while browsing the rider list.
 function paintTurnbar(v) {
   const live = v.status === 'live';
+  ui.head.classList.toggle('page-head--live', live);
   ui.turnbar.classList.toggle('turnbar--shown', live && !state.statusInView);
   ui.turnbar.classList.toggle('turnbar--mine', live && v.canPick);
   if (!live) { render(ui.turnbar); return; }
@@ -484,7 +485,7 @@ function paintLobby(v) {
   if (v.status === 'none' && MOCK) {
     action = el('section', { class: 'card draft-agree draft-agree--mine' },
       el('p', { class: 'card__label' }, 'Mock draft'),
-      el('p', { class: 'card__text' }, `You against ${friend}, 30 riders each. Choose who picks first and the order, then start. Nothing is saved: reload to start over.`),
+      el('p', { class: 'card__text' }, 'Choose who picks first and the order, then start.'),
       el('button', { class: 'btn btn--primary', type: 'button', disabled: state.busy, onclick: () => sendSetup() }, 'Start the mock draft'));
   } else if (v.status === 'none') {
     action = el('section', { class: 'card draft-agree' },
@@ -843,13 +844,11 @@ function build() {
   ui = { problems, status, undo, lobby, search, teamFilter, shortToggle, riders, rosters, log, board, tabs, turnbar, boardPanel, boardHead, boardGrid, bigButton };
   state.queue = loadQueue();
 
-  render(app,
-    problems,
-    el('div', { class: 'page-head' },
+  ui.head = el('div', { class: 'page-head' },
       el('div', {},
         el('p', { class: 'eyebrow' }, `${state.league.season || SEASON} ${GAME_NAME} · ${state.league.name}`),
-        el('h1', { class: 'title' }, 'Draft room'))),
-    status, undo, lobby, board, turnbar);
+        el('h1', { class: 'title' }, 'Draft room')));
+  render(app, problems, ui.head, status, undo, lobby, board, turnbar);
 
   // Show the pinned bar only once the big banner has scrolled out of view.
   if (typeof IntersectionObserver === 'function') {
