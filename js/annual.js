@@ -122,7 +122,7 @@ function gapChart(gap, players, range) {
     el('span', { class: 'gap__side gap__side--top' }, `${a.name} ahead`),
     el('span', { class: 'gap__side gap__side--bottom' }, `${b.name} ahead`),
     el('span', {
-      class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}`,
+      class: `gap__end gap__end--${last.gap >= 0 ? 0 : 1}${x(last.date) < W * 0.55 ? ' gap__end--early' : ''}`,
       style: `left:${(x(last.date) / W) * 100}%;top:${endTop}%`,
     }, last.gap === 0 ? 'Level' : `+${Math.abs(last.gap)}`));
 

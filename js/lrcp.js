@@ -27,13 +27,15 @@ async function show(user) {
       uciDashboard({ players: league.players, picks, ranking, lastSeason }),
       el('section', { class: 'card lrcp-play' },
         el('p', { class: 'card__label' }, 'Play it yourself'),
-        el('p', { class: 'card__text' }, 'Draft your own 30 riders against a friend, the same way: no add/drops, every UCI point counts.'),
+        el('p', { class: 'card__text' }, user
+          ? 'Draft your own 30 riders against a friend, the same way: no add/drops, every UCI point counts.'
+          : 'Draft your own 30 riders the same way. The mock draft needs no account; a league with a friend uses Google sign-in.'),
         problems,
         el('div', { class: 'form-actions' },
-          user
-            ? el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend')
-            : signInButton({ label: 'Challenge a friend', kind: 'btn--primary', next: 'create.html', onError: (m) => render(problems, notice(m)) }),
-          el('a', { class: 'btn', href: 'rules.html' }, 'How it works'))));
+          ...(user
+            ? [el('a', { class: 'btn btn--primary', href: 'create.html' }, 'Challenge a friend'), el('a', { class: 'btn', href: 'mock.html' }, 'Try a mock draft')]
+            : [el('a', { class: 'btn btn--primary', href: 'mock.html' }, 'Try a mock draft'),
+              signInButton({ label: 'Challenge a friend', kind: '', next: 'create.html', onError: (m) => render(problems, notice(m)) })]))));
   } catch (error) {
     console.error(error);
     render(app, notice('The tracker could not be loaded right now. Reload to try again.'));

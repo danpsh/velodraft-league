@@ -389,7 +389,7 @@ function show(league, user, annualDraft) {
         el('ul', { class: 'game-list' }, gameRow(annualGame, league, view, annualDraft))) : null,
       excludedSummary(league) ? el('p', { class: 'field__hint' }, excludedSummary(league)) : null,
       view.isPending ? null : addGameCard(league, user)),
-    el('p', { class: 'field__hint' }, el('a', { href: 'index.html' }, 'Back to your leagues')));
+    el('p', { class: 'field__hint' }, el('a', { class: 'back-link', href: 'index.html' }, 'Back to your leagues')));
 
   if (deadline) loadRaceCalendar().then((c) => (c ? deadline.paint(c.races) : deadline.fallback()), () => deadline.fallback());
 

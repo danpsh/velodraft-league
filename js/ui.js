@@ -149,6 +149,10 @@ export function mountShell() {
   noteHost = el('span', { class: 'site-tabs__note' });
   tabsRow = el('div', { class: 'site-tabs', hidden: true },
     el('div', { class: 'site-tabs__row' }, tabsHost, noteHost));
+  tabsHost.addEventListener('scroll', fadeTabs, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fadeTabs).observe(tabsHost);
+  // The page font loads late and changes how wide the tabs are.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fadeTabs);
   render(header,
     el('div', { class: 'site-header__row' },
       el('a', { class: 'brand', href: 'index.html', 'aria-label': 'VeloDraft home' },
@@ -173,9 +177,17 @@ export function mountShell() {
   const footer = document.getElementById('site-footer');
   footer.className = 'site-footer';
   render(footer, el('div', { class: 'site-footer__row' },
-    el('span', {}, `© ${new Date().getFullYear()} VeloDraft™ · ${SEASON} season · `, el('a', { href: 'about.html' }, 'About'), ' · ',
+    el('span', {}, `© ${new Date().getFullYear()} VeloDraft™ · ${SEASON} season`),
+    el('span', { class: 'site-footer__links' },
+      el('a', { href: 'about.html' }, 'About'),
       el('a', { href: 'mailto:hello@velodraft.app' }, 'Contact')),
     el('span', { class: 'site-footer__note' }, 'A fan-made game. Not affiliated with the UCI, LRCP or ProCyclingStats. Points data from ProCyclingStats.')));
+}
+
+// Phones: fade the right edge of the tabs only while there are more to scroll to.
+function fadeTabs() {
+  if (!tabsHost) return;
+  tabsHost.classList.toggle('site-tabs__list--more', tabsHost.scrollWidth - tabsHost.clientWidth - tabsHost.scrollLeft > 4);
 }
 
 // Fills the header's competition switch, matchup chip and page tabs. Each
@@ -209,6 +221,7 @@ export function setNav(next = {}) {
     // Only as far as needed to show it whole (plus the fade at the edge).
     tabsHost.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - tabsHost.clientWidth + 32);
   }
+  fadeTabs();
   render(matchHost, chip
     ? el(chip.href ? 'a' : 'span', { class: 'match-chip', href: chip.href || null, title: chip.href ? 'Your leagues' : null },
       matchup(chip.players))
@@ -297,7 +310,7 @@ function watchChatBadge(leagueId, uid) {
   chatBadge = badge;
   badge.stop = watchMessages(leagueId, (messages) => {
     const n = unreadCount(messages, uid, chatSeenAt(leagueId, uid));
-    badge.badge = n ? (n > 9 ? '9+ new' : `${n} new`) : null;
+    badge.badge = n ? el('span', {}, n > 9 ? '9+' : String(n), el('span', { class: 'site-tab__badge-word' }, ' new')) : null; // phones show just the number
     setTabBadge('chat', badge.badge);
   }, () => { badge.badge = null; setTabBadge('chat', null); });
 }

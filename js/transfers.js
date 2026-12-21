@@ -3,7 +3,8 @@
 import { watchUser } from './firebase.js';
 import { getLeague, getDraft, watchTransfers, makeSwap, finishSwaps } from './data.js';
 import { loadRaceResults } from './league-results.js';
-import { loadRiderPool, loadAnnualFeed } from './feed.js';
+import { loadRiderPool, loadAnnualFeed, loadRaceCalendar } from './feed.js';
+import { scheduleFromCalendar } from './dashboard-model.js';
 import { describeLeague, SEASON } from './league-model.js';
 import { leftOutKeys, riderKey } from './draft-model.js';
 import { scoreResults, riderTotals } from './annual-engine.js';
@@ -284,8 +285,11 @@ async function loadRiders() {
     }
   } catch (error) { console.error(error); }
   try {
-    const feed = await loadAnnualFeed();
-    for (const row of riderTotals(scoreResults(feed.schedule, feed.results, feed.year))) {
+    const [feed, calendar] = await Promise.all([loadAnnualFeed(), loadRaceCalendar().catch(() => null)]);
+    // The feed carries no schedule: the race tiers come from the calendar.
+    // Without them every rider would score 0.
+    const schedule = feed.schedule && feed.schedule.length ? feed.schedule : scheduleFromCalendar(calendar ? calendar.races : []);
+    for (const row of riderTotals(scoreResults(schedule, feed.results, feed.year))) {
       state.points[row.match] = row.pts;
       const known = byKey.get(row.match);
       if (known) known.season = row.pts;
