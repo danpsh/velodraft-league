@@ -56,16 +56,18 @@ function welcome(user = null) {
           el('span', {}, 'Draft riders.'), ' ', el('span', {}, 'Bank points.'), ' ',
           el('span', { class: 'home-title__mark' }, 'Win the season.')),
         el('p', { class: 'home-lede' }, 'Pick a friend, draft 30 riders each, and score every UCI point they earn in 2027. No add/drops, no stage-by-stage homework: just your riders against theirs, all season long.'),
-        el('div', { class: 'home-actions' },
-          user
-            ? el('a', { class: 'btn btn--primary btn--big', href: 'create.html' }, 'Challenge a friend')
-            : signInButton({ label: 'Challenge a friend', kind: 'btn--primary btn--big', onError, next: 'create.html' }),
-          user
-            ? el('a', { class: 'btn btn--big', href: 'index.html' }, 'Your leagues')
-            : el('a', { class: 'btn btn--big', href: 'mock.html' }, 'Try a mock draft')),
+        // Signed out, the mock draft comes first: it needs no account and no
+        // friend, so it's the easiest way in.
+        user
+          ? el('div', { class: 'home-actions' },
+            el('a', { class: 'btn btn--primary btn--big', href: 'create.html' }, 'Challenge a friend'),
+            el('a', { class: 'btn btn--big', href: 'index.html' }, 'Your leagues'))
+          : el('div', { class: 'home-actions' },
+            el('a', { class: 'btn btn--primary btn--big', href: 'mock.html' }, 'Try a mock draft'),
+            signInButton({ label: 'Challenge a friend', kind: 'btn--big', onError, next: 'create.html' })),
         user
           ? el('p', { class: 'home-note' }, el('a', { href: 'mock.html' }, 'Try a mock draft.'), ' ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.'))
-          : el('p', { class: 'home-note' }, 'Sign in with Google. The mock draft needs no account. ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
+          : el('p', { class: 'home-note' }, 'The mock draft needs no account. Challenging a friend uses Google sign-in. ', el('a', { href: 'join.html' }, 'Have an invite code?'), ' ', el('a', { href: 'rules.html' }, 'Read the rules.')))),
     el('div', { class: 'hero-photo', 'aria-hidden': 'true' },
       el('img', {
         src: 'assets/photos/dolomites-2000.jpg',

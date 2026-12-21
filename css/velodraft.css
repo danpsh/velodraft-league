@@ -2184,6 +2184,10 @@ a.gt-league__name:hover { text-decoration: underline; }
 .draft-agree--mine { background: var(--yellow); }
 .draft-lobby .stack { display: grid; gap: 16px; }
 .draft-agree--mine .btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+/* Mock draft: one card with "Draft now" before any setup. */
+.draft-quick { max-width: 640px; }
+.draft-quick .card__title { font-size: 32px; }
+.draft-quick__actions { margin-top: 16px; }
 
 /* Transfers: whose turn it is. */
 .turn-card { margin-bottom: 16px; }
